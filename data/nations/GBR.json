@@ -1,0 +1,96 @@
+{
+  "turn": {
+    "year": 2000,
+    "month": 1
+  },
+  "player_nation": {
+    "id": "GBR",
+    "name": "영국",
+    "leader": "토니 블레어",
+    "ideology": "민주주의"
+  },
+  "resources": {
+    "manpower": 5000,
+    "steel": 160,
+    "oil": 190,
+    "rare_earth": 25,
+    "electronics": 210,
+    "money": 110000000000,
+    "political_power": 140
+  },
+  "economy": {
+    "gdp_growth": 3.8,
+    "inflation": 2.1,
+    "unemployment": 5.5,
+    "trade_balance": -2500000000
+  },
+  "military": {
+    "army_divisions": 14,
+    "navy_fleets": 9,
+    "air_wings": 16,
+    "special_forces": 5,
+    "cyber_capacity": 3,
+    "supply_level": 90
+  },
+  "domestic": {
+    "stability": 84,
+    "public_opinion": 62,
+    "policy_focus": "third_way_modernization_and_special_relationship",
+    "opposition_strength": 32
+  },
+  "tech": {
+    "tier": 1,
+    "active_projects": [
+      {
+        "id": "tech_type45_destroyer",
+        "name": "45형 데어링급 방공구축함 설계",
+        "progress": 35,
+        "remaining_months": 18
+      },
+      {
+        "id": "tech_storm_shadow",
+        "name": "스톰 섀도우 공대지 순항미사일 개발",
+        "progress": 50,
+        "remaining_months": 12
+      }
+    ],
+    "unlocked": [
+      "뱅가드급 전략원잠 및 트라이던트 운용",
+      "고신뢰성 항공 터보팬 엔진 (롤스로이스)",
+      "전 지구적 암호해독 및 SIGINT 네트워크"
+    ]
+  },
+  "intelligence": {
+    "tier": 3,
+    "active_operations": [
+      {
+        "id": "op_balkan_surveillance",
+        "target_country": "YUG",
+        "operation_type": "코소보 평화유지 군사정보 정찰",
+        "risk_level": "낮음"
+      }
+    ]
+  },
+  "diplomacy": {
+    "allies": [
+      "USA",
+      "FRA",
+      "DEU"
+    ],
+    "enemies": [
+      "IRQ"
+    ],
+    "relations": {
+      "USA": 95,
+      "FRA": 80,
+      "DEU": 80,
+      "JPN": 75,
+      "KOR": 70,
+      "RUS": 45,
+      "CHN": 50,
+      "IND": 65,
+      "BRA": 60,
+      "IRQ": -90
+    }
+  }
+}

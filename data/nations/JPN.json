@@ -1,0 +1,87 @@
+{
+  "turn": {
+    "year": 2000,
+    "month": 1
+  },
+  "player_nation": {
+    "id": "JPN",
+    "name": "일본",
+    "leader": "오부치 게이조",
+    "ideology": "민주주의"
+  },
+  "resources": {
+    "manpower": 4800,
+    "steel": 320,
+    "oil": 80,
+    "rare_earth": 30,
+    "electronics": 420,
+    "money": 280000000000,
+    "political_power": 90
+  },
+  "economy": {
+    "gdp_growth": 1.0,
+    "inflation": -0.7,
+    "unemployment": 4.7,
+    "trade_balance": 9500000000
+  },
+  "military": {
+    "army_divisions": 15,
+    "navy_fleets": 10,
+    "air_wings": 14,
+    "special_forces": 2,
+    "cyber_capacity": 2,
+    "supply_level": 90
+  },
+  "domestic": {
+    "stability": 85,
+    "public_opinion": 45,
+    "policy_focus": "stimulus_spending_and_financial_system_cleanse",
+    "opposition_strength": 40
+  },
+  "tech": {
+    "tier": 1,
+    "active_projects": [
+      {
+        "id": "tech_f2_support_fighter",
+        "name": "F-2 지원전투기 양산 및 실전배치",
+        "progress": 75,
+        "remaining_months": 4
+      },
+      {
+        "id": "tech_imode_3g",
+        "name": "i-mode 모바일 인터넷 및 IMT-2000 3G 상용화",
+        "progress": 60,
+        "remaining_months": 9
+      }
+    ],
+    "unlocked": [
+      "이지스 베이스라인 시스템(라이선스)",
+      "탄소섬유 및 복합소재 정밀가공",
+      "초전도 자기부상 열차 기술"
+    ]
+  },
+  "intelligence": {
+    "tier": 2,
+    "active_operations": []
+  },
+  "diplomacy": {
+    "allies": [
+      "USA"
+    ],
+    "enemies": [
+      "PRK"
+    ],
+    "relations": {
+      "USA": 90,
+      "KOR": 60,
+      "CHN": 40,
+      "RUS": 40,
+      "GBR": 75,
+      "DEU": 75,
+      "FRA": 70,
+      "IND": 55,
+      "BRA": 65,
+      "PRK": -70
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "turn": {
+    "year": 2000,
+    "month": 1
+  },
+  "player_nation": {
+    "id": "BRA",
+    "name": "브라질",
+    "leader": "페르난두 엔히키 카르도주",
+    "ideology": "민주주의"
+  },
+  "resources": {
+    "manpower": 15000,
+    "steel": 190,
+    "oil": 120,
+    "rare_earth": 90,
+    "electronics": 50,
+    "money": 32000000000,
+    "political_power": 105
+  },
+  "economy": {
+    "gdp_growth": 4.3,
+    "inflation": 6.0,
+    "unemployment": 9.5,
+    "trade_balance": -100000000
+  },
+  "military": {
+    "army_divisions": 12,
+    "navy_fleets": 5,
+    "air_wings": 10,
+    "special_forces": 2,
+    "cyber_capacity": 1,
+    "supply_level": 70
+  },
+  "domestic": {
+    "stability": 70,
+    "public_opinion": 52,
+    "policy_focus": "real_plan_defense_and_fiscal_responsibility",
+    "opposition_strength": 45
+  },
+  "tech": {
+    "tier": 1,
+    "active_projects": [
+      {
+        "id": "tech_embraer_erj170",
+        "name": "엠브라에르 E-Jets 차세대 중형 제트여객기 개발",
+        "progress": 50,
+        "remaining_months": 15
+      },
+      {
+        "id": "tech_deepwater_drilling",
+        "name": "심해 유전 탐사 및 원유 시추 플랫폼 국산화",
+        "progress": 45,
+        "remaining_months": 12
+      }
+    ],
+    "unlocked": [
+      "사탕수수 기반 바이오에탄올 연료 기술",
+      "항공기 동체 설계 및 항공전자 통합",
+      "열대 농업 바이오 기술(Embrapa)"
+    ]
+  },
+  "intelligence": {
+    "tier": 1,
+    "active_operations": []
+  },
+  "diplomacy": {
+    "allies": [
+      "ARG"
+    ],
+    "enemies": [],
+    "relations": {
+      "USA": 65,
+      "FRA": 65,
+      "GBR": 60,
+      "DEU": 60,
+      "JPN": 65,
+      "KOR": 55,
+      "CHN": 60,
+      "RUS": 50,
+      "IND": 60,
+      "ARG": 75
+    }
+  }
+}

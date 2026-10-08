@@ -1,0 +1,96 @@
+{
+  "turn": {
+    "year": 2000,
+    "month": 1
+  },
+  "player_nation": {
+    "id": "CHN",
+    "name": "중국",
+    "leader": "장쩌민",
+    "ideology": "공산주의"
+  },
+  "resources": {
+    "manpower": 85000,
+    "steel": 380,
+    "oil": 110,
+    "rare_earth": 500,
+    "electronics": 85,
+    "money": 160000000000,
+    "political_power": 180
+  },
+  "economy": {
+    "gdp_growth": 8.5,
+    "inflation": 0.4,
+    "unemployment": 3.1,
+    "trade_balance": 2000000000
+  },
+  "military": {
+    "army_divisions": 75,
+    "navy_fleets": 12,
+    "air_wings": 35,
+    "special_forces": 8,
+    "cyber_capacity": 2,
+    "supply_level": 65
+  },
+  "domestic": {
+    "stability": 78,
+    "public_opinion": 75,
+    "policy_focus": "reform_opening_and_wto_entry",
+    "opposition_strength": 15
+  },
+  "tech": {
+    "tier": 1,
+    "active_projects": [
+      {
+        "id": "tech_j10_fighter",
+        "name": "J-10 4세대 전투기 실전배치",
+        "progress": 60,
+        "remaining_months": 12
+      },
+      {
+        "id": "tech_beidou_gen1",
+        "name": "베이더우 1호 위성항법 시험망 구축",
+        "progress": 80,
+        "remaining_months": 6
+      }
+    ],
+    "unlocked": [
+      "대륙간 탄도미사일(ICBM) 기술",
+      "기본 원자력 잠수함 건조",
+      "중공업 복합 생산라인"
+    ]
+  },
+  "intelligence": {
+    "tier": 2,
+    "active_operations": [
+      {
+        "id": "op_taiwan_recon",
+        "target_country": "TWN",
+        "operation_type": "대만해협 신호정보 수집",
+        "risk_level": "보통"
+      }
+    ]
+  },
+  "diplomacy": {
+    "allies": [
+      "PRK",
+      "PAK"
+    ],
+    "enemies": [
+      "TWN"
+    ],
+    "relations": {
+      "RUS": 70,
+      "USA": 35,
+      "JPN": 40,
+      "KOR": 45,
+      "IND": 20,
+      "GBR": 50,
+      "FRA": 55,
+      "DEU": 55,
+      "BRA": 60,
+      "TWN": -80,
+      "PRK": 75
+    }
+  }
+}

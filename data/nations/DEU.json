@@ -1,0 +1,86 @@
+{
+  "turn": {
+    "year": 2000,
+    "month": 1
+  },
+  "player_nation": {
+    "id": "DEU",
+    "name": "독일",
+    "leader": "게르하르트 슈뢰더",
+    "ideology": "민주주의"
+  },
+  "resources": {
+    "manpower": 6500,
+    "steel": 290,
+    "oil": 70,
+    "rare_earth": 35,
+    "electronics": 220,
+    "money": 120000000000,
+    "political_power": 110
+  },
+  "economy": {
+    "gdp_growth": 3.0,
+    "inflation": 1.4,
+    "unemployment": 9.6,
+    "trade_balance": 6000000000
+  },
+  "military": {
+    "army_divisions": 18,
+    "navy_fleets": 5,
+    "air_wings": 15,
+    "special_forces": 3,
+    "cyber_capacity": 2,
+    "supply_level": 85
+  },
+  "domestic": {
+    "stability": 82,
+    "public_opinion": 55,
+    "policy_focus": "euro_stabilization_and_eastern_integration",
+    "opposition_strength": 45
+  },
+  "tech": {
+    "tier": 1,
+    "active_projects": [
+      {
+        "id": "tech_eurofighter_typhoon",
+        "name": "유로파이터 타이푼 실전배치 준비",
+        "progress": 70,
+        "remaining_months": 10
+      },
+      {
+        "id": "tech_type212_aip",
+        "name": "212급 수소연료전지 AIP 잠수함 건조",
+        "progress": 65,
+        "remaining_months": 8
+      }
+    ],
+    "unlocked": [
+      "레오파르트 2 복합장갑 및 120mm 활강포",
+      "정밀 공작기계 자동화 기술",
+      "풍력/태양광 신재생에너지 초기망"
+    ]
+  },
+  "intelligence": {
+    "tier": 2,
+    "active_operations": []
+  },
+  "diplomacy": {
+    "allies": [
+      "FRA",
+      "GBR",
+      "USA"
+    ],
+    "enemies": [],
+    "relations": {
+      "FRA": 90,
+      "GBR": 80,
+      "USA": 80,
+      "RUS": 60,
+      "JPN": 75,
+      "KOR": 65,
+      "CHN": 55,
+      "IND": 55,
+      "BRA": 60
+    }
+  }
+}

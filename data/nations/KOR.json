@@ -1,0 +1,75 @@
+{
+  "turn": {
+    "year": 2000,
+    "month": 1
+  },
+  "player_nation": {
+    "id": "KOR",
+    "name": "대한민국",
+    "leader": "김대중",
+    "ideology": "민주주의"
+  },
+  "resources": {
+    "manpower": 5200,
+    "steel": 120,
+    "oil": 65,
+    "rare_earth": 15,
+    "electronics": 60,
+    "money": 85000000000,
+    "political_power": 120
+  },
+  "economy": {
+    "gdp_growth": 5.4,
+    "inflation": 2.8,
+    "unemployment": 4.1,
+    "trade_balance": 12000000000
+  },
+  "military": {
+    "army_divisions": 28,
+    "navy_fleets": 7,
+    "air_wings": 12,
+    "special_forces": 3,
+    "cyber_capacity": 1,
+    "supply_level": 80
+  },
+  "domestic": {
+    "stability": 75,
+    "public_opinion": 68,
+    "policy_focus": "it_venture_and_chaebol_reform",
+    "opposition_strength": 35
+  },
+  "tech": {
+    "tier": 1,
+    "active_projects": [
+      {
+        "id": "tech_cdma_infra",
+        "name": "전국 초고속 CDMA 무선망 확충",
+        "progress": 40,
+        "remaining_months": 5
+      }
+    ],
+    "unlocked": [
+      "기본 정밀가공",
+      "초기 반도체 D램 생산라인"
+    ]
+  },
+  "intelligence": {
+    "tier": 1,
+    "active_operations": []
+  },
+  "diplomacy": {
+    "allies": [
+      "USA"
+    ],
+    "enemies": [
+      "PRK"
+    ],
+    "relations": {
+      "USA": 85,
+      "JPN": 60,
+      "CHN": 45,
+      "RUS": 40,
+      "PRK": -75
+    }
+  }
+}

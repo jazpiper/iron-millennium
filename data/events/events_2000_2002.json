@@ -1,0 +1,714 @@
+[
+  {
+    "id": "event_2000_01_y2k_aftermath",
+    "title": "Y2K 밀레니엄 버그 사후 수습과 디지털 전환",
+    "description": "2000년 1월 1일 자정, 전 세계를 긴장시켰던 'Y2K(밀레니엄 버그)' 대재앙은 각국 정부와 기업의 선제적 시스템 보수 덕분에 대형 참사 없이 지나갔습니다. 그러나 막대한 예산 투입에 대한 '과잉 공포' 논란이 일고 있으며, 동시에 전산망 의존도가 높아진 사회 구조상 소프트웨어 보안과 IT 인프라의 중요성이 국가적 화두로 급부상했습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2000,
+      "month": 1,
+      "target_country": null
+    },
+    "choices": [
+      {
+        "choice_id": "y2k_invest_digital_infra",
+        "label": "국가 초고속 정보통신망 및 전자정부 구축 가속화",
+        "expected_impact": "Y2K 대응 자산을 디지털 뉴딜로 전환하여 전국 초고속 인터넷망과 공공 전산망을 조기 완공합니다. 국가 생산성이 비약적으로 상승하지만 막대한 재정이 소요됩니다.",
+        "state_modifiers": {
+          "stability_delta": 5,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "y2k_fiscal_audit",
+        "label": "Y2K 과잉 예산 집행 전수 감사 및 불요불급 예산 환수",
+        "expected_impact": "외국계 컨설팅사와 IT 벤더에 과다 지급된 예산을 정밀 감사하여 국고를 회수합니다. 재정 건전성은 개선되나 IT 업계와 관료 사회의 반발을 부릅니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": 500000000.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "y2k_cyber_defense_command",
+        "label": "국가 핵심 기간망 정보보호 체계 국유화 및 사이버 사령부 창설",
+        "expected_impact": "전력, 금융, 국방 전산망을 국가 안보 핵심 자산으로 지정하고 사이버 방어 전담 기구를 조기 발족합니다. 사이버 안보 역량이 대폭 강화되나 민간 IT 시장의 자율성이 위축됩니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -800000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "y2k_deregulate_ventures",
+        "label": "민간 자율 전환 및 벤처 소프트웨어 육성 세제 혜택",
+        "expected_impact": "정부 개입을 최소화하고 민간 IT 스타트업과 소프트웨어 벤처에 과감한 세제 혜택을 부여합니다. 민간 벤처 창업 열풍이 촉진되나 부실 벤처 난립 위험이 커집니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -400000000.0,
+          "political_power_delta": 5
+        }
+      }
+    ]
+  },
+  {
+    "id": "event_2000_03_dotcom_crash",
+    "title": "나스닥 대폭락과 닷컴 버블 붕괴 위기",
+    "description": "2000년 3월 10일 사상 최고치(5,048pt)를 기록한 미국 나스닥 지수가 급격히 무너지며 전 세계 IT 벤처 시장이 패닉에 빠졌습니다. 실적 없이 장밋빛 환상만으로 치솟았던 수많은 인터넷 기업들이 줄도산 위기에 처했고, 주가 폭락과 투자 심리 위축이 실물 경제로 확산되고 있습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": 2000,
+      "month": 3,
+      "target_country": null
+    },
+    "choices": [
+      {
+        "choice_id": "dotcom_market_restructuring",
+        "label": "시장 자율 구조조정 용인 및 유망 핵심 기술 기업 선별 구제",
+        "expected_impact": "수익성 없는 부실 벤처의 자연 도태를 용인하고 차세대 반도체 및 핵심 네트워크 기술 기업만 선별 지원합니다. 단기 실업과 증시 불안은 불가피하나 산업 체질이 건전화됩니다.",
+        "state_modifiers": {
+          "stability_delta": -5,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "dotcom_emergency_bailout",
+        "label": "긴급 벤처 특례보증 펀드 조성 및 시장 유동성 전면 공급",
+        "expected_impact": "공적자금을 대거 투입해 벤처 연쇄 부도를 막고 코스닥 및 기술주 시장의 급락을 방어합니다. 시장 패닉을 신속히 진정시키지만 재정 부담과 도덕적 해이 논란이 발생합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -2500000000.0,
+          "political_power_delta": -15
+        }
+      },
+      {
+        "choice_id": "dotcom_pivot_traditional_industry",
+        "label": "실물 기간산업 및 방위 하드웨어 제조업으로의 자본 회귀 유도",
+        "expected_impact": "가상 경제의 거품을 경계하고 철강, 조선, 기계, 방위산업 등 실물 제조업 R&D와 설비 투자를 우대합니다. 실물 경제의 펀더멘털이 견고해지나 글로벌 IT 혁신 경쟁에서 뒤처질 위험이 있습니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 5
+        }
+      },
+      {
+        "choice_id": "dotcom_strict_financial_supervision",
+        "label": "주가 조작 및 부실 공시 엄단, 금융 건전성 규제 대폭 강화",
+        "expected_impact": "모럴 해저드를 일으킨 작전 세력과 부실 벤처 경영진을 엄벌하고 금융 감독을 철저히 강화합니다. 시장 투명성은 크게 개선되나 벤처 모험 자본의 유입이 급격히 위축됩니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": 200000000.0,
+          "political_power_delta": -5
+        }
+      }
+    ]
+  },
+  {
+    "id": "event_2000_06_inter_korean_summit",
+    "title": "제1차 남북정상회담과 6·15 공동선언",
+    "description": "2000년 6월 13일부터 15일까지 평양에서 분단 반세기 만에 역사적인 남북정상회담이 개최되었습니다. 남북 정상이 합의한 6·15 공동선언은 자주적 통일 노력, 이산가족 상봉, 경제협력 활성화를 천명하며 한반도에 전례 없는 화해의 훈풍을 불어넣고 있습니다. 그러나 천문학적인 대북 지원 비용과 안보 무장해제에 대한 국내외 보수 진영의 우려도 교차합니다.",
+    "category": "외교",
+    "trigger": {
+      "year": 2000,
+      "month": 6,
+      "target_country": null
+    },
+    "choices": [
+      {
+        "choice_id": "sunshine_joint_declaration",
+        "label": "6·15 공동선언 전면 이행 및 개성공단·금강산 대규모 경협 착수",
+        "expected_impact": "한반도 군사적 긴장을 획기적으로 완화하고 코리아 디스카운트를 해소합니다. 남북 교류가 활성화되나 막대한 경협 비용 지출과 대미 외교 공조 균열 리스크를 감수해야 합니다.",
+        "state_modifiers": {
+          "stability_delta": 8,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "conditional_reciprocity",
+        "label": "철저한 상호주의 견지: 검증 가능한 비핵화 및 군사 긴장완화와 연계",
+        "expected_impact": "군사적 상호 신뢰 구축과 비핵화 조치가 담보될 때만 경제 지원을 단계적으로 집행합니다. 실질적 안보 위협을 줄일 수 있으나 북측의 반발로 남북 대화가 장기 교착 상태에 빠질 수 있습니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -300000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "trilateral_allies_consensus",
+        "label": "한·미·일 안보 공조 우선주의 및 대북 다자안보 틀(6자회담) 제안",
+        "expected_impact": "미국 및 일본과의 긴밀한 안보 동맹을 최우선에 두고 북한을 다자 안보 협상 테이블로 유도합니다. 국제적 지지와 안보 안정성은 강화되지만 남북 주도의 자주적 평화 추진력은 약화됩니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -500000000.0,
+          "political_power_delta": 5
+        }
+      },
+      {
+        "choice_id": "hardline_security_reaffirmation",
+        "label": "선언적 평화 경계 및 대북 군사 억지력 재확인",
+        "expected_impact": "북한 정권의 대남 적화 전략 불변을 경고하며 전방 군사 대비태세와 정보 수집을 오히려 격상합니다. 보수 지지층의 결집을 이끌어내나 평화 정착의 역사적 기회를 상실하고 남북 관계가 냉각됩니다.",
+        "state_modifiers": {
+          "stability_delta": -5,
+          "money_delta": -600000000.0,
+          "political_power_delta": -10
+        }
+      }
+    ]
+  },
+  {
+    "id": "event_2000_08_kursk_submarine_disaster",
+    "title": "러시아 쿠르스크 원잠 침몰 참사와 해양 안보 재평가",
+    "description": "2000년 8월 12일 바렌츠해에서 훈련 중이던 러시아 해군 최신예 오스카-II급 핵추진 순항미사일 잠수함 K-141 쿠르스크호가 어뢰 폭발로 침몰하여 승조원 118명이 전원 비극적으로 사망했습니다. 러시아 해군의 유지보수 부실과 비밀주의 대응이 국제적 지탄을 받는 한편, 수중 전력의 안전성과 심해 구조 작전의 전략적 중요성이 전 세계 해군의 핵심 과제로 부각되었습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2000,
+      "month": 8,
+      "target_country": null
+    },
+    "choices": [
+      {
+        "choice_id": "kursk_humanitarian_rescue_diplomacy",
+        "label": "인도주의적 구조 기술 교류 및 대러 해양 안보 협력 채널 개설",
+        "expected_impact": "러시아와의 해난 구조 협정 및 군사 기술 외교를 강화하여 한러 관계를 돈독히 합니다. 외교적 위상은 올라가나 실질적인 전력 증강 효과는 제한적입니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "kursk_expand_submarine_readiness",
+        "label": "자국 잠수함 안전 진단 전수 실시 및 심해 구조함·대잠 전력 긴급 확충",
+        "expected_impact": "잠수함 운용 안전성을 획기적으로 개선하고 대잠 초계 전력과 심해 구조 잠수정을 조기 도입합니다. 해군 전투 준비태세가 강화되나 방위 예산 지출이 증가합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 5
+        }
+      },
+      {
+        "choice_id": "kursk_passive_surveillance",
+        "label": "동북아 수중 음향 정보 수집 강화 및 정찰 위성 감시 유지",
+        "expected_impact": "주변국 잠수함의 작전 기동과 동향을 은밀히 파악하기 위한 수중 음향 감시망(SOSUS) 및 정보 자산 업그레이드에 집중합니다. 위험 부담 없이 정밀 정보 역량을 확보합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "event_2000_11_us_presidential_election",
+    "title": "2000년 미국 대선 플로리다 재검표 사태와 글로벌 리더십 공백",
+    "description": "2000년 11월 미국 대선에서 공화당 조지 W. 부시와 민주당 앨 고어가 플로리다주의 불과 수백 표 차이를 두고 극한 대립에 돌입했습니다. 사상 유례없는 수작업 재검표 논란과 연방대법원 소송전이 이어지며 한 달 넘게 백악관의 차기 주인이 결정되지 못하는 초유의 헌정 위기가 발생했습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2000,
+      "month": 11,
+      "target_country": null
+    },
+    "choices": [
+      {
+        "choice_id": "us_election_bush_channel_prep",
+        "label": "공화당 네오콘 집권 대비 대미 외교·안보 채널 전면 재정비",
+        "expected_impact": "부시 행정부의 일방주의 및 강력한 미사일 방어(MD) 구상에 대비해 대미 국방 로비와 싱크탱크 라인을 조기 정비합니다. 정권 교체 충격을 완화하지만 현 클린턴 행정부와의 막판 외교 추진력이 약화됩니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -300000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "us_election_gore_multilateral_prep",
+        "label": "기후변화·다자주의 연대 준비 및 IT 국제 표준 협력망 구축",
+        "expected_impact": "고어 후보의 교토의정서 및 녹색 기술 정책 기조에 호응하는 다자 협력 외교를 선제적으로 설계합니다. 글로벌 소프트파워와 친환경 기술 리더십을 확보하나 부시 당선 시 외교적 역풍을 맞을 수 있습니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -400000000.0,
+          "political_power_delta": 5
+        }
+      },
+      {
+        "choice_id": "us_election_strategic_autonomy",
+        "label": "미국 정치 공백기를 틈탄 독자적 역내 다자외교 및 자주노선 강화",
+        "expected_impact": "미국의 관심이 내정에 쏠린 틈을 타 유럽 및 아시아 이웃국들과 독자적 안보 대화를 확대하고 국가 주도권을 높입니다. 자주외교 역량이 강화되나 향후 워싱턴과의 불필요한 마찰을 초래할 수 있습니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -200000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "us_election_fx_macro_defense",
+        "label": "국제 금융시장 변동성 방어 및 비상 달러 유동성 확보",
+        "expected_impact": "미국 헌정 불확실성에 따른 글로벌 주가 급등락과 환율 불안에 대비해 외환보유액 방어 및 거시건전성 점검에 집중합니다. 금융 시장의 안전판을 구축하나 정치적 기회 포착은 뒤로 미뤄집니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -800000000.0,
+          "political_power_delta": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "event_2001_04_hainan_island_incident",
+    "title": "하이난섬 미·중 군용기 충돌 사태 (EP-3 위기)",
+    "description": "2001년 4월 1일, 남중국해 공역에서 미 해군 EP-3 정찰기와 중국 인민해방군 J-8II 전투기가 공중 충돌했습니다. 중국 조종사는 추락해 사망했고 손상된 미 정찰기는 하이난섬 링수이 비행장에 불시착하여 승무원 24명이 억류되었습니다. 출범 직후의 부시 행정부와 장쩌민 지도부가 첨예하게 맞서며 21세기 신냉전의 서막이 열리고 있습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": 2001,
+      "month": 4,
+      "target_country": null
+    },
+    "choices": [
+      {
+        "choice_id": "hainan_diplomatic_bridge",
+        "label": "동맹국으로서 미국의 안전 귀환 지지 및 미·중 파국 방지 중재 외교",
+        "expected_impact": "한미 동맹의 신뢰를 유지하면서도 중국과의 물밑 소통 채널을 가동해 외교적 타협을 권고합니다. 실리적 균형 감각을 증명하나 양강 모두로부터 뜨뜻미지근하다는 불만을 살 수 있습니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -100000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "hainan_strict_neutrality",
+        "label": "완전한 중립 표명 및 역내 군사적 긴장 고조 자제 촉구",
+        "expected_impact": "미·중 간 군사 대치에 휘말리지 않고 경제적 실익을 지키기 위해 공식적 중립을 선언합니다. 중국과의 무역 관계는 안전하게 보호되지만 워싱턴 네오콘의 강한 불신을 야기합니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": 0.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "hainan_air_defense_modernization",
+        "label": "영공 감시 레이더 및 조기경보기(AEW&C) 도입 사업 전격 착수",
+        "expected_impact": "강대국들의 정찰·초계 비행이 격화되는 상황에 대응하여 자체 공중 감시 및 전자전 전력을 대대적으로 증강합니다. 국가 방공망이 획기적으로 개선되나 막대한 군사 예산이 소요됩니다.",
+        "state_modifiers": {
+          "stability_delta": 5,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ]
+  },
+  {
+    "id": "event_2001_09_september_11_attacks",
+    "title": "9·11 동시다발 테러와 미국의 '테러와의 전쟁' 선포",
+    "description": "2001년 9월 11일 아침, 알카에다 테러리스트들에 의해 납치된 민간 여객기들이 뉴욕 세계무역센터 쌍둥이 빌딩과 워싱턴 국방부 펜타곤을 연쇄 강타하여 3,000여 명의 무고한 시민이 목숨을 잃었습니다. 미국 본토가 역사상 처음으로 치명적인 타격을 입자, 부시 대통령은 '테러와의 전쟁'을 선포하고 전 세계 국가들에게 '우리의 편인가, 테러리스트의 편인가' 양자택일을 요구했습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2001,
+      "month": 9,
+      "target_country": null
+    },
+    "choices": [
+      {
+        "choice_id": "solidarity_with_us_war_on_terror",
+        "label": "대미 전폭적 연대 표명 및 국가 군사·첩보 자산 전면 개방 공약",
+        "expected_impact": "미국과의 혈맹 관계를 재확인하고 연합 대테러 작전에 전폭적으로 동참합니다. 한미 상호방위조약의 결속력이 극대화되고 최고 수준의 정보 공유를 얻지만 중동 테러 조직의 표적이 될 위험이 커집니다.",
+        "state_modifiers": {
+          "stability_delta": 5,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "humanitarian_noncombat_support",
+        "label": "비전투 의료·구호 지원 한정 및 군사 작전 직접 개입 배제",
+        "expected_impact": "인도주의적 구호 성금과 의료 지원만 제공하고 전투 병력 파견은 단호히 선을 긋습니다. 국민의 희생 위험과 중동과의 마찰은 피하지만 미국의 심각한 외교적 불만을 초래합니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -400000000.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "domestic_counter_terror_overhaul",
+        "label": "국가 대테러 비상경계령 발령 및 출입국·주요 시설 보안 총력 강화",
+        "expected_impact": "국내 공항, 항만, 원전, 대도시 기간망의 대테러 방호 태세를 최고 단계로 격상하고 첩보 기관의 수사 권한을 대폭 확대합니다. 국내 치안과 안보는 철통같이 보장되나 시민의 자유 침해 논란이 발생합니다.",
+        "state_modifiers": {
+          "stability_delta": 7,
+          "money_delta": -800000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "multilateral_un_framework_advocacy",
+        "label": "미국 일방주의 경계 및 UN 안보리 중심의 국제법적 해결 주창",
+        "expected_impact": "미국의 일방적 군사 보복 대신 UN 헌장에 입각한 다자간 사법 공조를 호소합니다. 국제 평화주의 진영의 높은 평가를 받으나 워싱턴과의 동맹 신뢰가 바닥으로 추락합니다.",
+        "state_modifiers": {
+          "stability_delta": -5,
+          "money_delta": -100000000.0,
+          "political_power_delta": -20
+        }
+      }
+    ]
+  },
+  {
+    "id": "event_2001_10_war_in_afghanistan",
+    "title": "항구적 자유 작전(OEF): 미국의 아프가니스탄 침공",
+    "description": "2001년 10월 7일, 미군과 영국군이 오사마 빈 라덴을 비호하는 탈레반 정권을 축출하기 위해 아프가니스탄 전역에 대한 대규모 공습과 특수작전을 개시했습니다. 힌두쿠시 산악 지대에서 '항구적 자유 작전'이 본격화되자, 미국은 동맹국들에게 지상군 및 군수 지원 파병을 강력히 압박하고 있습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2001,
+      "month": 10,
+      "target_country": null
+    },
+    "choices": [
+      {
+        "choice_id": "deploy_support_units_afghan",
+        "label": "의무지원단(제마부대) 및 공병지원단(해성부대) 비전투 파병",
+        "expected_impact": "실리적 비전투 파병으로 동맹의 의무를 충실히 이행하면서도 장병들의 전사 위험을 최소화합니다. 한미 관계를 강화하고 전후 재건 사업 참여 지분을 확보합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -600000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "deploy_special_combat_forces",
+        "label": "특전사 정예 전투부대 파견 및 대테러 실전 교리 습득",
+        "expected_impact": "전투 특수부대를 미군 특수작전사령부와 함께 최전선에 투입하여 압도적인 한미 군사 신뢰를 구축하고 실전 경험을 획득합니다. 그러나 전사자 발생 시 극심한 국내 정치적 후폭풍에 직면합니다.",
+        "state_modifiers": {
+          "stability_delta": -4,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "financial_reconstruction_aid_only",
+        "label": "파병 거부 및 대규모 아프간 재건 기금·군수 물자 현물 지원",
+        "expected_impact": "단 한 명의 병력도 전장에 보내지 않는 대신 거액의 재정 지원과 군수 물품을 제공하여 외교적 체면을 세웁니다. 국내 여론의 반발은 없으나 막대한 국고 손실이 발생합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -1500000000.0,
+          "political_power_delta": -5
+        }
+      },
+      {
+        "choice_id": "oppose_afghan_invasion",
+        "label": "아프간 침공 반대 및 전쟁 참여 전면 거부 선언",
+        "expected_impact": "주권 침해와 무고한 민간인 피해를 이유로 전쟁 참가를 전면 거부합니다. 반전 평화 세력의 지지를 얻으나 미국과의 군사동맹이 치명적인 파탄 위기에 직면합니다.",
+        "state_modifiers": {
+          "stability_delta": -8,
+          "money_delta": 0.0,
+          "political_power_delta": -25
+        }
+      }
+    ]
+  },
+  {
+    "id": "event_2001_11_china_wto_accession",
+    "title": "중국의 WTO(세계무역기구) 가입과 동아시아 경제 지도 재편",
+    "description": "2001년 11월 카타르 도하에서 열린 제4차 세계무역기구(WTO) 각료회의에서 중국의 정식 가입이 만장일치로 승인되었습니다. 13억 인구의 잠재력을 품은 거대한 대륙이 글로벌 자유무역 체제에 진입함에 따라, '세계의 공장'이자 거대 소비 시장으로 변모하는 중국을 둘러싸고 글로벌 공급망과 산업 패권 경쟁이 요동치고 있습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": 2001,
+      "month": 11,
+      "target_country": null
+    },
+    "choices": [
+      {
+        "choice_id": "china_wto_export_drive",
+        "label": "대중국 중간재·소재 수출 드라이브 및 대규모 현지 생산기지 구축",
+        "expected_impact": "중국의 폭발적인 제조업 성장에 필요한 반도체, 석유화학, 철강 부품을 집중 수출하여 경상수지 흑자와 GDP 성장을 극대화합니다. 단기 경제는 급성장하나 대중 경제 의존도가 심화됩니다.",
+        "state_modifiers": {
+          "stability_delta": 5,
+          "money_delta": 3000000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "china_wto_super_gap_rnd",
+        "label": "핵심 기술 유출 방지벽 강화 및 초격차 첨단 R&D 집중 투자",
+        "expected_impact": "중국으로의 제조업 기술 유출을 엄격히 단속하고 반도체·디스플레이·이동통신 등 차세대 하이테크 분야에 초격차 R&D 펀드를 쏟아붓습니다. 미래 기술 주도권을 확고히 다지나 막대한 투자가 필요합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1800000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "china_wto_regional_diversification",
+        "label": "아세안 및 인도 등 대체 시장 개척과 동아시아 통상망 다변화",
+        "expected_impact": "중국의 급부상에 따른 리스크를 분산하기 위해 동남아시아 및 인도와의 FTA 체결을 서두르고 공급망 다변화 투자를 집행합니다. 장기적 경제 안보가 강화되나 즉각적인 수익 창출은 더딥니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 5
+        }
+      },
+      {
+        "choice_id": "china_wto_domestic_shield",
+        "label": "국내 취약 농축산·전통 제조업에 대한 긴급 세이프가드 및 보조금 지급",
+        "expected_impact": "중국산 초저가 농산물과 공산품의 공습으로부터 국내 한계 농민과 중소 제조업체를 보호하기 위한 방어 보조금을 투입합니다. 서민 경제의 붕괴와 실업을 막으나 재정 출혈이 불가피합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -1200000000.0,
+          "political_power_delta": -5
+        }
+      }
+    ]
+  },
+  {
+    "id": "event_2002_01_euro_currency_introduction",
+    "title": "유로화 실물 통화 공식 유통과 글로벌 기축통화 다극화",
+    "description": "2002년 1월 1일 자정을 기해 독일, 프랑스, 이탈리아 등 유럽 12개국에서 3억 명의 시민들이 마르크, 프랑, 리라 대신 새로운 단일 통화인 '유로(EUR)' 지폐와 동전을 일제히 사용하기 시작했습니다. 세계 경제의 20%를 차지하는 거대한 단일 통화 블록의 출범은 제2차 세계대전 이후 반세기 넘게 이어진 미국 달러화 패권에 강력한 도전장을 던졌습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": 2002,
+      "month": 1,
+      "target_country": null
+    },
+    "choices": [
+      {
+        "choice_id": "diversify_fx_to_euro",
+        "label": "외환보유액 내 유로화 비중 대폭 확대 및 유럽 금융 협력 강화",
+        "expected_impact": "국가 외환보유고의 과도한 달러 편중을 해소하고 유로화 국채 투자를 늘려 환율 변동성 리스크를 헤지합니다. 통화 주권의 유연성이 높아지나 미 재무부의 보이지 않는 경계심을 살 수 있습니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 500000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "reaffirm_dollar_primacy",
+        "label": "미국 달러화 중심의 전통적 기축 결속 고수 및 미 국채 추가 매입",
+        "expected_impact": "달러화의 패권이 흔들리지 않을 것으로 보고 미국과의 금융 공조를 더욱 강화하며 미 국채 매입을 확대합니다. 굳건한 한미 금융 동맹의 신뢰를 확보하나 달러 약세 국면 시 평가손실 위험이 존재합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -200000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "asian_monetary_unit_initiative",
+        "label": "치앙마이 이니셔티브(CMI) 확대 및 아시아 공동 통화(AMU) 구상 제안",
+        "expected_impact": "유럽의 성공에 자극받아 한·중·일 및 아세안 간 통화 스왑망을 대폭 확충하고 아시아 공동 통화 논의를 주도합니다. 역내 금융위기 방파제를 구축하며 동아시아 금융 맹주로 도약할 기회를 얻습니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "commodity_gold_reserve_hedge",
+        "label": "지폐 통화 불신 대비 금 보유고 및 전략 핵심 원자재 대량 비축",
+        "expected_impact": "달러와 유로의 통화 전쟁 속에서 인플레이션과 금융 시스템 붕괴를 대비해 실물 금과 희토류·석유 등 전략 자원을 대량 매입합니다. 실물 자산의 안전성을 극대화하나 막대한 유동성이 묶입니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 5
+        }
+      }
+    ]
+  },
+  {
+    "id": "event_2002_01_axis_of_evil_speech",
+    "title": "조지 W. 부시 미국 대통령의 '악의 축(Axis of Evil)' 국정연설",
+    "description": "2002년 1월 29일 조지 W. 부시 미국 대통령은 첫 연두교서에서 북한, 이란, 이라크를 대량살상무기(WMD)를 추구하고 세계 평화를 위협하는 '악의 축'으로 전격 지목했습니다. 미국의 안보 독트린이 선제타격론으로 급격히 선회하면서 한반도 화해 무드가 단숨에 얼어붙고, 워싱턴과 평양 사이의 군사적 긴장이 최고조로 치닫고 있습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": 2002,
+      "month": 1,
+      "target_country": null
+    },
+    "choices": [
+      {
+        "choice_id": "axis_diplomatic_bridge_envoy",
+        "label": "워싱턴 긴급 특사 파견 및 남북 대화를 통한 평화적 억제 설득",
+        "expected_impact": "한미 동맹의 굳건함을 재확인하면서도 남북 교류가 북한의 우발적 도발을 막는 안전핀임을 백악관에 적극 설득합니다. 한반도 평화 프로세스의 명맥을 유지하나 네오콘의 냉대를 받을 수 있습니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -200000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "axis_align_with_us_pressure",
+        "label": "미국의 대북 강경 압박 전면 수용 및 대북 지원 동결",
+        "expected_impact": "부시 행정부의 강경 노선에 전폭적으로 발을 맞추어 대북 현금 지원과 경협 사업을 전면 동결합니다. 한미 군사 결속력은 완벽해지나 남북 관계가 단숨에 파탄 나며 전방 긴장도가 급상승합니다.",
+        "state_modifiers": {
+          "stability_delta": -5,
+          "money_delta": 400000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "axis_multilateral_deterrence",
+        "label": "유럽연합 및 중국과의 다자외교 공조를 통한 군사 충돌 방지망 형성",
+        "expected_impact": "미국의 독주를 우려하는 EU와 중국을 끌어들여 대북 대화의 중재 지렛대로 활용합니다. 한반도에서의 미국의 일방적 군사 행동을 견제하는 외교적 방패를 확보하나 동맹의 불신을 삽니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -300000000.0,
+          "political_power_delta": 5
+        }
+      },
+      {
+        "choice_id": "axis_accelerate_independent_defense",
+        "label": "자주국방력 획기적 강화: 미사일 지침 개정 협상 및 정밀 타격체계 조기 전력화",
+        "expected_impact": "외부 안보 환경의 급변에 휘둘리지 않기 위해 미사일 사거리 연장과 자체 정밀 유도무기, 공중 조기경보체계 개발에 박차를 가합니다. 독자적 생존력과 군사 주권이 급상승하나 군비 부담이 급증합니다.",
+        "state_modifiers": {
+          "stability_delta": 6,
+          "money_delta": -2500000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ]
+  },
+  {
+    "id": "event_2002_06_world_cup_and_yeonpyeong",
+    "title": "한일 월드컵의 붉은 함성과 제2연평해전의 비극",
+    "description": "2002년 6월, 아시아 최초로 열린 한일 월드컵에서 대한민국 대표팀의 4강 신화와 수천만 붉은악마의 거리 응원으로 전 국토가 뜨거운 환희에 휩싸였습니다. 그러나 터키와의 3·4위전이 열리던 6월 29일 오전, 서해 북방한계선(NLL)을 침범한 북한 경비정의 기습 포격으로 참수리 357호정이 침몰하고 윤영하 소령을 비롯한 6명의 해군 용사가 전사하는 제2연평해전이 발발했습니다. 축제의 열기 속에서 날아든 비극에 온 국민이 비통함과 분노에 휩싸였습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2002,
+      "month": 6,
+      "target_country": null
+    },
+    "choices": [
+      {
+        "choice_id": "worldcup_cool_headed_defense",
+        "label": "비례적 군사 대응 원칙 견지 및 월드컵 축제의 성공적 완수",
+        "expected_impact": "냉철한 확전 방지 지침 속에서 서해 방어선을 사수하고 전 세계의 이목이 쏠린 월드컵을 안전하게 마무리합니다. 국가적 위신과 관광·경제 효과를 극대화하나 군 내부와 보수 진영의 미온적 대응 비판을 감수해야 합니다.",
+        "state_modifiers": {
+          "stability_delta": 6,
+          "money_delta": -500000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "yeonpyeong_decisive_retaliation",
+        "label": "해상 교전수칙 전면 개정: 즉각 격파 사격 허용 및 북측 해안포대 강력 보복 타격",
+        "expected_impact": "소극적인 밀어내기 교전수칙을 폐기하고 경고 사격 없이 즉각 조준 격파 사격으로 전환하며 도발 원점인 북한 해안포 기지를 타격합니다. 서해 제해권을 압도하고 적의 도발 의지를 분쇄하나 전면전 위기로 비화될 수 있습니다.",
+        "state_modifiers": {
+          "stability_delta": -3,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "yeonpyeong_freeze_aid_un_sanctions",
+        "label": "금강산 관광 및 대북 지원 전면 동결, UN 안보리 긴급 제소",
+        "expected_impact": "희생된 용사들의 넋을 기리며 모든 대북 교류와 현금 지급을 즉각 중단하고 국제사회의 엄중한 제재 결의를 이끌어냅니다. 도발에 대한 단호한 징벌 메시지를 던지나 남북 긴장이 장기화됩니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 300000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "yeonpyeong_pkx_naval_buildup",
+        "label": "차기고속함(PKX) 및 유도탄 고속함 건조 긴급 예산 전격 편성",
+        "expected_impact": "참수리급의 방호력 취약성을 통감하고 강력한 함포와 대함유도탄을 탑재한 최신예 윤영하급 유도탄고속함 건조 사업을 최우선으로 추진합니다. 해군 연안 작전 역량이 혁명적으로 강화되며 국민적 안보 결속을 이룹니다.",
+        "state_modifiers": {
+          "stability_delta": 8,
+          "money_delta": -2200000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ]
+  },
+  {
+    "id": "event_2002_10_second_dprk_nuclear_crisis",
+    "title": "제임스 켈리 특사 방북과 제2차 북핵 위기 발발",
+    "description": "2002년 10월 초 미국 제임스 켈리 국무부 동아태 차관보가 평양을 방문하여 북한의 농축우라늄(HEU) 개발 의혹을 제기하자, 북측은 핵무기 보유 권리를 주장하며 격렬히 반발했습니다. 이로써 1994년 체결된 북미 제네바 기본합의가 사실상 파기 수순에 돌입했고, 중유 공급 중단과 경수로 건설 중단 위기가 닥치며 한반도는 다시금 일촉즉발의 핵전쟁 공포에 휩싸였습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": 2002,
+      "month": 10,
+      "target_country": null
+    },
+    "choices": [
+      {
+        "choice_id": "six_party_talks_breakthrough",
+        "label": "베이징 다자 비핵화 회담(6자회담) 긴급 제안 및 중재 외교",
+        "expected_impact": "중국과 손잡고 남·북·미·중·러·일 6개국이 참여하는 다자 평화 협상 틀을 출범시켜 파국을 막고 외교적 비핵화 로드맵을 구축합니다. 전쟁 위험을 낮추고 외교 주도권을 쥐지만 지난한 장기 협상이 불가피합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -400000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "nuclear_containment_us_assets",
+        "label": "한미 연합 억지력 최고 수준 격상 및 미 전략폭격기·항모 전개 요청",
+        "expected_impact": "북한의 핵 보유 야욕을 결코 용납하지 않겠다는 결의 아래 미 해군 항공모함 전단과 스텔스 폭격기의 전개를 요청하고 군사적 압박을 극대화합니다. 대북 억지력은 공고해지나 국가 리스크와 증시 충격이 발생합니다.",
+        "state_modifiers": {
+          "stability_delta": -4,
+          "money_delta": -800000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "secret_inter_korean_hotline",
+        "label": "남북 정상 간 비공개 극비 특사 파견 및 막후 중재 담판",
+        "expected_impact": "미국의 군사적 선제공격과 북한의 자폭적 반격을 막기 위해 국가정보원 라인을 통한 극비 평양 특사를 급파합니다. 한반도 운명의 자주적 통제권을 확보하려 시도하나 실패 시 감당하기 힘든 정치적 스캔들로 비화됩니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -300000000.0,
+          "political_power_delta": -5
+        }
+      },
+      {
+        "choice_id": "strategic_nuclear_latency_rnd",
+        "label": "독자적 핵 잠재력 확보(우라늄 농축 및 재처리 R&D) 극비 검토",
+        "expected_impact": "동맹의 핵우산에만 의존할 수 없다는 판단하에 원자력 연구원의 레이저 농축 실험 등 잠재적 핵 억지 능력 확보를 비밀리에 연구합니다. 궁극의 전략적 자립 잠재력을 확보하나 발각 시 한미동맹 파기와 국제 원자력 제재의 파멸적 위험이 뒤따릅니다.",
+        "state_modifiers": {
+          "stability_delta": 5,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ]
+  },
+  {
+    "id": "event_2002_10_moscow_theater_crisis",
+    "title": "모스크바 극장 인질극 참사와 글로벌 대테러 교리 격변",
+    "description": "2002년 10월 23일, 폭탄 조끼를 착용한 체첸 반군 테러리스트 40여 명이 모스크바 두브롭카 극장을 기습 점거하고 관객과 배우 등 850여 명을 인질로 잡았습니다. 러시아 알파 부대는 통풍구를 통해 정체불명의 마취 가스를 주입한 뒤 진압 작전을 감행하여 테러범을 전원 사살했으나, 가스 해독 조치 미비로 무고한 인질 130여 명이 질식사하는 비극으로 종결되었습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2002,
+      "month": 10,
+      "target_country": null
+    },
+    "choices": [
+      {
+        "choice_id": "hostage_rescue_special_tactics",
+        "label": "국가 대테러 특임대(707 등) 비살상 무기 및 화생방 인질 구출 장비 대폭 확충",
+        "expected_impact": "도심 다중이용시설 테러 대응 매뉴얼을 전면 재정비하고 비살상 제압 장비와 해독제를 포함한 첨단 특수작전 장비를 조기 보급합니다. 국가 대테러 진압 성공률을 크게 높이나 특수부대 유지비가 증가합니다.",
+        "state_modifiers": {
+          "stability_delta": 5,
+          "money_delta": -700000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "financial_intelligence_counter_terror",
+        "label": "금융정보분석원(FIU) 대테러 자금세탁 감시망 및 국제 첩보 공조 가동",
+        "expected_impact": "테러 단체와 극단주의 세력의 지하 금융 경로와 가명 계좌를 철저히 추적·동결하기 위해 금융 감시망을 글로벌 스탠다드로 격상합니다. 테러 위협을 사전에 뿌리 뽑으나 금융 규제 비용이 발생합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -300000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "civil_liberties_and_safety_standard",
+        "label": "과잉 진압 방지 및 시민 생명 최우선 협상 전문 체계 수립",
+        "expected_impact": "무리한 강경 진압에 따른 무고한 시민의 인명 피해를 막기 위해 전문 위기협상관을 양성하고 생명 존중 진압 교리를 확립합니다. 국민적 인권 신뢰를 높이나 테러범과의 협상 장기화 리스크가 따릅니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -150000000.0,
+          "political_power_delta": -5
+        }
+      }
+    ]
+  }
+]

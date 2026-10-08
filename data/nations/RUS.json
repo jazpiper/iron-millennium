@@ -1,0 +1,94 @@
+{
+  "turn": {
+    "year": 2000,
+    "month": 1
+  },
+  "player_nation": {
+    "id": "RUS",
+    "name": "러시아",
+    "leader": "블라디미르 푸틴 (대행)",
+    "ideology": "권위주의"
+  },
+  "resources": {
+    "manpower": 25000,
+    "steel": 280,
+    "oil": 480,
+    "rare_earth": 260,
+    "electronics": 40,
+    "money": 25000000000,
+    "political_power": 140
+  },
+  "economy": {
+    "gdp_growth": 6.4,
+    "inflation": 20.2,
+    "unemployment": 10.4,
+    "trade_balance": 3500000000
+  },
+  "military": {
+    "army_divisions": 45,
+    "navy_fleets": 14,
+    "air_wings": 28,
+    "special_forces": 10,
+    "cyber_capacity": 2,
+    "supply_level": 55
+  },
+  "domestic": {
+    "stability": 58,
+    "public_opinion": 72,
+    "policy_focus": "chechen_war_and_state_authority_restoration",
+    "opposition_strength": 42
+  },
+  "tech": {
+    "tier": 1,
+    "active_projects": [
+      {
+        "id": "tech_su30mki_upgrade",
+        "name": "Su-30MKI 다목적 전투기 수출 및 개량",
+        "progress": 55,
+        "remaining_months": 8
+      },
+      {
+        "id": "tech_topol_m_deployment",
+        "name": "토폴-M ICBM 사일로 배치 가속화",
+        "progress": 65,
+        "remaining_months": 7
+      }
+    ],
+    "unlocked": [
+      "극저온 로켓엔진 및 우주 발사체",
+      "티타늄 선체 핵추진 잠수함 기술",
+      "S-300 중장거리 방공체계"
+    ]
+  },
+  "intelligence": {
+    "tier": 3,
+    "active_operations": [
+      {
+        "id": "op_caucasus_pacification",
+        "target_country": "RUS_CHE",
+        "operation_type": "북캅카스 반군 지휘부 정밀 감시",
+        "risk_level": "높음"
+      }
+    ]
+  },
+  "diplomacy": {
+    "allies": [
+      "BLR",
+      "KAZ"
+    ],
+    "enemies": [
+      "CHTN"
+    ],
+    "relations": {
+      "CHN": 70,
+      "IND": 80,
+      "USA": 45,
+      "GBR": 45,
+      "DEU": 60,
+      "FRA": 60,
+      "JPN": 40,
+      "KOR": 40,
+      "BRA": 50
+    }
+  }
+}

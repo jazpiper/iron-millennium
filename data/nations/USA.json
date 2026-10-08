@@ -1,0 +1,102 @@
+{
+  "turn": {
+    "year": 2000,
+    "month": 1
+  },
+  "player_nation": {
+    "id": "USA",
+    "name": "미국",
+    "leader": "빌 클린턴",
+    "ideology": "민주주의"
+  },
+  "resources": {
+    "manpower": 18000,
+    "steel": 350,
+    "oil": 400,
+    "rare_earth": 180,
+    "electronics": 450,
+    "money": 350000000000,
+    "political_power": 150
+  },
+  "economy": {
+    "gdp_growth": 4.1,
+    "inflation": 3.4,
+    "unemployment": 4.0,
+    "trade_balance": -30000000000
+  },
+  "military": {
+    "army_divisions": 32,
+    "navy_fleets": 24,
+    "air_wings": 45,
+    "special_forces": 12,
+    "cyber_capacity": 3,
+    "supply_level": 95
+  },
+  "domestic": {
+    "stability": 88,
+    "public_opinion": 63,
+    "policy_focus": "new_economy_and_global_hegemony",
+    "opposition_strength": 48
+  },
+  "tech": {
+    "tier": 1,
+    "active_projects": [
+      {
+        "id": "tech_jdam_gps",
+        "name": "JDAM 정밀유도폭탄 전군 보급",
+        "progress": 70,
+        "remaining_months": 3
+      },
+      {
+        "id": "tech_jsf_program",
+        "name": "통합타격전투기(JSF) 개발 (F-35)",
+        "progress": 25,
+        "remaining_months": 24
+      }
+    ],
+    "unlocked": [
+      "스텔스 설계 기술 (F-117/B-2)",
+      "GPS 군용 항법 체계",
+      "이지스 베이스라인 시스템",
+      "조기경보기 C4I 네트워크"
+    ]
+  },
+  "intelligence": {
+    "tier": 3,
+    "active_operations": [
+      {
+        "id": "op_al_qaeda_tracking",
+        "target_country": "AFG",
+        "operation_type": "대테러 감시 및 추적",
+        "risk_level": "보통"
+      }
+    ]
+  },
+  "diplomacy": {
+    "allies": [
+      "GBR",
+      "FRA",
+      "DEU",
+      "JPN",
+      "KOR"
+    ],
+    "enemies": [
+      "IRQ",
+      "YUG",
+      "PRK"
+    ],
+    "relations": {
+      "GBR": 95,
+      "FRA": 75,
+      "DEU": 80,
+      "JPN": 85,
+      "KOR": 85,
+      "RUS": 45,
+      "CHN": 35,
+      "IND": 50,
+      "BRA": 65,
+      "PRK": -85,
+      "IRQ": -95
+    }
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "turn": {
+    "year": 2000,
+    "month": 1
+  },
+  "player_nation": {
+    "id": "IND",
+    "name": "인도",
+    "leader": "아탈 비하리 바지파이",
+    "ideology": "민주주의"
+  },
+  "resources": {
+    "manpower": 65000,
+    "steel": 220,
+    "oil": 60,
+    "rare_earth": 120,
+    "electronics": 70,
+    "money": 38000000000,
+    "political_power": 115
+  },
+  "economy": {
+    "gdp_growth": 6.5,
+    "inflation": 4.0,
+    "unemployment": 7.2,
+    "trade_balance": -1100000000
+  },
+  "military": {
+    "army_divisions": 38,
+    "navy_fleets": 8,
+    "air_wings": 22,
+    "special_forces": 6,
+    "cyber_capacity": 1,
+    "supply_level": 70
+  },
+  "domestic": {
+    "stability": 68,
+    "public_opinion": 65,
+    "policy_focus": "it_software_revolution_and_border_security",
+    "opposition_strength": 42
+  },
+  "tech": {
+    "tier": 1,
+    "active_projects": [
+      {
+        "id": "tech_brahmos_missile",
+        "name": "브라모스 초음속 순항미사일 인-러 공동개발",
+        "progress": 40,
+        "remaining_months": 14
+      },
+      {
+        "id": "tech_lca_tejas",
+        "name": "LCA 테자스 경전투기 초도비행 준비",
+        "progress": 65,
+        "remaining_months": 11
+      }
+    ],
+    "unlocked": [
+      "포크란-II 지하 핵실험 기술",
+      "아그니 중거리 탄도미사일",
+      "PSLV 극궤도 우주발사체 기술"
+    ]
+  },
+  "intelligence": {
+    "tier": 2,
+    "active_operations": [
+      {
+        "id": "op_loc_surveillance",
+        "target_country": "PAK",
+        "operation_type": "카슈미르 통제선(LoC) 침투 감시",
+        "risk_level": "높음"
+      }
+    ]
+  },
+  "diplomacy": {
+    "allies": [
+      "RUS"
+    ],
+    "enemies": [
+      "PAK"
+    ],
+    "relations": {
+      "RUS": 80,
+      "USA": 50,
+      "GBR": 65,
+      "FRA": 60,
+      "DEU": 55,
+      "JPN": 55,
+      "KOR": 50,
+      "CHN": 20,
+      "BRA": 60,
+      "PAK": -90
+    }
+  }
+}

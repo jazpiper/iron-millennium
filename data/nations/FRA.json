@@ -1,0 +1,93 @@
+{
+  "turn": {
+    "year": 2000,
+    "month": 1
+  },
+  "player_nation": {
+    "id": "FRA",
+    "name": "프랑스",
+    "leader": "자크 시라크",
+    "ideology": "민주주의"
+  },
+  "resources": {
+    "manpower": 5800,
+    "steel": 210,
+    "oil": 60,
+    "rare_earth": 30,
+    "electronics": 240,
+    "money": 115000000000,
+    "political_power": 100
+  },
+  "economy": {
+    "gdp_growth": 3.9,
+    "inflation": 1.8,
+    "unemployment": 9.8,
+    "trade_balance": 3000000000
+  },
+  "military": {
+    "army_divisions": 16,
+    "navy_fleets": 8,
+    "air_wings": 15,
+    "special_forces": 4,
+    "cyber_capacity": 2,
+    "supply_level": 88
+  },
+  "domestic": {
+    "stability": 80,
+    "public_opinion": 54,
+    "policy_focus": "gaullist_strategic_autonomy_and_35hour_week",
+    "opposition_strength": 46
+  },
+  "tech": {
+    "tier": 1,
+    "active_projects": [
+      {
+        "id": "tech_rafale_standard_f1",
+        "name": "라팔 해군형 F1 실전 배치",
+        "progress": 80,
+        "remaining_months": 5
+      },
+      {
+        "id": "tech_m51_slbm",
+        "name": "M51 잠수함 발사 탄도미사일(SLBM) 개발",
+        "progress": 30,
+        "remaining_months": 24
+      }
+    ],
+    "unlocked": [
+      "독자적 전략핵 전력(Force de Frappe)",
+      "초음속 델타익 공력설계 (미라주/라팔)",
+      "상업용 우주로켓 아리안 5 발사체"
+    ]
+  },
+  "intelligence": {
+    "tier": 2,
+    "active_operations": [
+      {
+        "id": "op_francafrique_intel",
+        "target_country": "CIV",
+        "operation_type": "서아프리카 정세 모니터링",
+        "risk_level": "보통"
+      }
+    ]
+  },
+  "diplomacy": {
+    "allies": [
+      "DEU",
+      "GBR",
+      "USA"
+    ],
+    "enemies": [],
+    "relations": {
+      "DEU": 90,
+      "GBR": 80,
+      "USA": 75,
+      "RUS": 60,
+      "JPN": 70,
+      "KOR": 65,
+      "CHN": 55,
+      "IND": 60,
+      "BRA": 65
+    }
+  }
+}
