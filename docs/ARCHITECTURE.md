@@ -2,7 +2,7 @@
 
 > **버전**: v1.0.0  
 > **대상 플랫폼**: Android 10+ (API Level 29+), Target SDK 34+  
-> **핵심 언어/도구**: Kotlin, Jetpack Compose, Coroutines/Flow, Google MediaPipe GenAI / llama.cpp, Google Gemini API
+> **핵심 언어/도구**: Kotlin, Jetpack Compose, Coroutines/Flow, Google MediaPipe GenAI / llama.cpp (100% 무료 / 오프라인)
 
 ---
 
@@ -13,8 +13,8 @@
 |               1. 분리와 안전 (Separation of Concerns)              |
 |   숫자와 룰(자원, 전투, GDP)은 코드가, 이야기와 돌발은 AI가 쓴다. |
 +-------------------------------------------------------------------+
-|               2. 100% 오프라인 구동성 (Offline First)             |
-|  비행기 모드에서도 온디바이스 SLM 및 사전생성 이벤트로 완벽 동작.  |
+|               2. 100% 오프라인 & 무료 (Offline & Zero-Cost)       |
+|  유료 API 호출 없음! 기기 자체 온디바이스 SLM과 내장 DB로 완전 구동.|
 +-------------------------------------------------------------------+
 |               3. 0ms 레이턴시 경험 (Background Queue)              |
 |     플레이어가 생각하는 동안 다음 이벤트는 백그라운드에서 완성.     |
@@ -42,28 +42,26 @@ graph TB
         EventQueue["이벤트 큐 & 히스토리 트래커"]
     end
 
-    subgraph AI_Layer ["AI Game Master (Narrative & Crisis Engine)"]
-        AIManager["AI Router (온디바이스 / 클라우드 하이브리드)"]
+    subgraph AI_Layer ["AI Game Master (On-Device Narrative Engine)"]
+        AIManager["AI 오케스트레이터 (SLM & 내장 이벤트 엔진)"]
         PromptBuilder["프롬프트 조립기 (상태 요약 + Few-shot)"]
         JsonGuard["JSON 정합성 파서 & Fallback 복구기"]
         
-        subgraph Engine_Providers ["엔진 공급자"]
-            MediaPipeSLM["On-Device SLM (MediaPipe / Gemma 2B, Qwen 0.5B)"]
-            CloudUltra["Cloud LLM (Gemini 1.5 Pro / Ultra)"]
-            PrebakedPack["Pre-baked History Pack (Ultra로 사전생성된 DB)"]
+        subgraph Engine_Providers ["로컬 엔진 공급자"]
+            MediaPipeSLM["On-Device SLM (MediaPipe / Qwen 2.5 0.5B, Gemma 2 2B)"]
+            PrebakedPack["Pre-baked History Pack (정밀 역사/가상 이벤트 500+ DB)"]
         end
     end
 
     subgraph Storage_Layer ["Data & Persistence Layer"]
         RoomDB[("Room Database<br/>- Save Games<br/>- 500+ Historical Events<br/>- Tech Tree")]
-        Prefs[("DataStore<br/>- Settings & AI Model Preference")]
+        Prefs[("DataStore<br/>- Settings & Preferences")]
     end
 
     UI_Layer --> Domain_Engine
     Domain_Engine --> Storage_Layer
     Domain_Engine <--> AI_Layer
     AIManager --> MediaPipeSLM
-    AIManager --> CloudUltra
     AIManager --> PrebakedPack
 ```
 
@@ -111,14 +109,15 @@ sequenceDiagram
 
 ---
 
-## 4. 모델 운용 전략 (Model Strategy)
+## 4. 모델 운용 전략 (100% 무료 / 오프라인)
+
+사용자에게 **어떠한 API 비용이나 인터넷 연결도 요구하지 않는 100% 온디바이스 & 로컬 구동**을 원칙으로 합니다.
 
 | 모드 | 사용 엔진 | 필요 리소스 | 특징 |
 | :--- | :--- | :--- | :--- |
-| **모드 A (초경량 오프라인)** | Qwen 2.5 0.5B (GGUF Q4) | RAM ~600MB | 초당 30~50토큰. 배터리 소모 극소화, 완벽한 포맷 준수. |
-| **모드 B (표준 온디바이스)** | Gemma 2 2B / Llama 3.2 1B | RAM ~1.5GB | 풍부한 문학적 묘사와 복잡한 국제정세 서술 가능. |
-| **모드 C (클라우드 하이엔드)** | Gemini Ultra / Flash | API 네트워크 필요 | 극도로 치밀한 지정학적 추론과 방대한 대체역사 서사 전개. |
-| **모드 D (노-AI 제로 리소스)** | Pre-baked DB Only | 0 MB 추가 메모리 | AI 연산 없이 사전 빌드된 500여 개 역사 이벤트로 100% 정통 시뮬레이션 구동. |
+| **모드 1 (초경량 오프라인)** | Qwen 2.5 0.5B (GGUF Q4) | RAM ~600MB | 초당 30~50토큰. 배터리 소모 극소화, 정밀한 JSON 포맷 준수. |
+| **모드 2 (표준 온디바이스)** | Gemma 2 2B / Llama 3.2 1B | RAM ~1.5GB | 풍부한 문학적 묘사와 복잡한 국제정세 서술. |
+| **모드 3 (배터리 세이버 / 노-AI)** | Pre-baked DB Only | 0 MB 추가 메모리 | AI 연산 없이 내장된 500여 개 역사 이벤트로 100% 정통 시뮬레이션 즉시 구동. |
 
 ---
 
@@ -134,9 +133,8 @@ iron-millennium/
 ├── core/
 │   ├── model/                 # 불변 데이터 모델 (NationState, Event, Order 등)
 │   ├── engine/                # 수치 계산 엔진, 턴 매니저, 규칙 집행기
-│   ├── ai/                    # LLM 인터페이스, 프롬프트 빌더, 파서
+│   ├── ai/                    # 온디바이스 SLM 인터페이스, 프롬프트 빌더, JSON 파서
 │   │   ├── ondevice/          # MediaPipe / llama.cpp 추론기
-│   │   ├── cloud/             # Gemini API 클라이언트
 │   │   └── prompt/            # 턴 리포트 및 이벤트 생성 프롬프트
 │   └── database/              # Room DB (시나리오, 저장 데이터, 사전 생성 이벤트)
 └── feature/

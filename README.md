@@ -4,7 +4,7 @@
 
 ## Key Features
 - **Deterministic Simulation Engine**: Core mathematical calculations (resources, economy, military strength, stability) are managed deterministically by the local engine to prevent LLM hallucination.
-- **Narrative & Crisis AI GM**: Powered by on-device Small Language Models (SLMs) and cloud LLMs (Gemini Ultra/Flash), generating immersive historical and alternative-history events, intelligence reports, and geopolitical developments.
+- **Narrative & Crisis AI GM**: Powered by 100% on-device Small Language Models (SLMs) and pre-baked historical event databases (100% free, fully offline with zero API cost), generating immersive historical and alternative-history events, intelligence reports, and geopolitical developments.
 - **Modern Geopolitics & Tech Tree**: Starting from January 2000, navigate realistic technological advancements (precision-guided munitions, stealth, drone swarms, hypersonic weapons, AI command networks, quantum tech) and historical crises (Dot-com crash, 9/11, 2008 financial crisis, regional conflicts).
 
 ## Architecture & Roadmap
