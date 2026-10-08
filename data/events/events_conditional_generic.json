@@ -1,0 +1,2977 @@
+[
+  {
+    "id": "event_gen_mil_border_skirmish",
+    "title": "국경 분쟁 지역 국지적 교전과 포격전",
+    "description": "국경 전방 비무장 완충 구역에서 적성국 수색대와의 우발적 교전이 발생하여 양측 초소 간 포격전으로 비화했습니다. 국지전이 전면전으로 번질 위험이 커지고 있습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_border_tension_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "skirmish_counter_strike",
+        "label": "비례성 원칙 3배 응징 포격 및 공중 초계 전력 긴급 발진",
+        "expected_impact": "적의 추가 도발 의지를 분쇄하나 전면전 확전 위험이 높아집니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -500000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 15
+        }
+      },
+      {
+        "choice_id": "skirmish_hotline_deescalate",
+        "label": "군사 직통 핫라인 가동 및 장성급 군사회담 긴급 소집",
+        "expected_impact": "긴장을 누그러뜨리고 우발적 확전을 차단하나 군 내부의 불만을 삽니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -100000000.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "skirmish_reinforce_fortifications",
+        "label": "전방 방어선 지뢰 지대 보강 및 콘크리트 엄체호 강화",
+        "expected_impact": "전선 방호력을 확충합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -400000000.0,
+          "political_power_delta": 10,
+          "military_readiness_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_mil_border_skirmish.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_mil_naval_standoff",
+    "title": "분쟁 해역 해상 초계함 대치 및 함포 조준 위기",
+    "description": "영해 경계선 부근 배타적 경제수역(EEZ)에서 적성국 구축함과 아군 초계함이 사격통제 레이더를 조준하며 근접 대치하는 일촉즉발의 상황이 벌어졌습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_defcon_le_3"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "naval_warning_shots",
+        "label": "경고사격 및 차단 기동으로 영해 외곽 강제 퇴거",
+        "expected_impact": "해양 주권을 수호하나 해상 무력 충돌 위험을 감수합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -300000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "naval_shadowing_maintain",
+        "label": "무력 사용 억제 및 평행 항진 감시 태세 유지",
+        "expected_impact": "안전하게 대치를 관리합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -100000000.0,
+          "political_power_delta": 5
+        }
+      },
+      {
+        "choice_id": "naval_anti_ship_patrol_air",
+        "label": "해상초계기 및 대함미사일 고속정 전진 배치",
+        "expected_impact": "해상 화력 우위를 달성합니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -400000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_mil_naval_standoff.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "radar_ping"
+  },
+  {
+    "id": "event_gen_mil_airspace_violation",
+    "title": "적성국 전략 폭격기 방공식별구역(ADIZ) 무단 침범",
+    "description": "적성국 장거리 초음속 폭격기와 전투기 편대가 사전 통보 없이 아군 방공식별구역(ADIZ) 깊숙이 침범하여 정찰 비행을 시도했습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_defcon_le_3"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "airspace_scramble_intercept",
+        "label": "F-15/Su-27 비상 출격(Scramble) 근접 차단 및 기총 경고",
+        "expected_impact": "영공 주권을 단호히 과시하나 공중 충돌 위험이 상존합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -200000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "airspace_diplomatic_demarche",
+        "label": "외교부 초치 엄중 항의 및 레이더 추적 데이터 공개",
+        "expected_impact": "외교적 압박으로 재발을 억제합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 0.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "airspace_expand_cap",
+        "label": "전방 초계비행(CAP) 24시간 상시 초계 체제 격상",
+        "expected_impact": "완벽한 조기 대응력을 확보하나 항공유 소비가 급증합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -600000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_mil_airspace_violation.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_mil_missile_test_neighbor",
+    "title": "인접 적성국 중거리 탄도미사일 기습 시험발사",
+    "description": "인접 적성국이 사전 항행 경보 없이 사거리 2,000km급 탄도미사일을 기습 시험발사하여 아군 해안선 인근 공해상에 탄착시켰습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_defcon_le_3"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "missile_test_bmd_alert",
+        "label": "이지스 탄도탄방어(BMD) 패트리어트 요격망 최고 경계",
+        "expected_impact": "국민적 방공 불안을 잠재우고 방어망을 점검합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -500000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 15
+        }
+      },
+      {
+        "choice_id": "missile_test_counter_slbm",
+        "label": "아군 현무/토마호크 순항미사일 맞불 실사격 훈련 단행",
+        "expected_impact": "대칭적 타격 능력을 과시하여 억지력을 재확립합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -700000000.0,
+          "political_power_delta": 25,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "missile_test_unsc_resolution",
+        "label": "유엔 안보리 긴급 소집 요구 및 다자 제재 추진",
+        "expected_impact": "국제 규범을 통한 제재를 모색합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -100000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_mil_missile_test_neighbor.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "radar_ping"
+  },
+  {
+    "id": "event_gen_mil_base_accident",
+    "title": "전방 탄약창 대폭발 사고와 작전 지속성 위기",
+    "description": "전방 군단 주 탄약창에서 원인 미상의 화재와 유폭이 일어나 정밀 포탄과 미사일 비축분이 대량 소실되고 장병 사상자가 발생했습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_defcon_le_3"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "base_accident_emergency_replenish",
+        "label": "예비비 긴급 편성 탄약 전량 긴급 조달 및 안전 점검",
+        "expected_impact": "작전 공백을 메우나 막대한 긴급 조달 비용이 듭니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "base_accident_investigate_sabotage",
+        "label": "적성국 공작원 침투 사보타주 가능성 군경합동 전수 조사",
+        "expected_impact": "보안 기강을 쇄신하나 군내 불신과 긴장을 유발합니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -300000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "base_accident_underground_depots",
+        "label": "탄약고 전면 지하 요새화 사업 착공",
+        "expected_impact": "향후 공습과 유폭에 대비한 방호력을 갖춥니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 5
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_mil_base_accident.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_mil_mutiny_rumor",
+    "title": "군부 내 장교단 불만 기류와 기강 쇄신",
+    "description": "장기화된 전비 긴축과 급여 동결, 인사 적체로 인해 전방 지휘관들 사이에서 국방 정책에 대한 불만이 번지고 있다는 첩보가 보고되었습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_defcon_le_3"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "mutiny_pay_hike_benefits",
+        "label": "초급·영관급 장교 봉급 인상 및 복지 처우 개선 패키지",
+        "expected_impact": "군부 충성을 확고히 다지나 재정 부담이 발생합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -800000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "mutiny_counter_intel_purge",
+        "label": "방첩사령부 감사 착수 및 사조직 적발 시 즉각 예편",
+        "expected_impact": "문민 통제를 확립하나 장교단 사기가 위축됩니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -100000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": -5
+        }
+      },
+      {
+        "choice_id": "mutiny_presidential_inspection",
+        "label": "최고 통수권자의 전방 부대 순시 및 소통 간담회",
+        "expected_impact": "지도자의 카리스마로 군심을 수습합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -100000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_mil_mutiny_rumor.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_gen_mil_arms_embargo",
+    "title": "국제 전략 부품 수출 통제와 무기 개발 차질",
+    "description": "국제 군축 기구 및 주요 기술 선진국이 핵심 항공전자 및 미사일 자이로스코프 부품의 수출을 전격 차단했습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_defcon_le_3"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "embargo_crash_indigenization",
+        "label": "국산화 크래시 프로그램(Crash Program) 긴급 국책 펀드 가동",
+        "expected_impact": "기술 자립을 이루나 초기 불량률과 막대한 R&D 예산이 소요됩니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -1800000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "embargo_third_party_smuggling",
+        "label": "제3국 중개상을 통한 우회 조달망 개척",
+        "expected_impact": "단기 조달을 유지하나 외교적 제재 리스크를 떠안습니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -900000000.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "embargo_diplomatic_exception",
+        "label": "우방국 정상 외교를 통한 전략적 예외 승인 협상",
+        "expected_impact": "외교적 양보를 대가로 부품 공급선을 복원합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_mil_arms_embargo.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_gen_mil_pow_exchange",
+    "title": "교전 포로 및 억류 장병 송환 협상",
+    "description": "적성국에 억류된 아군 조종사와 특수부대 장병들의 신병 인도를 두고 중립국 중재하에 포로 교환 협상이 제안되었습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_defcon_le_3"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "pow_accept_equal_swap",
+        "label": "1:1 동수 포로 맞교환 즉각 수락 및 송환 행사 거행",
+        "expected_impact": "국민적 감동을 자아내며 군 사기를 진작시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -100000000.0,
+          "political_power_delta": 25,
+          "military_readiness_delta": 5
+        }
+      },
+      {
+        "choice_id": "pow_ransom_secret_payment",
+        "label": "비공개 몸값 지불을 통한 전원 조기 석방 유도",
+        "expected_impact": "확실한 석방을 담보하나 국가 자존심이 훼손됩니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -400000000.0,
+          "political_power_delta": -15
+        }
+      },
+      {
+        "choice_id": "pow_demand_unconditional_geneva",
+        "label": "제네바 협약 의거 무조건 즉각 석방 요구 및 공세 유지",
+        "expected_impact": "원칙을 지키나 포로들의 장기 억류 고통이 지속됩니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": 0.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_mil_pow_exchange.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_gen_mil_friendly_fire",
+    "title": "연합 훈련 중 아군 오폭(Friendly Fire) 참사",
+    "description": "야간 야외기동훈련 도중 지휘통제 피아식별기(IFF) 오류로 아군 공격기가 아군 장갑차 대열을 오폭해 인명 피해가 발생했습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_defcon_le_3"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "friendly_fire_iff_upgrade",
+        "label": "전군 C4ISR 및 디지털 전장관리체계(BMS) 긴급 현대화",
+        "expected_impact": "오인 사격을 근절하는 첨단 체계를 갖춥니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "friendly_fire_thorough_court_martial",
+        "label": "지휘 책임자 군사재판 회부 및 유가족 국가유공자 예우",
+        "expected_impact": "군에 대한 사회적 신뢰를 지켜냅니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -200000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "friendly_fire_tactical_halt",
+        "label": "전술 훈련 2주간 전면 중단 및 안전 매뉴얼 전수 교육",
+        "expected_impact": "안전을 다지나 단기 전비태세가 일시 저하됩니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 0.0,
+          "political_power_delta": 5,
+          "military_readiness_delta": -5
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_mil_friendly_fire.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_mil_emergency_mobilization",
+    "title": "국가 총동원령 예비군 소집 훈련 발령",
+    "description": "주변 정세 급변에 대응하여 국가 총력전 태세를 점검하기 위한 불시 예비군 동원 소집령이 선포되었습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_defcon_le_3"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "mobilize_full_force_exercise",
+        "label": "전방 군단 예비사단 풀가동 실병 기동훈련 완수",
+        "expected_impact": "즉응 동원 태세를 확립하나 산업 현장의 조업 손실이 발생합니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -800000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 25
+        }
+      },
+      {
+        "choice_id": "mobilize_command_post_cp_only",
+        "label": "지휘소 워게임 연습(CPX)으로 대체하여 민간 피해 최소화",
+        "expected_impact": "경제 생산성을 지키며 지휘 통제망을 점검합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 10,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "mobilize_modernize_reserve_gear",
+        "label": "예비군 개인 장구류 및 노후 소총 전면 현대화 교체",
+        "expected_impact": "동원 전력의 실전 생존성을 대폭 향상시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_mil_emergency_mobilization.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_gen_dip_ambassador_expelled",
+    "title": "주재 대사 추방(Persona Non Grata)과 외교 단절 위기",
+    "description": "적성국 정부가 아군 대사관 외교관들을 불법 정보 수집 혐의로 몰아 국외 추방 명령을 내렸습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_relation_crisis"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "expel_tit_for_tat",
+        "label": "상호주의 의거 적성국 대사 맞추방 및 영사 업무 중단",
+        "expected_impact": "외교적 자주성을 지키나 양국 관계가 완전 파탄납니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 0.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "expel_protest_keep_channels",
+        "label": "엄중 항의 성명 발표하되 직통 대화 창구는 보존",
+        "expected_impact": "외교적 파국을 피하는 실리적 절충안입니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 0.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "expel_third_party_good_offices",
+        "label": "스위스 등 중립국을 통한 이익대표국 수임 협상",
+        "expected_impact": "우회 채널로 재외국민을 보호합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -100000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_dip_ambassador_expelled.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_gen_dip_unsc_resolution_vote",
+    "title": "유엔 안전보장이사회 표결과 외교적 줄타기",
+    "description": "우방국과 적성국 간의 군사 제재를 둘러싸고 유엔 안보리에서 캐스팅보트 역할을 요구받았습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_relation_crisis"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "unsc_vote_yes_ally",
+        "label": "전통 동맹국의 손을 들어 찬성표 행사",
+        "expected_impact": "동맹 결속을 다지나 반대국과의 무역 보복에 노출됩니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -400000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "unsc_vote_abstain",
+        "label": "국익 우선 기권표 행사로 양측 압박 회피",
+        "expected_impact": "갈등에서 빠져나오나 양측 모두로부터 기회주의 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 0.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "unsc_amend_humanitarian",
+        "label": "제재안에 인도적 예외 조항 삽입하는 수정안 주도",
+        "expected_impact": "다자 외교 조정자로서의 입지를 높입니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -200000000.0,
+          "political_power_delta": 30
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_dip_unsc_resolution_vote.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_gen_dip_summit_invitation",
+    "title": "주요 강대국 다자 정상회담 초청과 외교적 승부수",
+    "description": "글로벌 안보 및 기후 이슈를 다루는 주요국 다자 정상회담에 특별 초청국 자격으로 초대받았습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_relation_crisis"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "summit_attend_global_pledge",
+        "label": "정상 친정 외교 및 글로벌 공공재 기여금 통 큰 발표",
+        "expected_impact": "국제적 위상을 최고조로 끌어올리나 분담금 재정이 듭니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 35
+        }
+      },
+      {
+        "choice_id": "summit_bilateral_deals_focus",
+        "label": "다자 의제보다 막후 1:1 양자 통상 협상에 집중",
+        "expected_impact": "실질적 수출 계약을 따내 국익을 거둡니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 1200000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "summit_send_prime_minister",
+        "label": "국무총리 대리 파견 및 국내 긴급 민생 현안 전념",
+        "expected_impact": "외교 지출을 아끼고 내정에 집중합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 0.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_dip_summit_invitation.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_gen_dip_alliance_burden_demand",
+    "title": "동맹국의 방위비 분담금 대폭 인상 압박",
+    "description": "주둔군을 둔 핵심 동맹국이 주둔 경비 분담금을 기존 대비 30% 증액하지 않을 경우 일부 전력을 철수하겠다고 통보해 왔습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_relation_crisis"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "burden_accept_pay",
+        "label": "분담금 인상 수용 및 첨단 전략무기 조기 도입 반대급부 획득",
+        "expected_impact": "동맹 전력을 안정적으로 묶어두나 국방 예산 부담이 늡니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "burden_negotiate_hardline",
+        "label": "기지 무상 공여 가치 입증 및 현상 유지 원칙 결사 방어",
+        "expected_impact": "국민 혈세를 지키나 동맹 간의 마찰이 불거집니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 0.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "burden_indigenous_substitute",
+        "label": "동맹군 의존 축소 및 자주 국방 전력 증강 로드맵 가속",
+        "expected_impact": "국방 자주성을 다집니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 25,
+          "military_readiness_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_dip_alliance_burden_demand.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_gen_dip_refugee_wave_request",
+    "title": "인접 분쟁국 난민 유입 수용 요청",
+    "description": "인근 지역 내전으로 발생한 수만 명의 난민들이 국경을 넘어오자 유엔난민기구(UNHCR)가 인도적 수용을 간곡히 호소했습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_relation_crisis"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "refugee_open_camp_aid",
+        "label": "국경 난민 캠프 개설 및 임시 체류 인도주의 비자 발급",
+        "expected_impact": "인권 선진국으로서 국격을 높이나 사회적 갈등 비용이 듭니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -600000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "refugee_strict_border_block",
+        "label": "국경 전면 봉쇄 및 현지 체류 지원금만 외교부 공여",
+        "expected_impact": "국내 치안 불안을 차단하나 국제적 비난을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "refugee_third_nation_resettlement",
+        "label": "제3국 재정착 지원 및 다자간 쿼터 분담 회의 소집",
+        "expected_impact": "국제 공조로 부담을 나눕니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -300000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_dip_refugee_wave_request.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_gen_dip_sanctions_coalition",
+    "title": "국제 독재 정권에 대한 연합 제재 동참 요구",
+    "description": "주요 민주주의 동맹국들이 인권을 탄압하는 불량 정권에 대해 금융 계좌 동결과 수출 금지 연합에 동참할 것을 강력히 촉구했습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_relation_crisis"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "sanctions_full_boycott",
+        "label": "연합 제재 전면 동참 및 해당국과의 모든 무역 거래 중단",
+        "expected_impact": "도덕적 정당성을 확보하나 해당 시장 수출 기업들이 타격을 입습니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -800000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "sanctions_humanitarian_exemption_trade",
+        "label": "의약품·식량 등 비군사 인도 물자 교역은 유지하는 제한적 동참",
+        "expected_impact": "경제적 피해를 최소화하는 절충안입니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -300000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "sanctions_reject_neutral_commerce",
+        "label": "일방적 제재 거부 및 정경분리 원칙 상업 거래 지속",
+        "expected_impact": "수출 이익을 지키나 동맹국들로부터 따돌림을 당합니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": 1000000000.0,
+          "political_power_delta": -20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_dip_sanctions_coalition.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_gen_dip_hostage_negotiation",
+    "title": "해외 피랍 외교관 구출 비공개 물밑 협상",
+    "description": "분쟁 지역에 주재하던 대사관 직원들이 현지 반군 무장세력에 피랍되어 거액의 석방금과 구금 동료 석방을 요구받았습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_relation_crisis"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "hostage_pay_intermediary",
+        "label": "중립 정보기관 중재를 통한 비공개 석방금 지급 및 구출",
+        "expected_impact": "외교관 전원을 살려내나 테러 자금 공여 비판을 면키 어렵습니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -300000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "hostage_military_extraction",
+        "label": "동맹국 특수전 부대와 합동 강습 구출 작전 감행",
+        "expected_impact": "테러에 굴복하지 않는 기개를 과시하나 희생 위험이 따릅니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "hostage_regional_government_pressure",
+        "label": "주재국 정부에 군경 총동원 압박 및 수색 구출 위임",
+        "expected_impact": "정식 외교 채널을 가동합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -100000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_dip_hostage_negotiation.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_dip_embassy_attack",
+    "title": "해외 대사관 주변 반미·반서방 폭력 시위대 난입",
+    "description": "해외 주재 대사관 건물이 현지 민족주의 반서방 시위대의 화염병 투척과 난입 시도로 포위되어 외교관들의 생명이 위협받고 있습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_relation_crisis"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "embassy_marine_security_reinforce",
+        "label": "해병대 대사관 경비대 투입 방호선 사수 및 긴급 헬기 철수",
+        "expected_impact": "공관원의 안전을 사수하나 현지 군중과의 유혈 충돌 위험이 있습니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 5
+        }
+      },
+      {
+        "choice_id": "embassy_protest_host_nation_police",
+        "label": "주재국 정부에 빈 협약 상 공관 보호 의무 엄정 이행 최후통첩",
+        "expected_impact": "현지 경찰의 최루탄 진압을 이끌어냅니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 0.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "embassy_temporary_relocation",
+        "label": "공관 업무 일시 정지 및 안전 지대로 긴급 이전",
+        "expected_impact": "피해를 예방하나 굴욕적 후퇴라는 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -100000000.0,
+          "political_power_delta": -10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_dip_embassy_attack.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_dip_treaty_renewal",
+    "title": "핵심 양자 무역협정(FTA) 만료와 개정 재협상",
+    "description": "최대 교역국과의 양자 무역협정 만료가 다가오며 농업 개방과 지식재산권 강화를 둘러싼 치열한 재협상 줄다리기가 시작되었습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_relation_crisis"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "treaty_broaden_service_tech",
+        "label": "첨단 IT·서비스 시장 상호 개방으로 무역 규모 대폭 확대",
+        "expected_impact": "수출 호황을 이끄나 취약 농민들의 반발이 거세집니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": 2000000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "treaty_defend_agricultural_tariff",
+        "label": "쌀·육류 등 민감 품목 관세 사수 및 제조업 소폭 양보",
+        "expected_impact": "식량 안보와 농민을 지켜내나 제조업계의 불만을 삽니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -400000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "treaty_extend_current_status",
+        "label": "기존 협정 3년 한시 연장으로 갈등 봉합",
+        "expected_impact": "현상을 유지하며 충격을 미래로 미룹니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 0.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_dip_treaty_renewal.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_gen_dip_defector_asylum",
+    "title": "적성국 고위급 외교관의 전격 망명 신청",
+    "description": "적성국 주재 공관에 근무하던 핵심 정보통 참사관이 특급 군사 비밀 서류를 지참하고 아군 공관으로 망명을 요청해 왔습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_relation_crisis"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "defector_grant_asylum_airlift",
+        "label": "망명 즉각 수용 및 비밀 군용기 편으로 본국 안전 후송",
+        "expected_impact": "최상급 적국 군사 비밀을 확보하나 상대국의 극렬한 보복에 직면합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 30
+        }
+      },
+      {
+        "choice_id": "defector_debrief_third_nation",
+        "label": "제3국 비밀 안가에서 심문 후 미국 등 우방국으로 신병 인도",
+        "expected_impact": "직접적 외교 충돌을 피하며 알짜 정보만 공유받습니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 0.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "defector_reject_extradition",
+        "label": "관계 파탄 방지를 위해 망명 불허 및 조용한 추방",
+        "expected_impact": "충돌을 피하나 국제사회로부터 인권 무시 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": -3,
+          "money_delta": 0.0,
+          "political_power_delta": -15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_dip_defector_asylum.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_gen_eco_currency_attack",
+    "title": "글로벌 헤지펀드의 자국 통화 환투기 공습",
+    "description": "외환시장에서 투기적 헤지펀드들이 국가 통화 매도 포지션을 대량 구축하며 환율이 폭등하고 외환보유액이 급감하기 시작했습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_debt_ratio_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "currency_interest_rate_hike",
+        "label": "기준금리 3%p 기습 인상 및 외환보유액 실탄 투입 방어",
+        "expected_impact": "투기 세력을 패퇴시키나 내수 부동산과 가계 대출에 파격을 줍니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "currency_tobin_tax_capital_control",
+        "label": "단기 외화 유출 토빈세 부과 및 자본 통제 비상조치",
+        "expected_impact": "자본 탈출을 물리적으로 차단하나 대외 금융 신인도가 하락합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "currency_let_depreciate_export",
+        "label": "고환율 용인 및 수출 대기업 가격 경쟁력 반사익 활용",
+        "expected_impact": "외환을 아끼며 수출을 늘리나 수입 물가 폭등을 겪습니다.",
+        "state_modifiers": {
+          "stability_delta": -4,
+          "money_delta": 1500000000.0,
+          "political_power_delta": -10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_eco_currency_attack.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_eco_bond_auction_fail",
+    "title": "국채 입찰 대규모 유찰과 국가 조달 금리 폭등",
+    "description": "재정적자 우려 속에 실시된 10년물 국채 정례 경쟁 입찰에서 응찰률이 미달하며 사상 초유의 유찰 사태가 발생했습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_debt_ratio_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "bond_central_bank_monetization",
+        "label": "중앙은행 국채 직접 인수(양적완화) 단행",
+        "expected_impact": "국채 시장을 안정시키나 인플레이션 압력이 가중됩니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 1000000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "bond_emergency_spending_cuts",
+        "label": "불요불급 국책 예산 15% 삭감 비상 재정안 발표",
+        "expected_impact": "채권 시장 신뢰를 회복하나 공공 투자 중단 고통을 겪습니다.",
+        "state_modifiers": {
+          "stability_delta": -3,
+          "money_delta": 2000000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "bond_sovereign_wealth_anchor",
+        "label": "우호국 국부펀드 유치 및 장기 채권 프라이빗 블록세일",
+        "expected_impact": "외국 장기 투자자를 유치합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 800000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_eco_bond_auction_fail.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_eco_general_strike",
+    "title": "양대 노총 철도·항만 물류 국가 총파업",
+    "description": "임금 인상과 고용 안정을 요구하는 전국 철도·항만 노동자들의 무기한 총파업으로 수출입 화물 선적이 전면 중단되었습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_debt_ratio_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "strike_emergency_military_drivers",
+        "label": "업무개시명령 발동 및 군 수송 병력 긴급 투입 강경 대응",
+        "expected_impact": "물류 마비를 타개하나 노동계와의 전면 유혈 충돌에 직면합니다.",
+        "state_modifiers": {
+          "stability_delta": -4,
+          "money_delta": -400000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "strike_social_compact_compromise",
+        "label": "노사정 대타협 위원회 소집 및 단계적 임금 인상안 중재",
+        "expected_impact": "사회적 평화를 회복하나 기업들의 인건비 부담이 증가합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -800000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "strike_logistics_automation_fund",
+        "label": "스마트 항만 무인 자동화 R&D 및 대체 수송망 국책 투자",
+        "expected_impact": "미래 물류 파업 면역력을 확보합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_eco_general_strike.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_eco_sovereign_downgrade",
+    "title": "3대 국제신용평가사 국가신용등급 강등 경고",
+    "description": "무디스, S&P 등 국제 신평사들이 과도한 국가 채무와 금융권 부실을 이유로 국가 신용등급 전망을 '부정적'으로 하향 조정했습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_debt_ratio_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "downgrade_roadshow_investors",
+        "label": "재무장관 뉴욕·런던 투자설명회(IR) 긴급 로드쇼 파견",
+        "expected_impact": "국가 재정 건전성을 입증해 등급 강등을 방어합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "downgrade_tax_hike_package",
+        "label": "법인세·소득세 2%p 인상 세제 개편안 국회 통과",
+        "expected_impact": "세수를 확충하나 기업 투자와 소비가 일시 위축됩니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": 2500000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "downgrade_sovereign_debt_buyback",
+        "label": "국가 채무 조기 상환 프로그램으로 채무비율 축소 과시",
+        "expected_impact": "신평사의 우려를 원천 불식시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -3000000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_eco_sovereign_downgrade.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_eco_commodity_spike",
+    "title": "철광석 및 산업 원자재 가격 50% 급등",
+    "description": "신흥국 인프라 건설 붐과 글로벌 광산 카르텔의 생산 통제로 철광석과 구리, 알루미늄 국제가격이 50% 이상 폭등했습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_debt_ratio_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "commodity_strategic_reserve_subsidies",
+        "label": "중소 제조업체 원자재 공동구매 할인 및 할당관세 0%",
+        "expected_impact": "생산 단가 폭등을 흡수하여 도산을 막습니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "commodity_mine_equity_acquisition",
+        "label": "호주·아프리카 해외 핵심 광산 지분 직접 인수 펀드 가동",
+        "expected_impact": "자원 무기화에 맞서 국가 자원 자급선을 굳건히 다집니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -2500000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "commodity_scrap_metal_recycling",
+        "label": "국가 순환경제 자원 재활용 설비 세제 지원",
+        "expected_impact": "국내 폐자원 수거율을 극대화합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -400000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_eco_commodity_spike.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_gen_eco_bank_run_local",
+    "title": "지방 저축은행 부동산 대출 부실과 연쇄 뱅크런",
+    "description": "부동산 프로젝트파이낸싱(PF) 대출 연체율이 치솟으며 중소 저축은행 3곳의 영업정지 소문이 돌자 영업점마다 예금 인출 줄이 늘어섰습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_debt_ratio_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "bank_run_deposit_insurance_cover",
+        "label": "예금보험공사 기금 투입 예금자 원리금 5천만원 전액 보장",
+        "expected_impact": "뱅크런 확산을 차단하나 부실 저축은행 구조조정 비용이 듭니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "bank_run_bridge_bank_acquisition",
+        "label": "가교저축은행 설립 및 우량 대형 금융지주 강제 인수 명령",
+        "expected_impact": "시장 질서를 통해 수습합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -500000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "bank_run_strict_closure_liquidation",
+        "label": "부실 금융사 단호한 퇴출 및 대주주 사재 전액 몰수",
+        "expected_impact": "도덕적 해이를 근절하고 공정한 시장 원칙을 세웁니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 300000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_eco_bank_run_local.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_eco_imf_offer",
+    "title": "국제통화기금(IMF) 조기 경보와 구조개혁 권고",
+    "description": "IMF 연례협의단이 국가 경제의 구조적 위험을 경고하며 노동 유연화와 공공기관 민영화를 포함한 권고 보고서를 채택했습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_debt_ratio_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "imf_adopt_reforms_faithfully",
+        "label": "IMF 권고안 충실 수용 및 공공부문 방만 경영 척결",
+        "expected_impact": "대외 신인도를 제고하나 노조의 총력 저항을 부릅니다.",
+        "state_modifiers": {
+          "stability_delta": -3,
+          "money_delta": 1200000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "imf_selective_sovereign_reforms",
+        "label": "일방적 권고 거부 및 자주적 점진 개혁 로드맵 발표",
+        "expected_impact": "국민적 지지를 얻으며 사회적 합의를 우선합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -300000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "imf_regional_financing_network",
+        "label": "치앙마이 이니셔티브(CMIM) 등 지역 통화금융 협력망 강화",
+        "expected_impact": "IMF 단독 의존에서 벗어나 지역 안전망을 다집니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -500000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_eco_imf_offer.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_gen_eco_trade_war_tariff",
+    "title": "주요 수출국 상계관세 폭탄과 무역 분쟁",
+    "description": "경쟁국 정부가 아군 주력 수출 품목인 철강과 반도체에 대해 정부 보조금 지급을 구실로 25%의 보복 관세를 전격 부과했습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_debt_ratio_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "tariff_wto_dispute_suit",
+        "label": "WTO 분쟁해결기구 제소 및 국제 규범 기반 승소 판결 도출",
+        "expected_impact": "합법적 승리를 따내나 최종 판정까지 수년이 소요됩니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "tariff_counter_retaliatory_tariffs",
+        "label": "상대국 농축산물에 동등한 규모의 보복관세 즉각 발효",
+        "expected_impact": "강력한 맞대응을 펼치나 전면 무역전쟁으로 확전될 수 있습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -600000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "tariff_bilateral_quota_negotiation",
+        "label": "고위급 통상 협상을 통한 자발적 수출 쿼터(VRA) 타협",
+        "expected_impact": "파국을 피하며 무역 충격을 완화합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 400000000.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_eco_trade_war_tariff.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_eco_tech_export_ban",
+    "title": "첨단 반도체·전자 소재 해외 유출 차단 조치",
+    "description": "국가 핵심 기술로 지정된 차세대 메모리 공정 장비와 극자외선 소재 기술이 라이벌 국가로 밀수출되려다 적발되었습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_debt_ratio_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "tech_ban_national_security_white_list",
+        "label": "전략기술 보호법 개정 및 화이트리스트 국가 외 전면 수출 금지",
+        "expected_impact": "기술 초격차를 사수하나 단기 부품 수출 판로가 축소됩니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -500000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "tech_ban_patents_pooling",
+        "label": "국내 반도체 대기업-연구소 연합 특허 풀 구축",
+        "expected_impact": "특허 방어망을 두텁게 쌓아 해외 소송전을 무력화합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -800000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "tech_ban_commercial_licensing",
+        "label": "철저한 모니터링 하에 선별적 라이선스 로열티 판매 허용",
+        "expected_impact": "막대한 기술료 수입을 국고로 환수합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 1500000000.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_eco_tech_export_ban.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_gen_eco_budget_deadlock",
+    "title": "국회 예산안 법정 시한 초과 준예산 비상 편성 위기",
+    "description": "여야 간의 복지 지출과 국방비 삭감을 둘러싼 극한 대립으로 회계연도 개시일까지 국가 예산안이 통과되지 못하고 공전하고 있습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_debt_ratio_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "budget_presidential_compromise",
+        "label": "여야 지도부 청와대 회동 및 쟁점 예산 50:50 절충 타결",
+        "expected_impact": "국정 셧다운을 막고 원만한 예산 집행을 달성합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -500000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "budget_provisional_barebone_run",
+        "label": "헌법상 준예산 편성 집행 및 필수 공무원 인건비만 한정 지급",
+        "expected_impact": "야당에 굴복하지 않으나 공공 서비스와 복지가 일시 정지됩니다.",
+        "state_modifiers": {
+          "stability_delta": -4,
+          "money_delta": 0.0,
+          "political_power_delta": -15
+        }
+      },
+      {
+        "choice_id": "budget_public_referendum_threat",
+        "label": "국회 심의 포기 규탄 대국민 담화 및 여론 압박 공세",
+        "expected_impact": "국민 여론의 지지를 동원해 야당을 굴복시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 0.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_eco_budget_deadlock.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_pol_cabinet_scandal",
+    "title": "내각 최고위 관료 뇌물 수수 비리 폭로",
+    "description": "국가 핵심 요직을 맡은 각료가 대형 국책 사업 수주와 관련하여 천문학적 뇌물을 수수한 정황이 유력 일간지에 폭로되어 정권 도덕성에 치명타를 입혔습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_pp_low"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "scandal_immediate_dismissal",
+        "label": "관련 각료 즉각 파면 및 대국민 사과 성명 발표",
+        "expected_impact": "국정 수습 의지를 보이나 지도부의 인사 검증 실패 책임을 인정하게 됩니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -50000000.0,
+          "political_power_delta": -15
+        }
+      },
+      {
+        "choice_id": "scandal_independent_counsel",
+        "label": "독립 특검 임명 및 성역 없는 전면 수사 보장",
+        "expected_impact": "정면 돌파를 시도하나 수사 장기화로 국정 동력이 크게 마비됩니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -100000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "scandal_political_offensive",
+        "label": "야권의 정치 공작으로 규정하고 역공 감행",
+        "expected_impact": "강성 지지층을 결집하나 여야 정쟁이 극단으로 치닫습니다.",
+        "state_modifiers": {
+          "stability_delta": -4,
+          "money_delta": 0.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_pol_cabinet_scandal.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_gen_pol_no_confidence_vote",
+    "title": "의회 내각 불신임 결의안 상정 및 표결 위기",
+    "description": "경제 실정과 정책 난맥상을 이유로 야당 연합이 주도하는 내각 불신임(탄핵) 결의안이 의회 본회의에 긴급 상정되어 표결을 앞두고 있습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_stability_low"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "vote_bipartisan_compromise",
+        "label": "중도파 의원 포섭을 위한 대규모 예산 배분 및 정책 양보",
+        "expected_impact": "불신임안을 부결시키나 막대한 재정 출혈과 국정 주도권 약화를 초래합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -500000000.0,
+          "political_power_delta": -20
+        }
+      },
+      {
+        "choice_id": "vote_direct_public_appeal",
+        "label": "의회 폭거 규탄 대국민 담화 및 지지층 의회 압박",
+        "expected_impact": "국민 여론전에 사활을 걸며 의회 내 전면전을 불사합니다.",
+        "state_modifiers": {
+          "stability_delta": -3,
+          "money_delta": 0.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "vote_dissolve_parliament",
+        "label": "의회 해산권 행사 및 조기 총선 선언",
+        "expected_impact": "정국을 리셋하고 국민의 직접 심판을 요청합니다.",
+        "state_modifiers": {
+          "stability_delta": -5,
+          "money_delta": -300000000.0,
+          "political_power_delta": 30
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_pol_no_confidence_vote.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_pol_minister_resignation",
+    "title": "핵심 경제·외교 부처 장관 전격 사임",
+    "description": "국정 기조의 급격한 변화와 예산 삭감에 반발하여 핵심 부처 장관이 언론을 통해 전격 사의를 표명하고 내각 정책을 공개 비판했습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_pp_low"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "resignation_accept_reshuffle",
+        "label": "사의 즉각 수리 및 관료 출신 실무형 전문가 후임 임명",
+        "expected_impact": "내각 동요를 조기에 차단하고 관료 조직을 안정시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 0.0,
+          "political_power_delta": -5
+        }
+      },
+      {
+        "choice_id": "resignation_persuade_retain",
+        "label": "비공개 면담을 통한 설득 및 예산 증액 약속으로 반려",
+        "expected_impact": "정책 연속성을 지켜내나 지도부의 리더십 상처를 입습니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -300000000.0,
+          "political_power_delta": -15
+        }
+      },
+      {
+        "choice_id": "resignation_purge_loyalists",
+        "label": "사퇴 장관의 항명 규탄 및 직속 충성파로 전면 물갈이",
+        "expected_impact": "정권 장악력을 확고히 하나 관료 사회의 복지부동이 심화됩니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": 0.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_pol_minister_resignation.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_gen_pol_coup_rumor",
+    "title": "군부 강경파 비밀 사조직 월권 및 쿠데타 첩보",
+    "description": "국가정보원 내통망으로부터 전방 사단 지휘관들과 퇴역 장성들이 비밀 회동을 갖고 정부의 국방 정책에 집단 항명을 모의한다는 첩보가 보고되었습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_stability_low",
+        "state_defcon_le_3"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "coup_preemptive_purge",
+        "label": "기무사·헌병대 동원 핵심 주모자 긴급 체포 및 지휘권 박탈",
+        "expected_impact": "군부 내 반역 음모를 분쇄하나 군의 사기와 전투 준비태세가 일시 저하됩니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -100000000.0,
+          "political_power_delta": 30,
+          "military_readiness_delta": -15
+        }
+      },
+      {
+        "choice_id": "coup_appease_generals",
+        "label": "국방 예산 15% 전격 증액 및 군 장성 복지 시설 확충",
+        "expected_impact": "군부의 불만을 돈으로 무마하나 재정 적자가 급격히 심화됩니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -800000000.0,
+          "political_power_delta": -10,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "coup_counter_intelligence_watch",
+        "label": "체포를 유예하고 24시간 도청 및 계좌 추적 밀착 감시",
+        "expected_impact": "결정적 물증을 확보할 때까지 정면충돌을 피합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -50000000.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_pol_coup_rumor.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_pol_election_early_call",
+    "title": "국정 교착 타개를 위한 조기 총선 요구 쇄도",
+    "description": "여소야대 국회의 입법 마비와 지지율 정체 상태에서, 국정 동력을 재점화하기 위한 대통령의 의회 해산 및 조기 총선 결단이 시험대에 올랐습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_pp_low"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "election_call_snap",
+        "label": "조기 총선 전격 실시로 국민의 신임 획득 도박",
+        "expected_impact": "승리 시 국정 전권을 회복하나 패배 시 식물 정부로 전락합니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 30
+        }
+      },
+      {
+        "choice_id": "election_refuse_parliamentary_pact",
+        "label": "조기 총선 거부 및 온건 야당과 연정 협약 체결",
+        "expected_impact": "안정적 과반을 확보하나 공약 상당 부분을 포기해야 합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -100000000.0,
+          "political_power_delta": -15
+        }
+      },
+      {
+        "choice_id": "election_executive_decrees",
+        "label": "긴급 행정명령 발동으로 국회 우회 독자 통치",
+        "expected_impact": "입법 없이 국정을 강행하나 위헌 심판과 독재 논란을 유발합니다.",
+        "state_modifiers": {
+          "stability_delta": -5,
+          "money_delta": 0.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_pol_election_early_call.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_gen_pol_constitutional_court",
+    "title": "헌법재판소의 핵심 국책 개혁 입법 위헌 결정",
+    "description": "정부가 국정 사활을 걸고 추진하던 핵심 국가 개혁 법안에 대해 최고 사법기관이 위헌 결정을 내림으로써 정책 추진이 전면 중단되었습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_pp_low"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "court_respect_ruling",
+        "label": "사법부 판단 전면 수용 및 대체 수정 법안 마련",
+        "expected_impact": "법치주의를 수호하고 정국을 진정시키나 개혁 완결이 지연됩니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -50000000.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "court_constitutional_amendment",
+        "label": "헌법 개정 추진 선언 및 대국민 개헌 국민투표 발의",
+        "expected_impact": "헌정 체제 전면 개편을 시도하며 거대한 정치적 판돈을 겁니다.",
+        "state_modifiers": {
+          "stability_delta": -3,
+          "money_delta": -250000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "court_judicial_reform",
+        "label": "사법부 보수화 비판 및 대법관·재판관 증원 입법 추진",
+        "expected_impact": "사법 통제를 시도하나 삼권분립 침해 역풍에 직면합니다.",
+        "state_modifiers": {
+          "stability_delta": -4,
+          "money_delta": 0.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_pol_constitutional_court.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_gen_pol_media_leak",
+    "title": "국가안보 최고 기밀 회의록 언론 유출",
+    "description": "국가안전보장회의(NSC) 극비 회의에서 논의된 대외 강경 전략과 비공식 대화 녹취록이 해외 유력 언론과 인터넷에 무단 유출되었습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_pp_low"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "leak_prosecution_leak_hunt",
+        "label": "검찰·기무사 합동 수사본부 가동 및 유출자 색출 엄벌",
+        "expected_impact": "기강을 바로잡고 언론 보도를 억제하나 언론 탄압 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -50000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "leak_transparent_declassification",
+        "label": "관련 문서 정식 기밀해제 및 브리핑을 통한 정면 해명",
+        "expected_impact": "국민 신뢰를 회복하나 외교적 파장을 고스란히 감당해야 합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 0.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "leak_counter_intelligence_purge",
+        "label": "대통령 비서실 및 NSC 실무진 전원 교체",
+        "expected_impact": "보안 체계를 전면 재구축합니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -100000000.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_pol_media_leak.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_gen_pol_party_split",
+    "title": "집권 여당 내 비주류 집단 탈당과 분당 사태",
+    "description": "차기 대권 노선과 국정 개혁안을 둘러싼 계파 갈등이 폭발하여 여당 의원 40여 명이 집단 탈당하여 신당 창당을 공식 선언했습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_pp_low"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "split_reorganize_core",
+        "label": "친정 체제 중심 잔류 당원 결속 및 지도부 재편",
+        "expected_impact": "당의 이념적 순수성을 확보하나 의회 과반을 상실합니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": 0.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "split_conciliatory_offer",
+        "label": "탈당파 지도부와 당직 배분 협상 및 전당대회 조기 소집",
+        "expected_impact": "분당을 봉합하려 시도하나 지도부의 영(令)이 서지 않습니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -100000000.0,
+          "political_power_delta": -15
+        }
+      },
+      {
+        "choice_id": "split_civic_new_party",
+        "label": "시민사회 연대 및 명망가 영입을 통한 국민 신당 창당",
+        "expected_impact": "정치 구도를 근본적으로 재편하는 승부수를 던집니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -300000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_pol_party_split.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_gen_pol_succession_crisis",
+    "title": "국가원수 건강 급변과 국정 공백 우려",
+    "description": "국가 지도자가 과로와 지병 악화로 긴급 입원함에 따라 통치 공백과 권력 승계 구도를 둘러싼 권력 암투가 수면 위로 급부상했습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_stability_low"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "succession_pm_acting",
+        "label": "총리 권한대행 체제 즉각 가동 및 헌법 절차 투명 이행",
+        "expected_impact": "법정 절차대로 국정을 수습하고 금융 시장을 안심시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 0.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "succession_emergency_cabinet",
+        "label": "비상 국무회의 소집 및 국가 비상 안보 태세 유지",
+        "expected_impact": "권력 이양기의 대내외 안보 위협을 철저히 차단합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -150000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "succession_conceal_condition",
+        "label": "병세를 대외 비밀에 부치고 녹화 담화로 정상 통치 연출",
+        "expected_impact": "혼란을 일시 은폐하나 발각 시 상상하기 힘든 불신을 낳습니다.",
+        "state_modifiers": {
+          "stability_delta": -4,
+          "money_delta": 0.0,
+          "political_power_delta": -20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_pol_succession_crisis.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_gen_pol_corruption_probe",
+    "title": "대형 방위산업·금융 복합 비리 특검 수사",
+    "description": "군 현대화 사업과 국책 금융기관 융자 과정에서 수조 원대 리베이트가 조성되어 여야 유력 정치인들에게 흘러 들어간 의혹이 적발되었습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_pp_low"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "probe_support_fully",
+        "label": "특검 수사 적극 지원 및 불법 비리 자금 국고 환수",
+        "expected_impact": "정경유착의 고리를 끊어내고 국민 지지를 회복합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 500000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "probe_limit_scope",
+        "label": "안보 기밀 유지 명분으로 군사 프로젝트 수사 제한",
+        "expected_impact": "무기도입 사업 차질을 막으나 봐주기 수사 비판을 자초합니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": 0.0,
+          "political_power_delta": -10,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "probe_sweeping_anti_graft_law",
+        "label": "공직자 재산등록 의무화 및 초강력 김영란법식 반부패법 제정",
+        "expected_impact": "국가 청렴도를 획기적으로 개선하는 제도적 결단을 내립니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -100000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_pol_corruption_probe.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_gen_int_mole_discovered",
+    "title": "국가 최고정보기관 내부 고위 블랙 요원 간첩 적발",
+    "description": "국가정보원 작전본부 핵심 고위 간부가 10년 넘게 적성국 정보기관에 아군 비밀 공작원 명단과 도청 암호 체계를 넘겨온 사실이 발각되었습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_intel_exposed"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "mole_arrest_and_trial",
+        "label": "간첩 즉각 비공개 체포 및 국가반역죄 극비 군사재판",
+        "expected_impact": "추가 누설을 막고 경종을 울리나 유출된 정보망 복구가 시급합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -100000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "mole_turn_double_agent",
+        "label": "체포를 숨긴 채 역공작(Double Agent)으로 적에게 역정보 주입",
+        "expected_impact": "적의 오판을 유도하는 고위험 정보전의 도박을 겁니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -50000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "mole_overhaul_security_clearance",
+        "label": "전 기관원 대상 거짓말탐지기 및 보안 등급 전면 재심사",
+        "expected_impact": "방첩 기강을 쇄신하나 정보기관 내부 불신과 사기 저하가 발생합니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -200000000.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_int_mole_discovered.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_gen_int_cyber_intrusion",
+    "title": "국가 전략 전력망 및 군 지휘통제(C4I) 해킹 침투",
+    "description": "배후가 미상인 지능형 지속 위협(APT) 해커 조직이 국가 전력 제어망과 합동참모본부 전술지휘체계의 망분리를 뚫고 악성코드를 심었습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_intel_exposed"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "cyber_quarantine_grid",
+        "label": "전산망 즉각 물리적 단절 및 백업 독립망 강제 전환",
+        "expected_impact": "추가 침투를 차단하나 행정 및 물류에 일시적 장애가 발생합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -250000000.0,
+          "political_power_delta": 10,
+          "military_readiness_delta": 5
+        }
+      },
+      {
+        "choice_id": "cyber_offensive_counter_hack",
+        "label": "국가 사이버사령부 공격 전력 동원 적성국 C2 서버 파괴 역공",
+        "expected_impact": "비례적 사이버 보복을 가하나 국제 사이버전으로 확전됩니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -150000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "cyber_invest_defense_infrastructure",
+        "label": "차세대 양자암호 및 국가 사이버 방벽 전면 구축 예산 배정",
+        "expected_impact": "사이버 주권을 근본적으로 강화합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -600000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_int_cyber_intrusion.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "radar_ping"
+  },
+  {
+    "id": "event_gen_int_assassination_plot",
+    "title": "수뇌부 및 해외 주재 대사 암살 모의 첩보 입수",
+    "description": "국제 테러 네트워크와 적성국 특수공작조가 연계하여 아군 해외 특명전권대사와 방문 중인 국빈을 겨냥한 폭탄 암살을 계획 중인 정황이 포착되었습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_covert_active"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "assassination_special_forces_raid",
+        "label": "특전사 대테러팀 현지 급파 및 공작 거점 선제 급습",
+        "expected_impact": "암살 기도를 사전에 분쇄하나 주권 침해 외교 마찰을 감수합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 25,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "assassination_emergency_evacuation",
+        "label": "해외 대사관 즉각 폐쇄 및 외교관 군 수송기 비상 철수",
+        "expected_impact": "인명 피해를 완벽히 막으나 외교적 위신에 상처를 입습니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -100000000.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "assassination_host_nation_joint_op",
+        "label": "주재국 경찰·정보당국과 공조하여 용의자 합동 검거",
+        "expected_impact": "합법적 공조로 테러범들을 안전하게 법정에 세웁니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -50000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_int_assassination_plot.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_int_satellite_anomaly",
+    "title": "군사 정찰위성 전자전 공격 피습 및 궤도 기능 정지",
+    "description": "정밀 전략 표적을 감시하던 아군 고해상도 전자광학 군사위성이 의문의 지상 레이저 조사 및 전파 재밍 공격을 받고 통신이 두절되었습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_defcon_le_3"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "satellite_aerial_recon_backup",
+        "label": "고고도 무인정찰기(글로벌호크) 및 정찰기 긴급 비상 체공",
+        "expected_impact": "정찰 공백을 메우나 항공유와 작전 운용비가 급증합니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -350000000.0,
+          "political_power_delta": 10,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "satellite_ally_intel_share",
+        "label": "동맹국에 정찰위성 실시간 위성 영상 긴급 지원 요청",
+        "expected_impact": "감시망을 즉시 복구하나 동맹국에 대한 정보 종속이 깊어집니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -100000000.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "satellite_anti_satellite_warning",
+        "label": "우주 자산 공격을 무력 도발로 규정하고 대사관 초치 경고",
+        "expected_impact": "대외적으로 강경한 입장을 천명합니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": 0.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_int_satellite_anomaly.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_gen_int_double_agent_offer",
+    "title": "적성국 핵심 군사정보장교의 극비 전향 및 망명 제의",
+    "description": "적성국 총참모부 정보총국 소속 현역 대령이 제3국 안가 접촉을 통해 적국의 핵무기 배치도와 전시 작전계획 전체를 넘기는 대가로 망명을 제의했습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_covert_active"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "double_agent_accept_extract",
+        "label": "망명 수용 및 비밀 공작조 투입 야간 특수 탈출 작전",
+        "expected_impact": "최고급 전략 기밀을 손에 넣으나 작전 실패 시 극심한 파장이 따릅니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 30,
+          "military_readiness_delta": 15
+        }
+      },
+      {
+        "choice_id": "double_agent_keep_in_place",
+        "label": "탈출 보류 및 적국 내부에 잔류시켜 상시 첩보 보고 지시",
+        "expected_impact": "지속적 기밀 파이프라인을 유지하나 발각될 위험이 극도로 높습니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -100000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "double_agent_reject_trap",
+        "label": "역공작 함정으로 판단하고 즉각 접촉 차단 및 철수",
+        "expected_impact": "아군 공작망의 안전을 철저히 보호합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 0.0,
+          "political_power_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_int_double_agent_offer.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_gen_int_leaked_cables",
+    "title": "외교 전신문 수만 건 해킹 폭로 사태",
+    "description": "폭로 전문 사이트에 자국 외교관들이 본국에 보고한 타국 정상들에 대한 원색적 평가와 비공식 이면 합의 내용이 대거 공개되어 외교적 대재앙이 닥쳤습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_intel_exposed"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "cables_diplomatic_apology_tour",
+        "label": "피해국 정상들에게 직접 유감 표명 및 신뢰 재확인 특사 파견",
+        "expected_impact": "동맹 균열을 봉합하려 애쓰나 외교적 위신이 크게 실추됩니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -150000000.0,
+          "political_power_delta": -20
+        }
+      },
+      {
+        "choice_id": "cables_deny_authenticity",
+        "label": "문건의 진위 불인정 및 불법 해킹 범죄에 대한 국제 수사 촉구",
+        "expected_impact": "공식 시인을 회피하나 국제 외교가의 냉소를 받습니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -50000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "cables_hunt_down_whistleblowers",
+        "label": "유출 가담자 및 폭로 플랫폼 대상 전 세계적 체포 영장 청구",
+        "expected_impact": "국가 기밀 보호 의지를 과시합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -100000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_int_leaked_cables.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_gen_int_sabotage_refinery",
+    "title": "국가 전략 정유시설 정밀 사보타주 폭발",
+    "description": "국내 최대 원유 비축 기지와 정유 콤비나트 밸브실에서 정밀 시한폭약이 폭발하여 화재가 발생하고 전국 유류 공급에 비상이 걸렸습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_covert_active"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "refinery_release_strategic_reserve",
+        "label": "전략 비축유 전격 방출 및 소방·복구 인력 총동원",
+        "expected_impact": "유류 파동을 진화하나 국가 비상 비축량이 급감합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -400000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "refinery_declare_industrial_state_of_emergency",
+        "label": "전국 산업 시설 군 병력 배치 및 비상 방호 태세 발령",
+        "expected_impact": "추가 테러를 원천 차단하나 사회적 긴장감이 팽배해집니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -250000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "refinery_covert_retaliation",
+        "label": "테러 배후 적성국 에너지 파이프라인에 대칭적 특수 사보타주",
+        "expected_impact": "적에게 뼈아픈 응징을 가하나 전면적 그림자 전쟁에 돌입합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -300000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_int_sabotage_refinery.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_int_terror_cell_tip",
+    "title": "수도 지하철 다중 밀집 지역 연쇄 테러 첩보",
+    "description": "해외 우방국 정보기관으로부터 자국 수도 도심 지하철 환승역에 화학 가스 및 사제 폭탄 공격을 가하려는 자생 테러 셀의 구체적 움직임이 통보되었습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_covert_active"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "terror_tip_swat_preemptive_bust",
+        "label": "경찰특공대 선제 급습으로 은신처 소탕 및 전원 체포",
+        "expected_impact": "대참사를 사전에 완벽히 막아내고 국민을 안도하게 합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -100000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "terror_tip_metro_security_lockdown",
+        "label": "지하철 전 노선 불심검문 및 금속탐지 검색대 전면 배치",
+        "expected_impact": "안전성을 극대화하나 출퇴근 극심한 교통 정체와 시민 불편이 초래됩니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -200000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "terror_tip_controlled_surveillance",
+        "label": "상선 추적을 위한 감시망 유지 및 무기 인수 현장 덮치기",
+        "expected_impact": "배후 공급책까지 일망타진하는 고위험 완벽 소탕을 노립니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -50000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_int_terror_cell_tip.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "radar_ping"
+  },
+  {
+    "id": "event_gen_int_defector_scientist",
+    "title": "적성국 WMD 핵·생화학 수석 연구원 극비 망명",
+    "description": "적국의 우라늄 농축 및 대량살상무기(WMD) 개발 프로그램을 총괄하던 수석 핵물리학자가 핵탄두 설계도 마이크로필름을 들고 국경을 넘어왔습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_covert_active"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "defector_secure_safehouse",
+        "label": "최고 등급 안가 보호 및 WMD 핵심 설계 데이터 정밀 분석",
+        "expected_impact": "적성국 핵무기 약점을 완벽히 파악하고 방어 전략을 업그레이드합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -150000000.0,
+          "political_power_delta": 30,
+          "military_readiness_delta": 15
+        }
+      },
+      {
+        "choice_id": "defector_un_iaea_presentation",
+        "label": "IAEA 및 UN 안보리에 증언 및 적국 불법 핵개발 폭로",
+        "expected_impact": "적국에 강력한 국제 제재를 이끌어내며 외교적 압승을 거둡니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 0.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "defector_swap_for_detainees",
+        "label": "적국의 억류 아군 포로와 비공개 비밀 맞교환 협상",
+        "expected_impact": "아군 국민을 구출하나 전략적 무기를 잃습니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 0.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_int_defector_scientist.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_gen_int_disinformation_campaign",
+    "title": "적성국 사이버 심리전 부대의 여론 조작 및 가짜뉴스",
+    "description": "적국 군 정보부가 조직한 댓글 부대와 딥페이크 가짜 뉴스가 인터넷 포털과 언론에 대량 유포되어 정부 정책에 대한 국민적 불신을 증폭시키고 있습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_intel_exposed"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "disinfo_factcheck_taskforce",
+        "label": "정부 합동 팩트체크 TF 발족 및 실시간 왜곡 보도 반박",
+        "expected_impact": "진실을 밝혀 여론을 차분하게 수습합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -50000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "disinfo_block_foreign_botnets",
+        "label": "해외 불법 IP 및 트롤 계정 전면 차단 행정명령",
+        "expected_impact": "조작 파이프라인을 끊어내나 인터넷 검열 논란이 일어납니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -100000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "disinfo_counter_propaganda",
+        "label": "적성국 국민을 겨냥한 대북·대외 라디오 및 자유의 소리 심리전 방송",
+        "expected_impact": "적의 안방에 맞불 심리전을 전개합니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -150000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_int_disinformation_campaign.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_gen_soc_mass_protest",
+    "title": "수도 도심 백만 군중 반정부 규탄 촛불집회",
+    "description": "고물가와 양극화, 국정 실정에 분노한 수백만 명의 시민들이 도심 광장에 집결하여 정권 퇴진과 전면 쇄신을 요구하는 거대한 평화 촛불을 밝혔습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_unrest_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "protest_dialogue_and_reform",
+        "label": "시민 대표단 청와대 초청 대화 및 파격적 민생안정 대책 발표",
+        "expected_impact": "사태를 평화적으로 수습하고 국정을 안정시키나 막대한 재정이 투입됩니다.",
+        "state_modifiers": {
+          "stability_delta": 5,
+          "money_delta": -700000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "protest_police_line_contain",
+        "label": "차벽 설치 및 평화 집회 유도 무마 태세 유지",
+        "expected_impact": "충돌을 피하며 집회 열기가 식기를 기다립니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -100000000.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "protest_hardline_disperse",
+        "label": "불법 집회 규정 물대포 살수 및 주동자 사법처리 강경 진압",
+        "expected_impact": "광장을 강제로 청소하나 시민사회의 거대한 저항과 정권 퇴진 운동으로 번집니다.",
+        "state_modifiers": {
+          "stability_delta": -6,
+          "money_delta": -200000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_soc_mass_protest.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_soc_student_uprising",
+    "title": "주요 명문대 동맹휴학 및 청년층 총궐기",
+    "description": "청년 실업률 급등과 대학 등록금 인상에 반발하여 전국 50여 개 주요 대학 총학생회가 동맹휴학을 결의하고 국회 앞 가두행진에 돌입했습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_unrest_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "student_youth_employment_package",
+        "label": "청년 국가 일자리 뉴딜 및 반값 등록금 국가장학금 신설",
+        "expected_impact": "청년층의 분노를 잠재우고 미래 세대 투자를 확대합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -500000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "student_university_compromise",
+        "label": "대학 총장단과 협의하여 등록금 동결 가이드라인 제시",
+        "expected_impact": "재정 투입 없이 갈등을 봉합하나 근본적 청년 불만을 해소하진 못합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -50000000.0,
+          "political_power_delta": 5
+        }
+      },
+      {
+        "choice_id": "student_strict_law_enforcement",
+        "label": "수업 거부 주동 학생 징계 권고 및 도로 점거 엄단",
+        "expected_impact": "법질서를 확립하나 젊은 유권자층의 지지를 영구히 잃습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": 0.0,
+          "political_power_delta": -15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_soc_student_uprising.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "bunker_ambient"
+  },
+  {
+    "id": "event_gen_soc_ethnic_riot",
+    "title": "대도시 외곽 빈민가·이민자 밀집 구역 유혈 폭동",
+    "description": "경찰의 불심검문 중 발생한 사망 사고를 도화선으로 대도시 외곽 이민자 거주 구역에서 차량 방화와 관공서 습격 등 격렬한 유혈 폭동이 발발했습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_unrest_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "ethnic_curfew_gendarmerie",
+        "label": "야간 통행금지령 선포 및 무장 헌병대 투입 치안 회복",
+        "expected_impact": "폭동을 신속히 진압하나 사회적 분열과 소수자들의 원한이 깊어집니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -300000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "ethnic_community_investment",
+        "label": "낙후 거주지 도시재생 펀드 긴급 투입 및 차별금지 정책 수립",
+        "expected_impact": "사회 통합을 향한 구조적 치유를 시작합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -600000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "ethnic_civic_mediation_leaders",
+        "label": "종교·지역 사회 지도자들과의 합동 중재위원회 구성",
+        "expected_impact": "평화적 대화로 충돌을 완화합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -50000000.0,
+          "political_power_delta": 5
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_soc_ethnic_riot.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_soc_epidemic_outbreak",
+    "title": "변종 고병원성 바이러스 전국 확산 위기",
+    "description": "치명률과 전파력이 높은 신종 호흡기 전염병이 항구 도시를 중심으로 급속히 번져 중환자 병상이 포화 상태에 직면하고 경제 활동이 마비되고 있습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_disaster_window"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "epidemic_lockdown_quarantine",
+        "label": "발생 지역 전면 봉쇄 및 국가 격리 방역 체제 가동",
+        "expected_impact": "바이러스 확산을 차단하나 자영업자와 지역 경제가 치명상을 입습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -800000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "epidemic_universal_testing_vaccine",
+        "label": "신속 진단키트 전국 보급 및 해외 백신 물량 긴급 확보",
+        "expected_impact": "의료 붕괴를 막고 사태를 조기 통제합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "epidemic_mitigation_natural_immunity",
+        "label": "고위험군 선별 보호 및 경제 활동 전면 유지 완화 전략",
+        "expected_impact": "경제 피해를 최소화하나 사망자 급증으로 여론의 뭇매를 맞습니다.",
+        "state_modifiers": {
+          "stability_delta": -4,
+          "money_delta": -200000000.0,
+          "political_power_delta": -20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_soc_epidemic_outbreak.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_soc_earthquake_regional",
+    "title": "수도권 인접 내륙 진도 7.2 강진 발생",
+    "description": "새벽 시간대 인구 밀집 지역 인근 단층대에서 강진이 발생하여 노후 건물들이 붕괴하고 도로와 가스관이 파열되는 대형 참사가 벌어졌습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_disaster_window"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "earthquake_disaster_zone_military",
+        "label": "특별재난지역 선포 및 군 병력 5만 명 구호 투입",
+        "expected_impact": "인명 구조 골든타임을 확보하고 민심을 신속히 안정시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -600000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": -10
+        }
+      },
+      {
+        "choice_id": "earthquake_international_aid",
+        "label": "국제연합(UN) 및 우방국 긴급 구호대 수용 및 물자 요청",
+        "expected_impact": "구호 부담을 나누고 국제 연대를 다집니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "earthquake_seismic_retrofitting_law",
+        "label": "전국 건축물 내진 설계 의무화 및 재난기금 확충 입법",
+        "expected_impact": "장기적 국가 방재 체계를 근본적으로 혁신합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -400000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_soc_earthquake_regional.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_soc_flood_major",
+    "title": "기상이변 100년 만의 기록적 폭우와 주요 댐 범람 위기",
+    "description": "열대성 폭우가 연일 쏟아지며 국가 주요 강 하류가 범람하고 핵심 수력발전 댐 수위가 한계에 도달해 대규모 수해 침수 피해가 발생했습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_disaster_window"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "flood_evacuate_and_release",
+        "label": "하류 주민 전원 긴급 대피령 및 수문 방류 조치",
+        "expected_impact": "댐 붕괴 참사를 막으나 하류 농경지와 공단 침수를 감수해야 합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -400000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "flood_hold_water_reinforce_dykes",
+        "label": "수문 방류 억제 및 공병부대 제방 모래주머니 사수 작전",
+        "expected_impact": "주택 침수를 막기 위해 극한의 방어전을 펼칩니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": -5
+        }
+      },
+      {
+        "choice_id": "flood_comprehensive_basin_water_project",
+        "label": "4대 하천 유역 치수 및 빗물 지하저류조 대형 국책 사업 추진",
+        "expected_impact": "근원적 홍수 방어 인프라를 건설합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -800000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_soc_flood_major.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_soc_industrial_disaster",
+    "title": "국가 핵심 석유화학 콤비나트 독성 가스 폭발 참사",
+    "description": "해안 공업단지 내 대형 화학공장에서 맹독성 유독가스가 누출·폭발하여 수십 명의 사상자가 발생하고 유독 구름이 인근 주거지로 확산 중입니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_disaster_window"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "industrial_evacuation_decontamination",
+        "label": "반경 20km 주민 소개 및 화생방 방호사령부 투입 제독",
+        "expected_impact": "신속한 전문 군사 제독으로 2차 피해를 차단합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -350000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": -5
+        }
+      },
+      {
+        "choice_id": "industrial_punish_corporation",
+        "label": "해당 대기업 경영진 형사 입건 및 안전 기준 위반 전면 수사",
+        "expected_impact": "기업의 안전 불감증을 엄벌하여 국민적 공분을 달랩니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 100000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "industrial_hazard_containment_wall",
+        "label": "방호벽 설치 및 오염수 해양 유출 방지 차수벽 긴급 시공",
+        "expected_impact": "해양 환경 오염을 철저히 막아냅니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -250000000.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_soc_industrial_disaster.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_soc_food_shortage",
+    "title": "국제 곡물가 폭등과 국가 전략 식량 수급 위기",
+    "description": "세계적 가뭄과 곡물 수출국의 금수 조치로 밀과 쌀, 대두 등 주요 사료 및 곡물 가격이 3배 폭등하여 서민 장바구니 물가가 붕괴하고 있습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_inflation_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "food_price_cap_subsidy",
+        "label": "기본 식료품 정부 최고가격제 도입 및 가격 차액 국고 보조",
+        "expected_impact": "서민 밥상 물가를 안정시키나 재정 부담이 막대합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -600000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "food_import_diversification",
+        "label": "남미·동남아 곡물 직도입 비상 통상 사절단 파견",
+        "expected_impact": "안정적인 수입 다변화 공급망을 개척합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -300000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "food_rationing_quota",
+        "label": "사재기 엄단 및 국가 전략 비축미 긴급 배급제 시행",
+        "expected_impact": "필수 칼로리 공급을 보장하나 전시대 배급 불안감을 조장합니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -100000000.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_soc_food_shortage.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "bunker_ambient"
+  },
+  {
+    "id": "event_gen_soc_heatwave",
+    "title": "사상 최악의 극한 열파와 국가 전력망 붕괴",
+    "description": "낮 최고기온이 40도를 웃도는 기록적 폭염이 한 달 넘게 지속되어 온열 질환자가 속출하고 예비 전력률이 1% 미만으로 떨어져 블랙아웃 위기에 처했습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_disaster_window"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "heatwave_rolling_blackouts",
+        "label": "대형 산업체 강제 조업 단축 및 주거지 순환단전 실시",
+        "expected_impact": "전력망 붕괴는 막아내나 산업 생산성에 막대한 손실을 입습니다.",
+        "state_modifiers": {
+          "stability_delta": -3,
+          "money_delta": -400000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "heatwave_emergency_peaker_plants",
+        "label": "예비 가스터빈 비상 발전소 풀가동 및 냉방비 긴급 지원",
+        "expected_impact": "전력 공급을 버텨내고 취약계층 인명을 보호합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -500000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "heatwave_smart_grid_mandate",
+        "label": "전력망 디지털화 및 스마트 그리드 조기 구축 특별법",
+        "expected_impact": "전력 수급의 근본적 효율성을 제고합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -350000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_soc_heatwave.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gen_soc_labor_migration_crisis",
+    "title": "국경 분쟁지 난민 유입과 외국인 노동력 갈등",
+    "description": "주변 분쟁국으로부터 수만 명의 난민과 이주민이 국경을 넘어 대거 유입되면서 국경 수용 시설이 포화되고 내국인 일자리 침해 갈등이 격화되었습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_unrest_high"
+      ]
+    },
+    "choices": [
+      {
+        "choice_id": "migration_humanitarian_integration",
+        "label": "인도주의적 수용 및 제조업·농촌 합법 취업 비자 발급",
+        "expected_impact": "국제적 찬사를 받고 산업 인력난을 해소하나 문화 갈등을 치러야 합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -200000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "migration_border_wall_deport",
+        "label": "국경 차단 철조망 강화 및 불법 월경자 즉각 강제 퇴거",
+        "expected_impact": "국경 안보를 엄격히 지키나 인도주의 단체들의 맹비난을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -300000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "migration_unhcr_buffer_camps",
+        "label": "UNHCR과 공동으로 완충 지대에 임시 난민 캠프 설치 및 재정 지원",
+        "expected_impact": "국내 직접 유입을 막고 국제 기구와 분담합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -400000000.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gen_soc_labor_migration_crisis.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  }
+]

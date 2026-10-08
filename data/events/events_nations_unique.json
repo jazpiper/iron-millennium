@@ -1,0 +1,2791 @@
+[
+  {
+    "id": "event_kor_2000_08_family_reunion",
+    "title": "8·15 이산가족 상봉과 남북 인도주의 교류",
+    "description": "2000년 8월 15일 광복절, 6·15 남북공동선언의 첫 결실로 반세기 만에 서울과 평양에서 역사적인 제1차 남북 이산가족 상봉이 동시에 성사되었습니다. 눈물의 상봉이 전파를 타며 민족 화해의 열기가 고조되었으나, 비전향 장기수 송환과 국군포로·납북자 문제 해결을 둘러싼 보혁 갈등이 대두되었습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2000,
+      "month": 8,
+      "target_country": "KOR"
+    },
+    "choices": [
+      {
+        "choice_id": "kor_expand_reunions",
+        "label": "이산가족 면회소 상설화 및 서신 교환·화상 상봉 정례화 추진",
+        "expected_impact": "남북 인도주의 협력을 제도화하여 국민적 지지를 얻으나 대북 쌀·비료 지원 예산이 수반됩니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -400000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "kor_demand_pow_abductee_reciprocity",
+        "label": "국군포로 및 납북자 생사 확인을 전제조건으로 상호주의 엄격 적용",
+        "expected_impact": "보수 여론의 지지를 얻으나 북측의 반발로 후속 상봉 행사가 무기한 연기될 위험이 있습니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 0.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "kor_red_cross_depoliticization",
+        "label": "적십자사 중심의 순수 민간 채널 위임 및 정치적 논란 분리",
+        "expected_impact": "정치적 부담을 덜어내며 안정적인 상봉 행사를 이어갑니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -200000000.0,
+          "political_power_delta": 5
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/kor_2000_08_family_reunion.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_kor_2002_12_candlelight_election",
+    "title": "미군 장갑차 여중생 압사 사건 촛불시위와 16대 대선",
+    "description": "2002년 겨울, 미군 장갑차에 희생된 신효순·심미선 양 사건의 미 군사법원 무죄 평결을 계기로 광화문 광장에 수만 개의 촛불이 타올랐습니다. 한미 주둔군지위협정(SOFA) 개정 요구와 자존 외교 열풍이 16대 대통령 선거 정국의 최대 변수로 떠올랐습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2002,
+      "month": 12,
+      "target_country": "KOR"
+    },
+    "choices": [
+      {
+        "choice_id": "kor_demand_sofa_revision",
+        "label": "한미 SOFA 전면 개정 요구 및 수평적 동맹 외교 천명",
+        "expected_impact": "국민적 자존감과 정치력을 결집하나 워싱턴의 불신과 주한미군 감축 위협을 촉발합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -200000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "kor_appease_alliance_quiet_diplomacy",
+        "label": "한미 안보동맹 우선 확인 및 실무 차원의 운용 개선 합의",
+        "expected_impact": "안보 공백을 차단하나 촛불 민심의 거센 저항과 정권 지지율 하락에 직면합니다.",
+        "state_modifiers": {
+          "stability_delta": -3,
+          "money_delta": 0.0,
+          "political_power_delta": -15
+        }
+      },
+      {
+        "choice_id": "kor_joint_investigation_statute",
+        "label": "한미 합동조사위원회 상설화 및 형사관할권 예외 제한 조항 신설",
+        "expected_impact": "여론과 동맹 사이에서 실리적 절충점을 도출합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -100000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/kor_2002_12_candlelight_election.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_kor_2003_06_kaesong_groundbreaking",
+    "title": "개성공업지구 착공과 남북 경제협력의 실험",
+    "description": "2003년 6월 30일, 군사분계선 너머 개성특구에서 개성공단 1단계 건설 착공식이 열렸습니다. 남측의 자본·기술과 북측의 토지·노동력이 결합하는 평화경제의 실험장이 열렸으나, 전략물자 반출 통제와 2차 북핵 위기의 소용돌이 속에서 사업의 지속성에 대한 우려가 상존합니다.",
+    "category": "경제",
+    "trigger": {
+      "year": 2003,
+      "month": 6,
+      "target_country": "KOR"
+    },
+    "choices": [
+      {
+        "choice_id": "kor_kaesong_scale_up",
+        "label": "국책 기반시설 전액 선투자 및 중소 제조기업 입주 특혜 금융",
+        "expected_impact": "중소제조업의 한계 돌파구를 열고 군사적 완충지대를 확보하나 막대한 국고가 투입됩니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "kor_kaesong_commercial_caution",
+        "label": "북핵 진행 상황과 연계한 엄격한 단계별 시범단지 위주 추진",
+        "expected_impact": "정치적 리스크를 통제하나 사업 추진 동력이 약화됩니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -300000000.0,
+          "political_power_delta": 5
+        }
+      },
+      {
+        "choice_id": "kor_kaesong_international_park",
+        "label": "외국계 기업 유치 및 다국적 공단 전환을 통한 안보 볼모화 방지",
+        "expected_impact": "공단의 국제화를 통해 북한의 일방적 폐쇄 리스크를 원천 봉쇄합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -600000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/kor_2003_06_kaesong_groundbreaking.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_kor_2004_02_zaytun_dispatch",
+    "title": "자이툰 부대 이라크 평화재건사단 파병 국회 표결",
+    "description": "2004년 2월, 미국의 이라크 추가 파병 요청에 부응하여 3,000명 규모의 자이툰 부대를 쿠르드 자치지역 아르빌로 파견하는 동의안이 국회에 상정되었습니다. 동맹에 대한 의무와 국가 신인도 제고를 주장하는 찬성론과, 침략전쟁 동조 반대를 외치는 시민사회의 대규모 반대 시위가 정면충돌했습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2004,
+      "month": 2,
+      "target_country": "KOR"
+    },
+    "choices": [
+      {
+        "choice_id": "kor_dispatch_peace_reconstruction",
+        "label": "자이툰 부대 파병 가결 및 쿠르드 지역 민군작전(재건·의료) 전념",
+        "expected_impact": "한미동맹을 굳건히 다지고 전후 재건 진출 발판을 마련하나 국내 진보 진영의 거센 반발을 삽니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -800000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "kor_reject_dispatch_un_condition",
+        "label": "유엔 평화유지군 전환 전까지 파병 전면 유보 및 거부",
+        "expected_impact": "국민 여론의 지지를 얻으나 미국과의 주한미군 재배치 협상에서 막대한 압박을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 200000000.0,
+          "political_power_delta": -20
+        }
+      },
+      {
+        "choice_id": "kor_downscale_to_medical_transport",
+        "label": "병력을 500명 이하 의료·수송 지원단으로 대폭 축소 파견",
+        "expected_impact": "비용과 국내 반발을 줄이는 절충안이나 동맹국으로부터 미온적이라는 평가를 받습니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -300000000.0,
+          "political_power_delta": 5
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/kor_2004_02_zaytun_dispatch.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_kor_2007_07_afghan_hostage_crisis",
+    "title": "아프가니스탄 샘물교회 선교단 탈레반 피랍 사태",
+    "description": "2007년 7월 19일, 아프가니스탄 가즈니주 도로에서 한국인 봉사단 23명이 탈레반 무장세력에 납치되었습니다. 인질 2명이 살해되는 비극 속에 정부는 직접 대면 협상이라는 전례 없는 외교 결단을 내려야 했으며, 피랍자의 무분별한 위험지역 입국에 대한 국민적 공분과 국가의 보호 의무가 도마에 올랐습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": 2007,
+      "month": 7,
+      "target_country": "KOR"
+    },
+    "choices": [
+      {
+        "choice_id": "kor_direct_negotiation_release",
+        "label": "국정원 직통 대면 협상 및 연내 동의·다산부대 철군 이행으로 전원 석방",
+        "expected_impact": "잔여 인질 21명을 무사 구출하나 테러범과의 직접 협상 선례로 국제적 논란을 부릅니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -400000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "kor_special_forces_raid_plan",
+        "label": "미 특수전사령부 공조 707특임대 현지 파견 무력 구출 작전 검토",
+        "expected_impact": "테러 굴복을 거부하는 강경 노선을 세우나 인질들의 전원 희생 위험을 감수해야 합니다.",
+        "state_modifiers": {
+          "stability_delta": -4,
+          "money_delta": -600000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "kor_passport_law_criminalize",
+        "label": "위험 국가 여행금지국 지정(여권법 개정) 및 민간 무단 출국 엄벌",
+        "expected_impact": "재발 방지를 위한 제도적 안전장치를 확립합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -100000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/kor_2007_07_afghan_hostage_crisis.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_kor_2008_05_beef_candlelight",
+    "title": "미국산 쇠고기 수입 재개 합의와 대규모 촛불시위",
+    "description": "2008년 5월, 한미 정상회담 직전 타결된 미국산 쇠고기 수입 위생조건 개정 합의로 광우병 위험 논란이 촉발되며 서울 청계광장과 광화문에 매일 밤 수십만 명의 시민들이 모여들었습니다. 국민 식탁 주권과 검역 주권 침해 논란이 번지며 신임 정권의 국정 동력이 조기에 급격히 마비되었습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2008,
+      "month": 5,
+      "target_country": "KOR"
+    },
+    "choices": [
+      {
+        "choice_id": "kor_renegotiate_beef_30months",
+        "label": "미국과의 추가 협상으로 30개월령 이상 쇠고기 수입 전면 차단 관철",
+        "expected_impact": "국민적 불신을 누그러뜨리고 국정을 정상화하나 대미 통상 관계에서 추가 양보를 요구받습니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -500000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "kor_enforce_law_and_order",
+        "label": "불법 도심 집회 엄정 대처 및 명박산성 차벽 설치로 법치 확립",
+        "expected_impact": "보수 지지층을 결집하나 국민적 저항과 민심 이반이 걷잡을 수 없이 격화됩니다.",
+        "state_modifiers": {
+          "stability_delta": -6,
+          "money_delta": -200000000.0,
+          "political_power_delta": -15
+        }
+      },
+      {
+        "choice_id": "kor_massive_livestock_subsidies",
+        "label": "한우 농가 피해 전액 보전 직불금 신설 및 원산지 표시제 의무화",
+        "expected_impact": "축산 농가의 반발을 달래고 먹거리 불안을 해소하나 국가 재정이 소요됩니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/kor_2008_05_beef_candlelight.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_usa_2001_10_patriot_act",
+    "title": "애국법(USA PATRIOT Act) 제정과 국가 안보 통제 강화",
+    "description": "2001년 10월 26일, 9·11 테러의 충격 속에 테러 차단과 수사기관의 전자감청·영장 없는 구금 권한을 대폭 확대한 애국법이 의회를 통과했습니다. 시민 자유와 헌법상 권리 침해 논란이 거세게 일었습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2001,
+      "month": 10,
+      "target_country": "USA"
+    },
+    "choices": [
+      {
+        "choice_id": "usa_patriot_sign_full",
+        "label": "애국법 즉각 서명 및 국토안보부(DHS) 창설로 통합 지휘 체계 구축",
+        "expected_impact": "대테러 첩보 역량을 극대화하나 민권 단체의 반발과 소송전에 직면합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "usa_patriot_sunset_clauses",
+        "label": "도청·구금 권한에 엄격한 일몰조항(Sunset) 및 사법부 감시 삽입",
+        "expected_impact": "시민권 침해 우려를 완화하며 초당적 합의를 형성합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "usa_patriot_narrow_focus",
+        "label": "해외 정보기관 간 정보 공유 개선에만 국한하고 국내 사찰 배제",
+        "expected_impact": "자유주의적 가치를 지키나 FBI와 CIA의 권한 갈등이 지속됩니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 5
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/usa_2001_10_patriot_act.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_usa_2001_12_enron_collapse",
+    "title": "엔론(Enron) 파산 사태와 사베인스-옥슬리 회계 개혁법",
+    "description": "2001년 12월, 미국 최대 에너지 거래 기업 엔론이 수십억 달러에 달하는 분식회계와 특수목적회사 은폐가 드러나며 파산했습니다. 굴지의 회계법인 아서 앤더슨이 해체되고 월가 기업들의 회계 불투명성에 대한 신뢰가 붕괴했습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": 2001,
+      "month": 12,
+      "target_country": "USA"
+    },
+    "choices": [
+      {
+        "choice_id": "usa_sarbanes_oxley_strict",
+        "label": "사베인스-옥슬리법 통과 및 최고경영진 회계부정 형사처벌 강화",
+        "expected_impact": "시장 투명성을 복원하나 기업들의 준법 감시 비용이 급증합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -500000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "usa_enron_deregulation_defense",
+        "label": "과잉 규제 방지 및 민간 신용평가기관 자율 정화 유도",
+        "expected_impact": "기업 친화적 기조를 유지하나 국민들의 부패 척결 요구에 역행합니다.",
+        "state_modifiers": {
+          "stability_delta": -3,
+          "money_delta": 500000000.0,
+          "political_power_delta": -15
+        }
+      },
+      {
+        "choice_id": "usa_sec_enforcement_funding",
+        "label": "증권거래위원회(SEC) 수사인력 2배 증원 및 금융사기 특별수사본부 가동",
+        "expected_impact": "금융 범죄 수사 역량을 획기적으로 높입니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -800000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/usa_2001_12_enron_collapse.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_usa_2002_10_iraq_aumf",
+    "title": "이라크 무력사용 승인 결의안(AUMF) 의회 통과",
+    "description": "2002년 10월 16일, 미 의회는 사담 후세인 정권에 대한 대통령의 군사력 사용을 전면 승인하는 AUMF를 초당적으로 통과시켰습니다. 백악관의 전쟁 드라이브에 합법적 날개가 달렸으나 탈냉전 이후 미국의 패권적 일방주의가 본격화되었습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2002,
+      "month": 10,
+      "target_country": "USA"
+    },
+    "choices": [
+      {
+        "choice_id": "usa_aumf_unilateral_mobilization",
+        "label": "유엔 추가 결의 없이 다국적 연합군 독자 편성 및 페르시아만 전진 배치",
+        "expected_impact": "군사 작전 주도권을 쥐고 신속한 정권 교체를 노리나 외교적 고립을 자초합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -3000000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 15
+        }
+      },
+      {
+        "choice_id": "usa_aumf_unsc_weapon_inspections",
+        "label": "유엔 안보리 사찰단(UNMOVIC) 최종 현장 검증을 거쳐 개전 명분 확보",
+        "expected_impact": "국제적 명분을 축적하나 기습 효과가 상실되고 전비가 낭비됩니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "usa_aumf_deterrence_containment",
+        "label": "비행금지구역 감시와 경제 제재만 유지하는 스마트 봉쇄 노선",
+        "expected_impact": "전면전의 수렁을 피하나 네오콘과 군산복합체의 거센 반발을 삽니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 1000000000.0,
+          "political_power_delta": -20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/usa_2002_10_iraq_aumf.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_usa_2004_04_abu_ghraib",
+    "title": "이라크 아부그라이브 교도소 포로 학대 폭로와 도덕적 위기",
+    "description": "2004년 4월 말, 바그다드 인근 아부그라이브 교도소에서 미군 헌병들이 이라크인 수감자들을 고문하고 능욕하는 충격적인 사진들이 CBS 방송을 통해 공개되었습니다. '자유와 민주주의의 전파'라는 미국의 전쟁 명분이 회복할 수 없는 치명타를 입었습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2004,
+      "month": 4,
+      "target_country": "USA"
+    },
+    "choices": [
+      {
+        "choice_id": "usa_abu_ghraib_full_accountability",
+        "label": "지휘부 지휘책임 엄벌 및 제네바 협약 엄격 준수 선언",
+        "expected_impact": "도덕적 신뢰를 일부 회복하나 군부 사기가 저하됩니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -300000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "usa_abu_ghraib_rogue_soldiers_framing",
+        "label": "일탈한 하급 병사들의 개인 범죄로 규정하고 신속한 군사재판 종결",
+        "expected_impact": "국방부 고위층을 보호하나 아랍권의 반미 분노가 극에 달합니다.",
+        "state_modifiers": {
+          "stability_delta": -4,
+          "money_delta": 0.0,
+          "political_power_delta": -15
+        }
+      },
+      {
+        "choice_id": "usa_abu_ghraib_pr_campaign",
+        "label": "중동 공공외교 방송국(알후라 등) 예산 증액 및 인도적 학교 건설",
+        "expected_impact": "공공외교로 이미지를 개선하려 시도하나 비용이 소요됩니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -600000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/usa_2004_04_abu_ghraib.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_usa_2007_01_the_surge",
+    "title": "이라크 2만 명 증파(The Surge) 결단과 페트레이어스 교리",
+    "description": "2007년 1월, 이라크 종파 내전이 걷잡을 수 없이 악화되자 조지 W. 부시 대통령은 의회와 여론의 반대를 무릅쓰고 미군 2만 명을 긴급 증파하는 '서지(The Surge)' 전략을 결단했습니다. 주민 보호와 수니파 부족 포용(안바르 각성)을 핵심으로 하는 대반군 작전이 시작되었습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2007,
+      "month": 1,
+      "target_country": "USA"
+    },
+    "choices": [
+      {
+        "choice_id": "usa_surge_full_deployment",
+        "label": "5개 전투여단 전진 배치 및 수니파 부족 지원금 직불제 가동",
+        "expected_impact": "폭력 사태를 획기적으로 진정시키나 막대한 추가 전비와 병력 피로가 가중됩니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -3500000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 15
+        }
+      },
+      {
+        "choice_id": "usa_surge_iraq_study_group",
+        "label": "이라크 연구그룹(ISG) 권고 수용: 단계적 철군 및 이란·시리아와의 외교 협상",
+        "expected_impact": "전쟁 비용을 절감하나 미군의 조기 패퇴라는 인상을 남깁니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 1500000000.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "usa_surge_drone_and_special_ops",
+        "label": "대규모 지상군 대신 무인기(드론) 표적 암살 및 특수부대 중심 전환",
+        "expected_impact": "인명 피해를 줄이며 테러 지도부를 제거하나 민간인 오폭 논란을 낳습니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/usa_2007_01_the_surge.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "radar_ping"
+  },
+  {
+    "id": "event_usa_2008_10_tarp_bailout",
+    "title": "7천억 달러 부실자산구제프로그램(TARP) 의회 격돌",
+    "description": "2008년 10월 3일, 리먼 브라더스 파산 후 전 세계 금융이 붕괴 직전에 몰리자 미 재무부는 7,000억 달러의 공적자금을 월가 은행 부실 자산 매입에 투입하는 긴급경제안정화법(TARP)을 의회에 제출했습니다. 1차 부결 후 증시가 대폭락하자 간신히 가결되었습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": 2008,
+      "month": 10,
+      "target_country": "USA"
+    },
+    "choices": [
+      {
+        "choice_id": "usa_tarp_direct_capital_injection",
+        "label": "대형 은행 우선주 직접 매입으로 자본 확충 및 신용 경색 해소",
+        "expected_impact": "금융 시스템을 구원하나 '월가 구제금융, 메인스트리트 방치'라는 포퓰리즘 분노를 낳습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -7000000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "usa_tarp_homeowner_mortgage_relief",
+        "label": "주택압류 위기 가계 모기지 재조정 및 중산층 직접 구제 결합",
+        "expected_impact": "사회적 갈등을 치유하고 주거 안정을 지키나 재정 회수율이 낮아집니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -8500000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "usa_tarp_reject_free_market",
+        "label": "구제금융 거부 및 부실 금융기관 시장 자율 청산 방임",
+        "expected_impact": "자본주의 원칙을 지키나 전 세계 신용 시스템의 연쇄 붕괴를 초래합니다.",
+        "state_modifiers": {
+          "stability_delta": -10,
+          "money_delta": 0.0,
+          "political_power_delta": -30
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/usa_2008_10_tarp_bailout.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_chn_2000_03_chen_shuibian_elected",
+    "title": "대만 대선 천수이볜 민진당 후보 당선과 양안 정권교체 충격",
+    "description": "2000년 3월 18일, 대만 총통 선거에서 대만 독립 성향의 민주진보당 천수이볜 후보가 당선되며 50여 년 국민당 통치가 종식되었습니다. 주룽지 총리의 엄중 경고에도 불구하고 대만 유권자들이 정권교체를 선택하자 베이징은 비상 안보 태세에 돌입했습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": 2000,
+      "month": 3,
+      "target_country": "CHN"
+    },
+    "choices": [
+      {
+        "choice_id": "chn_cross_strait_deterrence",
+        "label": "대만 대안 난징군구 미사일 기지 확충 및 해상 합동 훈련 시위",
+        "expected_impact": "군사적 억지력을 과시하나 미국 항모 전단의 개입과 양안 긴장을 고조시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -800000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 15
+        }
+      },
+      {
+        "choice_id": "chn_economic_absorption_taiwan",
+        "label": "대만 기업가(대만상인) 투자 세제 특혜 및 대만 경제 흡수 노선",
+        "expected_impact": "경제적 상호의존을 심화시켜 평화적 통합 기반을 다집니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 1200000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "chn_listen_to_words_watch_actions",
+        "label": "'청기언 관기행(聽其言 觀其行)' 관망 및 92공식 수용 압박",
+        "expected_impact": "원칙을 견지하면서도 불필요한 충돌을 회피합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 0.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/chn_2000_03_chen_shuibian_elected.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_chn_2003_10_shenzhou5",
+    "title": "선저우 5호 첫 유인 우주비행 성공과 우주 강국 도약",
+    "description": "2003년 10월 15일, 양리웨이 중령을 태운 선저우 5호 우주선이 창정 2F 로켓에 실려 성공적으로 지구 궤도에 진입했습니다. 구소련과 미국에 이어 세계 3번째로 유인 우주비행에 성공하며 중국의 항공우주 기술력과 애국주의 열풍이 최고조에 달했습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2003,
+      "month": 10,
+      "target_country": "CHN"
+    },
+    "choices": [
+      {
+        "choice_id": "chn_space_station_moon_plan",
+        "label": "창어(달 탐사) 및 톈궁(독자 우주정거장) 프로젝트 전폭 승인",
+        "expected_impact": "우주 기술 패권을 향해 박차를 가하며 국가적 자긍심을 극대화합니다.",
+        "state_modifiers": {
+          "stability_delta": 5,
+          "money_delta": -2500000000.0,
+          "political_power_delta": 30
+        }
+      },
+      {
+        "choice_id": "chn_military_c4isr_space",
+        "label": "베이더우(BDS) 위성항법 및 군용 조기경보 정찰망 전력화 우선",
+        "expected_impact": "대함탄도미사일(ASBM) 표적 획득 등 반접근·지역거부(A2/AD) 역량을 완성합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -1800000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 20
+        }
+      },
+      {
+        "choice_id": "chn_commercial_space_export",
+        "label": "제3세계 위성 대리 발사 및 상업용 우주 수출 시장 개척",
+        "expected_impact": "기술 투자를 조기 상업화하여 외화를 획득합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 1000000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/chn_2003_10_shenzhou5.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_chn_2005_03_anti_secession_vote",
+    "title": "반분열국가법 통과와 군사적 레드라인 수립",
+    "description": "2005년 3월 14일, 중국 제10기 전인대 3차 회의에서 반분열국가법이 표결에 부쳐졌습니다. 대만이 독립을 선포할 경우 국가와 인민해방군이 비평화적 수단을 동원할 수 있음을 법적으로 규정해 독립 시도를 봉쇄하려 했습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2005,
+      "month": 3,
+      "target_country": "CHN"
+    },
+    "choices": [
+      {
+        "choice_id": "chn_anti_secession_hawkish",
+        "label": "대만 독립 시 무조건 무력 개입 명문화 및 해상 봉쇄 교리 완성",
+        "expected_impact": "확고한 군사적 레드라인을 긋고 대만 독립 세력을 영구 마비시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 25,
+          "military_readiness_delta": 15
+        }
+      },
+      {
+        "choice_id": "chn_anti_secession_moderate_carrots",
+        "label": "평화통일 혜택 조항 병기 및 농산물 무관세 수입 등 유화책 병행",
+        "expected_impact": "대만 내부 여론을 갈라치며 강경 법안의 대외적 충격을 완화합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -400000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "chn_anti_secession_lien_chan_visit",
+        "label": "국민당 롄잔 주석 방중 성사 및 국공합작 평화 플랫폼 구축",
+        "expected_impact": "역사적 국공 대화를 열어 민진당 정권을 정치적으로 고립시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": 200000000.0,
+          "political_power_delta": 30
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/chn_2005_03_anti_secession_vote.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_chn_2005_04_anti_japan_protests",
+    "title": "전국적 반일 대시위와 역사 교과서·야스쿠니 갈등",
+    "description": "2005년 4월, 일본의 우익 후소샤 교과서 검정 통과와 고이즈미 총리의 야스쿠니 참배에 항의하여 베이징, 상하이, 광저우 등 중국 전역에서 수만 명의 시민들이 일본 대사관과 상점을 포위하고 시위를 벌였습니다. 민족주의 여론 통제와 대일 통상 마찰이 시험대에 올랐습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2005,
+      "month": 4,
+      "target_country": "CHN"
+    },
+    "choices": [
+      {
+        "choice_id": "chn_anti_japan_channel_nationalism",
+        "label": "애국주의 여론 용인 및 유엔 안보리 상임이사국 일본 진출 저지",
+        "expected_impact": "국민적 단결을 과시하고 일본의 외교적 확장을 분쇄합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -500000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "chn_anti_japan_cool_down_protests",
+        "label": "공안 투입 도심 시위 질서 회복 및 일제 상업 자산 보호",
+        "expected_impact": "외국인 투자 이탈을 막고 경제 안정을 지키나 '친일 굴욕' 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": 1000000000.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "chn_anti_japan_rare_earth_signal",
+        "label": "희토류 및 정밀 자원 대일 수출 통관 검사 지연으로 실력 행사",
+        "expected_impact": "일본 첨단 전자업계의 급소를 찔러 비대칭 무역 우위를 각인시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -300000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/chn_2005_04_anti_japan_protests.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_chn_2008_03_tibet_unrest",
+    "title": "티베트 라싸 소요 사태와 올림픽 성화 봉송 수난",
+    "description": "2008년 3월 14일, 티베트 라싸에서 승려들과 주민들의 독립 요구 시위가 유혈 폭동으로 번져 상점들이 불타고 사망자가 발생했습니다. 무력 진압 후 전 세계로 나간 베이징 올림픽 성화 봉송로마다 인권 단체의 격렬한 저지 시위가 벌어졌습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2008,
+      "month": 3,
+      "target_country": "CHN"
+    },
+    "choices": [
+      {
+        "choice_id": "chn_tibet_iron_fist_crackdown",
+        "label": "무장경찰 신속 투입 엄정 진압 및 서구 미디어 왜곡 선전 반격",
+        "expected_impact": "체제 안정을 신속히 회복하나 올림픽 보이콧 위협과 국제적 비난에 직면합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -600000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "chn_tibet_economic_development_blitz",
+        "label": "티베트 민생 인프라 칭짱철도 연계 대규모 자금 투입 및 관광 진흥",
+        "expected_impact": "경제적 번영으로 갈등을 치유하려 시도하며 막대한 재정을 지출합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "chn_tibet_dalai_lama_dialogue",
+        "label": "달라이 라마 특사와의 비공개 대화 창구 가동으로 긴장 완화",
+        "expected_impact": "서구권의 올림픽 개막식 불참 압박을 누그러뜨립니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 0.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/chn_2008_03_tibet_unrest.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_chn_2008_05_sichuan_earthquake",
+    "title": "쓰촨 원촨 규모 8.0 대지진과 인민해방군 총동원 구호",
+    "description": "2008년 5월 12일 오후 2시 28분, 쓰촨성 원촨현에서 규모 8.0의 파괴적인 대지진이 발생해 8만 7천여 명이 사망하거나 실종되었습니다. 원자바오 총리가 즉각 현장으로 날아가 지휘하고 14만 명의 군 장병이 투입된 사상 최대의 구호 작전이 전개되었습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2008,
+      "month": 5,
+      "target_country": "CHN"
+    },
+    "choices": [
+      {
+        "choice_id": "chn_sichuan_all_out_reconstruction",
+        "label": "국가 총동원 체제 가동 및 동부 연안 성·시의 피해 지역 1:1 결연 재건",
+        "expected_impact": "사회주의 집중제의 역량을 과시하며 재건을 조기 완수하나 막대한 재정이 투입됩니다.",
+        "state_modifiers": {
+          "stability_delta": 6,
+          "money_delta": -4000000000.0,
+          "political_power_delta": 30
+        }
+      },
+      {
+        "choice_id": "chn_sichuan_open_to_foreign_aid",
+        "label": "해외 구조대 및 글로벌 언론 취재 전면 개방으로 투명성 제고",
+        "expected_impact": "국제사회의 찬사와 원조를 이끌어내며 올림픽 전 국가 이미지를 쇄신합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": 1000000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "chn_sichuan_tofu_dreg_investigation",
+        "label": "붕괴 학교 건물 '두부 부실공사' 철저 수사 및 부패 관리 엄벌",
+        "expected_impact": "학부모들의 슬픔을 달래고 공직 기강을 확립하나 관료 사회의 동요를 낳습니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -500000000.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/chn_2008_05_sichuan_earthquake.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_rus_2000_02_grozny_falls",
+    "title": "그로즈니 함락과 제2차 체첸 전쟁의 전환점",
+    "description": "2000년 2월 6일, 러시아 연방군이 치열한 포격전 끝에 체첸 반군의 본거지 그로즈니를 완전 장악하고 러시아 국기를 게양했습니다. 블라디미르 푸틴 대통령 권한대행의 단호한 전쟁 지도력이 국민적 지지를 얻으며 대선 승리의 굳건한 발판을 놓았습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2000,
+      "month": 2,
+      "target_country": "RUS"
+    },
+    "choices": [
+      {
+        "choice_id": "rus_install_kadyrov_regime",
+        "label": "체첸의 체첸화(카디로프 일가 지원) 및 친모스크바 자치정권 수립",
+        "expected_impact": "정규군 희생을 줄이며 치안을 안정화하나 현지 사병화 위험을 떠안습니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -800000000.0,
+          "political_power_delta": 25,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "rus_federal_direct_rule",
+        "label": "연방 직접 군정 통치 및 반군 잔당 전면 소탕",
+        "expected_impact": "연방 통제권을 확고히 세우나 장기 게릴라전에 군비가 소모됩니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 15
+        }
+      },
+      {
+        "choice_id": "rus_caucasus_reconstruction_fund",
+        "label": "북캅카스 경제 재건 펀드 가동 및 유전 인프라 국유화",
+        "expected_impact": "에너지 자원을 확보하여 전비 부담을 상쇄합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 500000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/rus_2000_02_grozny_falls.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_rus_2000_06_ntv_media_seizure",
+    "title": "구신스키 체포와 NTV 방송사 국영화 통제",
+    "description": "2000년 6월, 올리가르히 블라디미르 구신스키 미디어-모스트 회장이 사기 혐의로 전격 체포되고, 체첸 전쟁 비판 보도를 주도하던 민영방송 NTV의 경영권이 국영 가스프롬으로 넘어갔습니다. 크렘린궁의 언론 및 올리가르히 통제 서막이 열렸습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2000,
+      "month": 6,
+      "target_country": "RUS"
+    },
+    "choices": [
+      {
+        "choice_id": "rus_consolidate_state_media",
+        "label": "국가 미디어 지주회사 설립 및 공공 TV 방송망 연방 통제 일원화",
+        "expected_impact": "국정 지지도를 굳건히 다지나 서방의 언론 탄압 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -400000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "rus_pact_with_loyal_oligarchs",
+        "label": "정치 불개입을 조건으로 순응하는 올리가르히들의 기득권 인정",
+        "expected_impact": "경제 혼란을 방지하나 재벌과의 타협이라는 한계를 남깁니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 600000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "rus_independent_press_window",
+        "label": "일부 인쇄 매체 및 인터넷 독립 언론의 비판 활동 허용",
+        "expected_impact": "대외적 명분을 일부 유지하며 사회적 불만을 배출합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 0.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/rus_2000_06_ntv_media_seizure.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_rus_2003_10_yukos_arrest",
+    "title": "미하일 호도르콥스키 체포와 유코스 석유 재벌 해체",
+    "description": "2003년 10월 25일, 시베리아 노보시비르스크 공항에서 러시아 최대 부호이자 유코스 회장인 호도르콥스키가 조세 포탈 혐의로 특수부대에 체포되었습니다. 야당 정치자금 지원과 미국 석유 메이저에의 매각 시도에 대한 크렘린의 철퇴였습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": 2003,
+      "month": 10,
+      "target_country": "RUS"
+    },
+    "choices": [
+      {
+        "choice_id": "rus_rosneft_energy_nationalization",
+        "label": "유코스 핵심 자산 로스네프트 흡수 합병 및 에너지 국가 통제 완성",
+        "expected_impact": "국가 에너지 패권을 쥐고 국고 수입을 극대화하나 외국인 투자 기피를 낳습니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 4000000000.0,
+          "political_power_delta": 30
+        }
+      },
+      {
+        "choice_id": "rus_compromise_tax_settlement",
+        "label": "체납 세금 전액 징수 후 경영권 유지 허용하는 조건부 타협",
+        "expected_impact": "외국인 투자 신뢰를 지키나 올리가르히 굴복의 상징성이 퇴색합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 2000000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "rus_stabilization_fund_transfer",
+        "label": "에너지 초과 수익 전액 국가안정화기금(국부펀드)으로 적립",
+        "expected_impact": "외환위기 방파제를 쌓고 미래 세대를 위한 재정 안전판을 구축합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": 1500000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/rus_2003_10_yukos_arrest.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_rus_2006_11_litvinenko_poisoning",
+    "title": "런던 전직 FSB 요원 리트비넨코 방사능 폴로늄 독살 사건",
+    "description": "2006년 11월, 영국으로 망명해 크렘린을 비판하던 전직 FSB 요원 알렉산드르 리트비넨코가 런던 한 호텔에서 차를 마신 뒤 방사성 물질 폴로늄-210 중독으로 사망했습니다. 대영·대서방 외교 관계가 급랭하고 첩보전 갈등이 표면화되었습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": 2006,
+      "month": 11,
+      "target_country": "RUS"
+    },
+    "choices": [
+      {
+        "choice_id": "rus_deny_extradition_sovereignty",
+        "label": "헌법상 자국민 해외 인도 불가 원칙 고수 및 혐의 전면 부인",
+        "expected_impact": "국가 주권과 정보기관을 보호하나 영국과의 외교관 맞추방 사태를 맞습니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "rus_fsb_foreign_operation_tighten",
+        "label": "해외 정보작전 내부 통제 규찰 및 비공식 물밑 외교 수습",
+        "expected_impact": "서방과의 파국을 피하며 첩보망 노출을 차단합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -100000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "rus_asymmetric_cyber_response",
+        "label": "대서방 비대칭 사이버 정보 수집망 확충 및 방첩망 강화",
+        "expected_impact": "서방의 정보전에 맞설 디지털 방어선을 굳건히 구축합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -600000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/rus_2006_11_litvinenko_poisoning.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_rus_2007_02_munich_speech",
+    "title": "푸틴의 뮌헨 안보회의 연설과 '단극질서 거부' 선언",
+    "description": "2007년 2월 10일, 블라디미르 푸틴 대통령은 뮌헨 안보회의 연설에서 미국의 단극 패권, NATO의 동진, 동유럽 미사일방어(MD) 배치를 직설적으로 맹비난하며 국제법 준수와 다극 체제로의 복귀를 선언했습니다. 신냉전의 시작을 알리는 역사적 연설이었습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": 2007,
+      "month": 2,
+      "target_country": "RUS"
+    },
+    "choices": [
+      {
+        "choice_id": "rus_suspend_cfe_treaty",
+        "label": "유럽재래식무기감축조약(CFE) 이행 유예 선언 및 서부국경 재무장",
+        "expected_impact": "NATO의 팽창에 강력한 군사적 제동을 걸며 대러 억지력을 재확립합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 30,
+          "military_readiness_delta": 20
+        }
+      },
+      {
+        "choice_id": "rus_pipeline_diplomacy_europe",
+        "label": "노르트스트림 가스관 추진으로 독일·서유럽과의 경제적 결속 가속",
+        "expected_impact": "유럽을 에너지 상호의존으로 묶어 NATO 내부의 균열을 유도합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 2000000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "rus_strategic_partnership_china",
+        "label": "중국과의 군사 합동훈련 확대 및 포괄적 전략 파트너십 결속",
+        "expected_impact": "동방의 든든한 후방을 확보하여 양면 전선 압박을 해소합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -500000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/rus_2007_02_munich_speech.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_rus_2008_05_tandem_succession",
+    "title": "메드베데프 대통령 취임과 푸틴 총리의 '탠덤(Tandem)' 권력 승계",
+    "description": "2008년 5월 7일, 드미트리 메드베데프가 러시아 3대 대통령으로 취임하고, 헌법상 3연임 제한을 마친 푸틴이 총리로 임명되며 역사상 유례없는 탠덤(쌍두마차) 권력 구조가 출범했습니다. 자유주의적 근대화 공약과 안보·에너지 실권 장악의 절묘한 균형이 시작되었습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2008,
+      "month": 5,
+      "target_country": "RUS"
+    },
+    "choices": [
+      {
+        "choice_id": "rus_tandem_modernization_drive",
+        "label": "스콜코보 첨단 하이테크 단지 조성 및 법치주의·경제 다변화 드라이브",
+        "expected_impact": "원자재 의존을 탈피하는 기술 혁신을 꾀하며 지식인층을 포용합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1800000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "rus_tandem_security_continuity",
+        "label": "국방·외교·정보기관에 대한 총리실의 확고한 통수권 유지",
+        "expected_impact": "정권의 연속성과 강대국 정책을 흔들림 없이 수호합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -500000000.0,
+          "political_power_delta": 25,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "rus_tandem_welfare_spending",
+        "label": "국가 연금 30% 전격 인상 및 공공부문 임금 인상으로 민심 결집",
+        "expected_impact": "대중적 지지를 굳건히 다지나 재정 지출 부담이 증가합니다.",
+        "state_modifiers": {
+          "stability_delta": 5,
+          "money_delta": -2500000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/rus_2008_05_tandem_succession.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_jpn_2000_04_obuchi_stroke",
+    "title": "오부치 게이조 총리 뇌경색 쓰러짐과 '밀실 5인방' 모리 내각 출범",
+    "description": "2000년 4월 2일, 오부치 게이조 총리가 과로로 인한 뇌경색으로 갑작스럽게 혼수상태에 빠졌습니다. 자민당 중진 5인방이 밀실 협의를 통해 모리 요시로를 후임 총리로 추대했으나, 파벌 야합 논란과 연이은 실언으로 내각 지지율이 바닥으로 곤두박질쳤습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2000,
+      "month": 4,
+      "target_country": "JPN"
+    },
+    "choices": [
+      {
+        "choice_id": "jpn_early_general_election",
+        "label": "국회 조기 해산 및 총선거를 통한 국민적 정당성 신속 확보",
+        "expected_impact": "정치적 정통성을 세우나 의석수 감소의 정치적 타격을 감수해야 합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -300000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "jpn_fiscal_stimulus_spending",
+        "label": "공공사업 중심의 초대형 보정예산 편성으로 지방 경기 부양",
+        "expected_impact": "자민당 전통 표밭을 결집하나 국가 재정적자가 악화됩니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "jpn_it_basic_law_push",
+        "label": "IT 기본법 제정 및 초고속 광통신망 전국 조기 보급 착수",
+        "expected_impact": "미래 산업의 기틀을 마련하며 위기를 혁신의 기회로 바꿉니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/jpn_2000_04_obuchi_stroke.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_jpn_2001_04_koizumi_rise",
+    "title": "고이즈미 준이치로 돌풍과 '성역 없는 구조개혁' 선언",
+    "description": "2001년 4월, '자민당을 부수겠다'는 파격적 구호를 내건 고이즈미 준이치로가 당내 파벌의 벽을 깨고 제87대 총리로 선출되었습니다. 사상 초유의 80%대 지지율을 기록하며 부실채권 정리, 우정 민영화, 재정 긴축을 골자로 하는 '성역 없는 구조개혁'에 돌입했습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2001,
+      "month": 4,
+      "target_country": "JPN"
+    },
+    "choices": [
+      {
+        "choice_id": "jpn_bad_debt_disposal",
+        "label": "대형 은행 부실채권 전면 외과수술 정리 및 공적자금 투입",
+        "expected_impact": "금융 시스템을 건전화하나 단기 기업 도산과 실업이 증가합니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -3000000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "jpn_postal_privatization_blueprint",
+        "label": "우정 3사업(우편·저금·간이보험) 민영화 로드맵 법제화 추진",
+        "expected_impact": "관료 독점 금융을 민간에 풀어 경제 활력을 불어넣으나 당내 저항이 격화됩니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 1000000000.0,
+          "political_power_delta": 30
+        }
+      },
+      {
+        "choice_id": "jpn_safety_net_compromise",
+        "label": "구조개혁 속도 조절 및 고령화 사회 복지 안전망 예산 배려",
+        "expected_impact": "사회적 충격을 누그러뜨리나 개혁의 참신함이 퇴색합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/jpn_2001_04_koizumi_rise.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_jpn_2001_08_yasukuni_visit",
+    "title": "총리의 야스쿠니 신사 참배 결단과 동아시아 외교 파동",
+    "description": "2001년 8월 13일, 고이즈미 총리가 전범이 합사된 야스쿠니 신사를 전격 참배했습니다. 일본 유족회 등 보수층은 환호했으나 한국과 중국 정부가 정상회담을 거부하고 거세게 반발하며 동아시아 외교가 빙하기로 접어들었습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": 2001,
+      "month": 8,
+      "target_country": "JPN"
+    },
+    "choices": [
+      {
+        "choice_id": "jpn_yasukuni_annual_ritual",
+        "label": "내정 간섭 불수용 원칙 및 매년 정례 참배 공약 관철",
+        "expected_impact": "보수 결집을 극대화하나 중·한과의 고위급 외교 채널이 완전 단절됩니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "jpn_chidorigafuchi_alternative",
+        "label": "국립 치도리가후치 전몰자 묘원 참배로 대체 및 무종교 추도시설 검토",
+        "expected_impact": "이웃국들과의 외교 갈등을 진정시키나 당내 우파 세력의 반발을 삽니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "jpn_economic_decoupling_diplomacy",
+        "label": "정치와 경제를 분리하는 정경분리 노선으로 통상 관계 보호",
+        "expected_impact": "수출입 무역 피해를 최소화하는 현실주의적 줄타기를 시도합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 500000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/jpn_2001_08_yasukuni_visit.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_jpn_2002_09_pyongyang_summit",
+    "title": "고이즈미 총리 평양 전격 방문과 북일 납치 피해자 인정 충격",
+    "description": "2002년 9월 17일, 고이즈미 총리가 평양을 전격 방문해 김정일 국방위원장과 첫 북일 정상회담을 가졌습니다. 김정일이 일본인 납치 사실을 전격 시인하고 사과하면서 5명의 생존자가 귀국했으나, 8명의 사망 발표로 일본 열도가 거대한 충격과 분노에 휩싸였습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": 2002,
+      "month": 9,
+      "target_country": "JPN"
+    },
+    "choices": [
+      {
+        "choice_id": "jpn_pyongyang_declaration_normalization",
+        "label": "조일평양선언 이행 및 수교 협상 지속 추진 (경제협력 차관 제공)",
+        "expected_impact": "동북아 외교의 대돌파구를 마련하려 하나 유족회와 여론의 격렬한 분노에 부딪힙니다.",
+        "state_modifiers": {
+          "stability_delta": -5,
+          "money_delta": -1500000000.0,
+          "political_power_delta": -20
+        }
+      },
+      {
+        "choice_id": "jpn_abduction_priority_sanctions",
+        "label": "납치 문제 미해결 시 수교 불가 및 독자 대북 제재 법안 제정",
+        "expected_impact": "국민적 여론을 대변하며 정치적 지지를 굳히나 북일 관계가 장기 동결됩니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -200000000.0,
+          "political_power_delta": 30
+        }
+      },
+      {
+        "choice_id": "jpn_multilateral_six_party_link",
+        "label": "납치 문제를 6자회담 의제로 공식 상정하여 국제적 압박망 공조",
+        "expected_impact": "미국 등 우방국의 공식 지지를 확보하여 협상 지렛대를 높입니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -100000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/jpn_2002_09_pyongyang_summit.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_jpn_2004_01_samawah_dispatch",
+    "title": "육상자위대 이라크 사마와 인도부흥지원군 파견",
+    "description": "2004년 1월, 이라크 특별조치법에 의거하여 육상자위대 제1진이 이라크 남부 사마와에 전격 전개되었습니다. 2차 대전 패전 이후 최초로 자위대가 미합중국 군대의 전장에 배치된 사건으로, 평화헌법 9조 개정 논란과 대미 동맹 충실성을 둘러싼 역사적 기로였습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2004,
+      "month": 1,
+      "target_country": "JPN"
+    },
+    "choices": [
+      {
+        "choice_id": "jpn_samawah_water_purification_aid",
+        "label": "비전투 인도적 급수·의료 활동 엄수 및 네덜란드군 경호 연계",
+        "expected_impact": "헌법 위반 논란을 회피하고 단 한 명의 사상자도 없이 동맹에 기여합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "jpn_peace_constitution_defense_recall",
+        "label": "치안 악화 시 즉각 철수 수칙 수립 및 자위대 파견 조기 종료",
+        "expected_impact": "헌법 평화주의 가치를 수호하나 워싱턴의 깊은 실망을 부릅니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 300000000.0,
+          "political_power_delta": -15
+        }
+      },
+      {
+        "choice_id": "jpn_defense_agency_ministry_upgrade",
+        "label": "자위대 활동 확대를 계기로 방위청의 '방위성' 승격 법안 통과",
+        "expected_impact": "국가안보 거버넌스를 보통국가 체제로 한 단계 격상시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 25,
+          "military_readiness_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/jpn_2004_01_samawah_dispatch.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_jpn_2005_09_postal_election",
+    "title": "우정 민영화 참의원 부결과 중의원 '자객 공천' 해산 총선",
+    "description": "2005년 8월, 우정 민영화 법안이 자민당 반대파의 반란으로 참의원에서 부결되자, 고이즈미 총리는 주저 없이 중의원을 해산했습니다. 반대파 의원들의 지역구에 이른바 '자객' 개혁 후보들을 공천하며 국민투표 성격의 총선에서 296석 압승이라는 신화를 썼습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2005,
+      "month": 9,
+      "target_country": "JPN"
+    },
+    "choices": [
+      {
+        "choice_id": "jpn_postal_privatization_all_out",
+        "label": "총선 압승 바탕 우정공사 4분할 민영화 법안 원안 강행 통과",
+        "expected_impact": "350조 엔 규모의 우정 금융 자금을 시장에 개방하여 국가 개혁의 정점을 찍습니다.",
+        "state_modifiers": {
+          "stability_delta": 6,
+          "money_delta": 2500000000.0,
+          "political_power_delta": 40
+        }
+      },
+      {
+        "choice_id": "jpn_postal_reconcile_rebels",
+        "label": "당내 반대파 복당 허용 및 지방 우체국 네트워크 보존 타협안",
+        "expected_impact": "지방 민심의 이탈을 막으나 개혁 동력이 약화됩니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -500000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "jpn_fiscal_reconstruction_target",
+        "label": "기초재정수지(Primary Balance) 흑자화 국가 목표 법제화",
+        "expected_impact": "국채 발행을 억제하고 세계 최고 수준의 국가부채 비율을 안정화시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 1200000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/jpn_2005_09_postal_election.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_deu_2002_08_elbe_flood",
+    "title": "엘베강 100년 만의 대홍수와 총선 정국 역전",
+    "description": "2002년 8월, 동유럽과 독일 동부를 강타한 엘베강 유역의 100년 만의 기록적인 폭우로 드레스덴 역사 도심이 침수되고 수십억 유로의 피해가 발생했습니다. 게르하르트 슈뢰더 총리가 장화를 신고 수해 현장을 진두지휘하며 총선 지지율을 극적으로 역전시켰습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2002,
+      "month": 8,
+      "target_country": "DEU"
+    },
+    "choices": [
+      {
+        "choice_id": "deu_flood_solidarity_fund",
+        "label": "국가 연대 세금 감면 연기 및 100억 유로 재건 긴급 기금 조성",
+        "expected_impact": "수해 지역을 신속히 복구하고 정권 지지도를 끌어올리나 감세 공약이 후퇴합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "deu_flood_ecological_defense",
+        "label": "하천 제방 복원 대신 천연 범람원 복원 및 생태 치수 대전환",
+        "expected_impact": "녹색당과의 연정을 공고히 하고 미래 기후 재난 방어력을 높입니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -800000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "deu_flood_eu_solidarity_request",
+        "label": "유엔 및 EU 연대기금 긴급 지원 신청으로 재정 부담 분산",
+        "expected_impact": "국가 부채 증가를 억제하며 유럽 차원의 공조를 이끌어냅니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 400000000.0,
+          "political_power_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/deu_2002_08_elbe_flood.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_deu_2002_09_antiwar_election",
+    "title": "이라크 전쟁 절대 반대 천명과 슈뢰더 총선 승리",
+    "description": "2002년 9월 총선 직전, 슈뢰더 총리는 미국의 이라크 무력 개입에 독일은 어떠한 경우에도 참여하지 않겠다는 '독일의 길(Deutscher Weg)'을 선언했습니다. 보수 야당의 비판에도 불구하고 반전 평화주의 여론을 완벽히 흡수하여 연정에 성공했으나 전후 최대의 대미 외교 위기를 맞았습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": 2002,
+      "month": 9,
+      "target_country": "DEU"
+    },
+    "choices": [
+      {
+        "choice_id": "deu_firm_antiwar_paris_axis",
+        "label": "프랑스 시라크 대통령과 파리-베를린 반전 축 결성 및 유엔 거부권 지지",
+        "expected_impact": "유럽 주도의 다자주의 외교를 선도하나 워싱턴과의 안보 관계가 동결됩니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 0.0,
+          "political_power_delta": 30
+        }
+      },
+      {
+        "choice_id": "deu_quiet_logistics_aid",
+        "label": "지상군 불파견을 유지하되 독일 내 미군 기지 영공 통과 및 군수 기지 허용",
+        "expected_impact": "원칙을 지키면서도 파국적 동맹 파탄을 막는 실리적 타협을 이룹니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -200000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "deu_humanitarian_afghan_focus",
+        "label": "이라크 대신 아프가니스탄(ISAF) 북부 평화재건 임무 병력 증파",
+        "expected_impact": "동맹국에 대한 성의를 보여주며 나토 내 지분을 사수합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 5
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/deu_2002_09_antiwar_election.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_deu_2003_03_agenda_2010",
+    "title": "'유럽의 환자' 독일의 아젠다 2010 노동·복지 구조개혁 선언",
+    "description": "2003년 3월 14일, 연방의회에서 슈뢰더 총리는 '복지국가의 현대화 없이는 경제가 파멸한다'며 '아젠다 2010'을 전격 발표했습니다. 실업급여 수급 기간 단축, 해고 규제 완화, 연금 개혁을 담아 사민당 전통 지지층인 노조의 거센 반발을 샀습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": 2003,
+      "month": 3,
+      "target_country": "DEU"
+    },
+    "choices": [
+      {
+        "choice_id": "deu_agenda_full_speed",
+        "label": "노동 유연화 및 실업부조 축소 개혁 원안 추진으로 경제 체질 쇄신",
+        "expected_impact": "장기 제조업 수출 경쟁력을 복원하나 좌파 정당 분당과 당내 이탈을 부릅니다.",
+        "state_modifiers": {
+          "stability_delta": -3,
+          "money_delta": 1500000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "deu_agenda_labor_dialogue_cushion",
+        "label": "직업 재교육 훈련 예산 2배 증액 및 조기 은퇴자 연금 보전 타협",
+        "expected_impact": "노조와의 정면충돌을 피하나 재정 지출 절감 효과가 반감됩니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -600000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "deu_agenda_hightech_mittelsand",
+        "label": "독일 강소기업(히든 챔피언) R&D 세제 지원 및 인더스트리 인프라 확충",
+        "expected_impact": "중소 정밀제조업의 글로벌 지배력을 공고히 다집니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/deu_2003_03_agenda_2010.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_deu_2005_01_hartz_iv",
+    "title": "하르츠 IV 개혁 시행과 동서독 '월요 데모' 총파업",
+    "description": "2005년 1월 1일, 장기 실업수당과 사회부조를 통합해 최저생계 수준으로 강등시키는 하르츠 IV 법안이 발효되었습니다. 옛 동독 지역을 중심으로 매주 월요일 수만 명이 거리로 쏟아져 나와 '빈곤으로의 추락'에 항의하는 대규모 시위가 벌어졌습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2005,
+      "month": 1,
+      "target_country": "DEU"
+    },
+    "choices": [
+      {
+        "choice_id": "deu_hartz_enforce_actively",
+        "label": "원칙적 법 집행 및 적극적 구직활동 의무화로 복지 의존도 척결",
+        "expected_impact": "실업률을 급격히 떨어뜨리며 고용 기적을 낳으나 노동시장 양극화를 심화시킵니다.",
+        "state_modifiers": {
+          "stability_delta": -4,
+          "money_delta": 2000000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "deu_hartz_low_wage_supplements",
+        "label": "저임금 취약계층 주거비 보조 및 미니잡(Mini-job) 세제 혜택 신설",
+        "expected_impact": "사회적 안전판을 보강하여 민생 불안을 완화합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -800000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "deu_hartz_snap_election_gamble",
+        "label": "노르트라인베스트팔렌 주선거 패배 후 연방의회 조기 해산 승부수",
+        "expected_impact": "국민 신임을 다시 묻는 정면 돌파를 감행합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -300000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/deu_2005_01_hartz_iv.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_deu_2005_09_nord_stream_deal",
+    "title": "노르트스트림 발트해 해저 가스관 서명과 대연정 출범",
+    "description": "2005년 9월 총선 며칠 전, 슈뢰더 총리는 러시아 푸틴 대통령과 함께 우크라이나·폴란드를 우회해 독일로 직결되는 노르트스트림 해저 파이프라인 건설 협정에 서명했습니다. 총선 결과 메르켈의 기민당과 사민당의 역사적 좌우 대연정이 성립되었습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": 2005,
+      "month": 9,
+      "target_country": "DEU"
+    },
+    "choices": [
+      {
+        "choice_id": "deu_nord_stream_lock_in",
+        "label": "노르트스트림 프로젝트 전액 보증 승인 및 값싼 러시아 에너지 확보",
+        "expected_impact": "독일 화학·중공업에 저렴한 천연가스를 안정 공급하나 폴란드와 발트국의 불신을 삽니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 2500000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "deu_grand_coalition_compromise",
+        "label": "기민·사민 대연정 합의: 부가세 3%p 인상 및 재정 건전화 우선",
+        "expected_impact": "정치적 안정을 꾀하고 국가 채무를 대폭 줄여나갑니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": 1500000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "deu_eu_energy_grid_integration",
+        "label": "EU 역내 전력망 연계 및 동유럽 역방향 가스 공급 보장 조약",
+        "expected_impact": "동유럽 이웃국들의 안보 우려를 달래는 유럽적 해법을 제시합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -500000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/deu_2005_09_nord_stream_deal.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_deu_2008_10_hypo_real_estate",
+    "title": "히포 리얼에스테이트 500억 유로 구제와 민간 예금 전액 보장",
+    "description": "2008년 10월, 독일 2위 상업용 부동산 대출 은행 히포 리얼에스테이트(HRE)가 아일랜드 자회사의 파생상품 부실로 부도 위기에 처했습니다. 메르켈 총리와 슈타인브뤽 재무장관은 일요일 저녁 긴급 성명을 통해 '독일의 개인 예금은 전액 안전하다'고 선언하며 뱅크런을 막았습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": 2008,
+      "month": 10,
+      "target_country": "DEU"
+    },
+    "choices": [
+      {
+        "choice_id": "deu_bank_bailout_blanket_guarantee",
+        "label": "500억 유로 정부 보증 투입 및 금융시장안정기금(SoFFin) 설치",
+        "expected_impact": "독일 금융 시스템의 붕괴를 막고 국민 패닉을 종식하나 막대한 잠재 채무를 떠안습니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -4000000000.0,
+          "political_power_delta": 30
+        }
+      },
+      {
+        "choice_id": "deu_short_work_kurzarbeit_expansion",
+        "label": "조업단축 지원금(쿠르츠아르바이트) 대폭 확대로 해고 없는 위기 극복",
+        "expected_impact": "숙련 기술 인력을 공장에 보존하여 위기 후 폭발적 수출 반등의 기틀을 마련합니다.",
+        "state_modifiers": {
+          "stability_delta": 5,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "deu_strict_debt_brake_constitutional",
+        "label": "헌법에 '국가 채무 제동 장치(Schuldenbremse)' 명문화 결의",
+        "expected_impact": "향후 재정적자를 원천 차단하는 철의 규율을 세웁니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 1000000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/deu_2008_10_hypo_real_estate.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gbr_2001_02_foot_and_mouth",
+    "title": "영국 전역 구제역 대유행과 농촌 전면 봉쇄",
+    "description": "2001년 2월, 영국 브렌트우드의 도축장에서 구제역이 확인된 이래 영국 전역으로 무섭게 번졌습니다. 600만 마리가 넘는 소와 양이 살처분되어 불태워졌고 시골 전역에 관광과 통행이 금지되어 총선이 연기되는 국가적 재난을 겪었습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2001,
+      "month": 2,
+      "target_country": "GBR"
+    },
+    "choices": [
+      {
+        "choice_id": "gbr_drastic_culling_firebreak",
+        "label": "반경 3km 내 가축 전면 살처분 차단봉쇄 및 축산 농가 전액 보상",
+        "expected_impact": "전염병을 최단기간에 종식시키나 참혹한 광경으로 국민 여론의 비탄을 삽니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "gbr_vaccination_alternative",
+        "label": "살처분 대신 긴급 링 백신 접종 도입 및 육류 수출 일시 포기",
+        "expected_impact": "동물 생명을 보호하나 육류 청정국 지위 회복이 늦어집니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -800000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "gbr_rural_tourism_bailout",
+        "label": "시골 호텔·관광업 종사자 특별 구제 금융 및 농촌 부흥책",
+        "expected_impact": "농촌 경제의 연쇄 파산을 방어합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -600000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gbr_2001_02_foot_and_mouth.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_gbr_2003_02_stop_the_war_march",
+    "title": "런던 100만 반전 대행진과 블레어의 참전 딜레마",
+    "description": "2003년 2월 15일, 런던 하이드파크에 영국 역사상 최대 규모인 100만 명 이상의 시민들이 집결해 부시 행정부의 이라크 침공 반대와 영국의 불참을 외쳤습니다. 노동당 내부의 대규모 반란과 국민적 반전 여론 속에 토니 블레어 총리는 정치적 명운을 건 기로에 섰습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2003,
+      "month": 2,
+      "target_country": "GBR"
+    },
+    "choices": [
+      {
+        "choice_id": "gbr_special_relationship_priority",
+        "label": "미영 '특수관계' 수호 및 의회 표결 설득으로 이라크 공동 참전 강행",
+        "expected_impact": "워싱턴과의 최우선 동맹을 지켜내나 '부시의 푸들'이라는 영구적 정치적 낙인을 입습니다.",
+        "state_modifiers": {
+          "stability_delta": -5,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 15
+        }
+      },
+      {
+        "choice_id": "gbr_un_second_resolution_condition",
+        "label": "유엔 안보리 2차 결의안 없는 군사행동 불참 최후통첩",
+        "expected_impact": "국민 여론을 존중하나 미국과의 동맹 관계가 전례 없는 위기에 봉착합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": 500000000.0,
+          "political_power_delta": -15
+        }
+      },
+      {
+        "choice_id": "gbr_middle_east_road_map_concession",
+        "label": "이라크 참전의 대가로 미국의 이스라엘-팔레스타인 평화 로드맵 착수 관철",
+        "expected_impact": "중동 평화 중재 지분을 획득하여 참전의 외교적 명분을 확보합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gbr_2003_02_stop_the_war_march.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_gbr_2003_07_dr_kelly_affair",
+    "title": "데이비드 켈리 박사 자살과 '이라크 첩보 조작(45분 위협)' 스캔들",
+    "description": "2003년 7월 17일, 영국 정부의 이라크 WMD 보고서가 '이라크가 45분 내 WMD를 발사할 수 있다'며 과장 조작되었다는 BBC 보도의 정보원으로 지목되어 의회 청문회에서 추궁당한 생화학 무기 전문가 데이비드 켈리 박사가 옥스퍼드셔 숲에서 숨진 채 발견되었습니다. 허턴 진상조사위원회가 출범했습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": 2003,
+      "month": 7,
+      "target_country": "GBR"
+    },
+    "choices": [
+      {
+        "choice_id": "gbr_full_independent_inquiry_hutton",
+        "label": "허턴 사법조사위 전권 부여 및 내각 회의록 전면 공개",
+        "expected_impact": "투명성을 증명하려 하나 총리실의 신인도와 도덕성에 치명적 상처를 입습니다.",
+        "state_modifiers": {
+          "stability_delta": -3,
+          "money_delta": -200000000.0,
+          "political_power_delta": -20
+        }
+      },
+      {
+        "choice_id": "gbr_blame_bbc_sensationalism",
+        "label": "BBC 보도의 결함과 취재 윤리 집중 공격으로 미디어 전선 형성",
+        "expected_impact": "BBC 회장과 사장의 사임을 이끌어내며 단기 위기를 넘깁니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 0.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "gbr_mi6_intelligence_reorganization",
+        "label": "합동정보위원회(JIC) 개혁 및 정치권의 첩보 왜곡 원천 차단 입법",
+        "expected_impact": "국가 정보 시스템의 신뢰성을 재구축합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -400000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gbr_2003_07_dr_kelly_affair.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_gbr_2006_08_liquid_bomb_plot",
+    "title": "대서양 횡단 여객기 액체폭탄 테러 음모 적발과 공항 대혼란",
+    "description": "2006년 8월 10일, MI5와 영국 경찰이 음료수병에 과산화수소 기반 액체폭발물을 숨겨 미국행 여객기 10대를 공중 폭파하려던 알카에다 연계 조직원 24명을 전격 체포했습니다. 기내 액체류 반입 전면 금지 조치가 전 세계 공항으로 확산되며 항공 보안 패러다임이 뒤바뀌었습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": 2006,
+      "month": 8,
+      "target_country": "GBR"
+    },
+    "choices": [
+      {
+        "choice_id": "gbr_aviation_security_revolution",
+        "label": "기내 100ml 액체류 제한 및 전신 투시 스캐너 공항 전면 도입",
+        "expected_impact": "항공 테러를 완벽히 차단하나 승객 탑승 지연과 보안 비용이 폭증합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -800000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "gbr_prevent_counter_extremism_funding",
+        "label": "지역사회 이슬람 청년 극단화 방지 '프리벤트(Prevent)' 프로그램 예산 3배 증액",
+        "expected_impact": "자생적 테러 모의를 뿌리 뽑으나 무슬림 공동체 감시 논란을 부릅니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -500000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "gbr_intelligence_sharing_five_eyes",
+        "label": "파이브 아이즈(Five Eyes) 5개국 통신 감청 실시간 공유 고도화",
+        "expected_impact": "글로벌 첩보 동맹의 중심축으로서의 입지를 다집니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -300000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gbr_2006_08_liquid_bomb_plot.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "radar_ping"
+  },
+  {
+    "id": "event_gbr_2007_06_brown_succession",
+    "title": "토니 블레어 총리 10년 만의 퇴진과 고든 브라운의 다우닝가 입성",
+    "description": "2007년 6월 27일, 이라크 전쟁의 상처와 당내 권력 이양 압박 속에 10년간 집권했던 토니 블레어가 사임하고, 재무장관으로서 영국 최장기 호황을 이끌었던 고든 브라운이 총리직을 승계했습니다. '원칙주의자 브라운'의 새 시대가 열렸으나 곧 거대한 경제 폭풍이 다가오고 있었습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2007,
+      "month": 6,
+      "target_country": "GBR"
+    },
+    "choices": [
+      {
+        "choice_id": "gbr_brown_snap_election_gamble",
+        "label": "취임 직후 높은 지지율 바탕 조기 총선 실시로 독자적 신임 획득",
+        "expected_impact": "승리 시 5년의 안정적 임기를 확보하나 야당의 보수당 바람에 패배할 위험이 있습니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -300000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "gbr_brown_focus_on_governance",
+        "label": "총선 연기 및 헌정 개혁과 보건의료(NHS) 공공서비스 쇄신 집중",
+        "expected_impact": "차분한 국정 운영을 꾀하나 '우유부단한 지도자'라는 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -600000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "gbr_brown_city_of_london_champion",
+        "label": "런던 금융가(City of London) 규제 완화 및 글로벌 금융허브 강화",
+        "expected_impact": "단기 금융 서비스업 호황을 구가하나 금융위기 취약성을 키웁니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 1500000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gbr_2007_06_brown_succession.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_gbr_2007_09_northern_rock_run",
+    "title": "노던록 뱅크런 사태와 140년 만의 영국 금융 공황",
+    "description": "2007년 9월 14일, 영국 5위 주택담보대출 전문 은행 노던록이 글로벌 도매금융 경색으로 잉글랜드은행에 긴급 구제 대출을 신청하자, 예금자들이 지점 앞에 줄을 서서 며칠 만에 수십억 파운드를 인출하는 뱅크런이 터졌습니다. 1866년 오버랜드 거니 사태 이후 140년 만의 뱅크런이었습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": 2007,
+      "month": 9,
+      "target_country": "GBR"
+    },
+    "choices": [
+      {
+        "choice_id": "gbr_northern_rock_nationalization",
+        "label": "노던록 은행 전격 국유화 및 예금 전액 정부 보증",
+        "expected_impact": "패닉을 조기 차단하나 은행 부실 자산을 국가 세금으로 떠안게 됩니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -2500000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "gbr_market_private_buyer_sale",
+        "label": "버진 그룹 등 민간 금융 컨소시엄에 매각 타결 유도",
+        "expected_impact": "국유화 부담을 피하려 하나 협상이 표류하며 신용 불안이 지속됩니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -500000000.0,
+          "political_power_delta": -10
+        }
+      },
+      {
+        "choice_id": "gbr_boe_liquidity_window_open",
+        "label": "잉글랜드은행 할인창구 전면 개방 및 시중은행 유동성 무제한 공급",
+        "expected_impact": "단기 자금 시장을 진정시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/gbr_2007_09_northern_rock_run.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_fra_2002_04_le_pen_runoff",
+    "title": "2002 프랑스 대선 1차 투표 극우 장마리 르펜 결선 진출 충격",
+    "description": "2002년 4월 21일, 프랑스 대통령 선거 1차 투표에서 극우 국민전선(FN)의 장마리 르펜 후보가 리오넬 조스팽 사회당 총리를 제치고 자크 시라크 대통령과 함께 결선에 진출했습니다. '프랑스 공화주의 가치의 위기'라며 좌우를 망라한 수백만 시민이 반극우 연대 시위를 벌였습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2002,
+      "month": 4,
+      "target_country": "FRA"
+    },
+    "choices": [
+      {
+        "choice_id": "fra_republican_front_mobilize",
+        "label": "좌파 정당들과의 '공화국 전선' 구축 및 압도적 결선 승리 견인",
+        "expected_impact": "시라크가 82% 득표로 극우를 꺾으나 정권 지지층의 성격이 복잡해집니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": 0.0,
+          "political_power_delta": 30
+        }
+      },
+      {
+        "choice_id": "fra_law_and_order_immigration_reform",
+        "label": "불법 이민 단속 및 치안 강경책 일부 수용으로 우파 표심 흡수",
+        "expected_impact": "보수 유권자들을 만족시키나 좌파 진영의 반발을 삽니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -400000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "fra_social_fracture_remedy_fund",
+        "label": "'사회적 분열(Fracture sociale)' 치유를 위한 청년 일자리 특별 예산",
+        "expected_impact": "극우화의 근본 원인인 실업과 소외를 치유합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/fra_2002_04_le_pen_runoff.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_fra_2003_02_un_veto_speech",
+    "title": "도미니크 드 빌팽 UN 안보리 연설과 미국의 거부권 위협",
+    "description": "2003년 2월 14일, 도미니크 드 빌팽 프랑스 외무장관은 유엔 안전보장이사회에서 이라크 침공을 승인하는 결의안에 프랑스가 거부권을 행사할 것임을 시사하는 명연설을 펼쳤습니다. 전 세계 외교관들의 이례적인 기립박수를 받았으나 미국 내에서 '프렌치 프라이 불매 운동' 등 격렬한 반프랑스 정서가 폭발했습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": 2003,
+      "month": 2,
+      "target_country": "FRA"
+    },
+    "choices": [
+      {
+        "choice_id": "fra_stand_firm_gaullist_sovereignty",
+        "label": "드골주의 자주 외교 원칙 고수 및 부시 행정부의 일방주의 결사 저지",
+        "expected_impact": "프랑스의 국제적 도덕적 위상을 최고조로 높이나 대미 무역 및 안보 제재를 감수합니다.",
+        "state_modifiers": {
+          "stability_delta": 5,
+          "money_delta": -500000000.0,
+          "political_power_delta": 40
+        }
+      },
+      {
+        "choice_id": "fra_middle_ground_inspection_timeline",
+        "label": "무기 사찰 기한 3개월 연장 및 평화적 해제를 위한 수정 결의안 중재",
+        "expected_impact": "파국을 피하는 외교적 타협을 모색합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 0.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "fra_strengthen_francophonie_ties",
+        "label": "프랑코포니(아프리카·중동) 동맹 결속 및 다극 체제 연대 확장",
+        "expected_impact": "글로벌 남방 국가들과의 전략적 파트너십을 다집니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -300000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/fra_2003_02_un_veto_speech.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_fra_2003_08_heatwave",
+    "title": "2003 유럽 살인 폭염과 프랑스 노인 1만 5천 명 사망 참사",
+    "description": "2003년 8월, 낮 기온이 40도를 웃도는 기록적인 폭염이 2주간 프랑스 전역을 덮쳤습니다. 바캉스 시즌과 겹쳐 병원 인력이 부족하고 에어컨 보급이 낮았던 상황에서 15,000명의 노약자가 목숨을 잃었습니다. 국가 보건·복지 행정의 무능에 대한 국민적 공분이 폭발했습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2003,
+      "month": 8,
+      "target_country": "FRA"
+    },
+    "choices": [
+      {
+        "choice_id": "fra_national_heatwave_plan",
+        "label": "'카니퀼(폭염) 국가 비상 행동 계획' 수립 및 요양원 에어컨 설치 의무화",
+        "expected_impact": "방재 체계를 현대화하여 미래 폭염 사망률을 원천 차단합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -800000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "fra_solidarity_day_working_holiday",
+        "label": "연대의 날(공휴일 무급 근로) 제정으로 노인 복지 재원 20억 유로 확충",
+        "expected_impact": "복지 재정을 안정적으로 마련하나 노동계의 휴일 박탈 반발에 직면합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": 1500000000.0,
+          "political_power_delta": 10
+        }
+      },
+      {
+        "choice_id": "fra_hospital_emergency_staff_surge",
+        "label": "국립 공공병원 응급실 전담 간호·의료 인력 5,000명 긴급 증원",
+        "expected_impact": "공공 의료 시스템의 붕괴를 막고 의료 신뢰를 회복합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/fra_2003_08_heatwave.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_fra_2004_11_bouake_crisis",
+    "title": "코트디부아르 부아케 프랑스군 기지 공습과 '리코른 작전' 격돌",
+    "description": "2004년 11월 6일, 코트디부아르 정부군 Su-25 전투기가 프랑스 평화유지군(리코른 부대) 부아케 기지를 폭격해 프랑스군 9명이 사망했습니다. 프랑스는 즉각 보복 작전을 감행해 코트디부아르 공군기를 전량 파괴했으나, 아비장에서 프랑스 교민을 겨냥한 폭동이 일어나 대탈출이 전개되었습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2004,
+      "month": 11,
+      "target_country": "FRA"
+    },
+    "choices": [
+      {
+        "choice_id": "fra_evacuate_and_maintain_sovereignty",
+        "label": "프랑스 교민 8,000명 긴급 공수 철수 및 항구 거점 방어선 사수",
+        "expected_impact": "자국민을 안전하게 탈출시키며 아프리카 내 군사 거점을 지킵니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -500000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "fra_depose_gbagbo_regime",
+        "label": "그바그보 정권에 대한 무력 제재 및 유엔 안보리 결의로 정권 교체 압박",
+        "expected_impact": "아프리카에서 프랑스의 결단력을 과시하나 신식민주의 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 15
+        }
+      },
+      {
+        "choice_id": "fra_african_union_mediation_handover",
+        "label": "아프리카연합(AU)에 평화유지 임무 조기 이양 및 군사 개입 점진 철수",
+        "expected_impact": "아프리카 늪에서의 출구전략을 모색합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 200000000.0,
+          "political_power_delta": 5
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/fra_2004_11_bouake_crisis.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_fra_2005_05_eu_constitution_no",
+    "title": "유럽 헌법 조약 국민투표 부결('Non')과 유럽 통합의 좌절",
+    "description": "2005년 5월 29일, 프랑스 국민투표에서 유럽연합(EU) 헌법 조약 비준안이 54.7%의 반대로 부결되었습니다. '폴란드 배관공'으로 상징되는 신자유주의적 동유럽 확대에 대한 두려움과 주권 상실 우려가 좌우 양극단의 반대표를 결집하며 유럽 통합 기관차가 급정거했습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2005,
+      "month": 5,
+      "target_country": "FRA"
+    },
+    "choices": [
+      {
+        "choice_id": "fra_cabinet_reshuffle_villepin",
+        "label": "라파랭 총리 문책 사임 및 드 빌팽 총리 임명으로 국정 수습",
+        "expected_impact": "정국을 신속히 재정비하나 국민적 분열을 근본 치유하기엔 역부족입니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -200000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "fra_simplified_lisbon_treaty_reboot",
+        "label": "초국가적 상징(국가·국기)을 뺀 실무적 '리스본 미니 조약' 로드맵 제안",
+        "expected_impact": "유럽 통합의 불씨를 되살려 독일과 함께 EU의 주도권을 되찾습니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 0.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "fra_economic_patriotism_drive",
+        "label": "국가 전략 산업 인수합병 차단('경제 애국주의') 법제화",
+        "expected_impact": "자국 기간기업들을 보호하나 단일시장 원칙 위반 논란을 빚습니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 500000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/fra_2005_05_eu_constitution_no.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_fra_2005_10_banlieue_riots",
+    "title": "파리 교외 '방리유(Banlieue)' 대규모 소요와 국가비상사태",
+    "description": "2005년 10월 27일, 파리 교외 클리시수부아에서 경찰을 피해 변전소에 숨었던 10대 소년 2명이 감전사한 사건을 계기로 프랑스 전역의 이민자 밀집 교외 지역에서 3주간 차량 1만 대가 불타고 공공건물이 방화되는 사상 최악의 소요가 터졌습니다. 1955년 알제리 전쟁 이후 50년 만에 본토에 국가비상사태가 선포되었습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2005,
+      "month": 10,
+      "target_country": "FRA"
+    },
+    "choices": [
+      {
+        "choice_id": "fra_banlieue_marshall_plan",
+        "label": "교외 도시 재생 및 청년 고용 차별 철폐 '방리유 마셜 플랜' 50억 유로 투입",
+        "expected_impact": "사회 통합의 근본 해결책을 마련하나 막대한 재정이 수반됩니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -2500000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "fra_banlieue_zero_tolerance_policing",
+        "label": "사르코지 내무장관의 '고압청소기(Kärcher)' 무관용 치안 법집행 관철",
+        "expected_impact": "폭동을 조기에 완전 진압하나 이민자 사회의 영구적 분노와 분열을 낳습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -600000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 5
+        }
+      },
+      {
+        "choice_id": "fra_secular_republican_education_code",
+        "label": "공립학교 라이시테(정교분리) 엄격 교육 및 공화국 시민 의무 강화",
+        "expected_impact": "프랑스 공화주의 정체성을 수호합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -300000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/fra_2005_10_banlieue_riots.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_ind_2001_01_gujarat_earthquake",
+    "title": "구자라트 부지 규모 7.7 대지진과 공공 재건",
+    "description": "2001년 1월 26일 공화국의 날 아침, 인도 서부 구자라트주에서 규모 7.7의 파괴적인 대지진이 발생하여 2만 명 이상이 숨지고 16만 명이 다쳤습니다. 역사적인 유적과 수십만 채의 가옥이 무너졌으며, 바지파이 내각은 총력 구호와 인프라 재건에 착수했습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2001,
+      "month": 1,
+      "target_country": "IND"
+    },
+    "choices": [
+      {
+        "choice_id": "ind_gujarat_disaster_management_act",
+        "label": "재난관리청(NDMA) 창설 및 내진 설계 법제화로 공공 인프라 혁신",
+        "expected_impact": "미래 방재 역량을 현대화하고 국가 복원력을 구축합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "ind_gujarat_foreign_aid_mobilize",
+        "label": "세계은행 차관 및 해외 인도계 디아스포라 재건 펀드 대대적 유치",
+        "expected_impact": "국고 부담을 줄이며 산업 공단을 성공적으로 복구합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 800000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "ind_gujarat_communal_peace_patrol",
+        "label": "종교 간 갈등 방지를 위한 군 치안 순찰대 긴급 배치",
+        "expected_impact": "재난 속 힌두-무슬림 간의 소요 확산을 차단합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -300000000.0,
+          "political_power_delta": 10,
+          "military_readiness_delta": 5
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/ind_2001_01_gujarat_earthquake.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_ind_2001_12_parliament_attack",
+    "title": "뉴델리 연방 국회의사당 무장 테러 공격과 분노",
+    "description": "2001년 12월 13일, 파키스탄에 기반을 둔 자이시-에-무함마드 및 라슈카르-에-타이바 소속 무장 테러리스트 5명이 위조 통행증 차량으로 뉴델리 국회의사당에 난입해 총격전을 벌였습니다. 국회 경위와 경찰 9명이 전사하며 핵보유국 인도와 파키스탄 간의 군사적 긴장이 최고조로 치솟았습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2001,
+      "month": 12,
+      "target_country": "IND"
+    },
+    "choices": [
+      {
+        "choice_id": "ind_parliament_total_mobilization",
+        "label": "국경 50만 전군 총동원령 선포 및 파키스탄과의 영공·외교 단절",
+        "expected_impact": "전면전 불사의 강력한 결의를 과시하며 파키스탄에 테러 척결을 강박합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -2500000000.0,
+          "political_power_delta": 30,
+          "military_readiness_delta": 25
+        }
+      },
+      {
+        "choice_id": "ind_parliament_diplomatic_coercion",
+        "label": "미국과 유엔을 통한 파키스탄 테러지원 제재 외교적 총력전",
+        "expected_impact": "국제사회의 파키스탄 압박을 이끌어내며 확전 위험을 통제합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -400000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "ind_parliament_covert_retaliation",
+        "label": "RAW(인도 대외정보국) 대테러 특수공작팀을 통한 비공식 보복 타격",
+        "expected_impact": "전면전 없이 적 테러 수뇌부를 응징합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -600000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/ind_2001_12_parliament_attack.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_ind_2002_01_operation_parakram",
+    "title": "파라크람(Parakram) 작전 — 50만 대군의 국경 대치",
+    "description": "2002년 1월, 인도군은 파라크람 작전을 개시해 카슈미르 통제선(LoC)과 라자스탄 국경에 50만 명의 육해공 전력을 전개했습니다. 1971년 3차 인도-파키스탄 전쟁 이후 최대 규모의 군사 동원으로, 핵보유국 간의 우발적 충돌 공포 속에 미국과 국제 사회의 전방위 중재 외교가 가동되었습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2002,
+      "month": 1,
+      "target_country": "IND"
+    },
+    "choices": [
+      {
+        "choice_id": "ind_parakram_hold_strike_order",
+        "label": "선제공격 보류하되 장기 소모전 배치 유지로 무샤라프 양보 관철",
+        "expected_impact": "파키스탄으로부터 국경 너머 테러 차단 서약을 얻어내나 막대한 군사 유지비가 소모됩니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 25,
+          "military_readiness_delta": 20
+        }
+      },
+      {
+        "choice_id": "ind_parakram_cold_start_doctrine",
+        "label": "'콜드 스타트(Cold Start)' 신속 결전 교리 연구 및 군 현대화 착수",
+        "expected_impact": "동원 시간을 단축하는 차세대 기동 군제 개편에 박차를 가합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 15
+        }
+      },
+      {
+        "choice_id": "ind_parakram_orderly_drawdown",
+        "label": "국제사회의 안보 보장을 바탕으로 단계적 국경 병력 철수 단행",
+        "expected_impact": "경제적 소모를 멈추고 주식시장과 외환 안정을 회복합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": 800000000.0,
+          "political_power_delta": -10
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/ind_2002_01_operation_parakram.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_ind_2004_05_india_shining_election",
+    "title": "'인디아 샤이닝' 선거 슬로건의 역풍과 만모한 싱 내각 출범",
+    "description": "2004년 5월, 8%대 고성장을 앞세운 집권 인도인민당(BJP)의 '인디아 샤이닝' 캠페인에도 불구하고, 성장 혜택에서 소외된 농민과 빈곤층의 표심이 폭발하며 소니아 간디의 국민회의당이 깜짝 승리했습니다. 경제학자 만모한 싱이 총리로 취임하며 포용적 성장으로 국정 기조가 전환되었습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2004,
+      "month": 5,
+      "target_country": "IND"
+    },
+    "choices": [
+      {
+        "choice_id": "ind_nrega_rural_employment_guarantee",
+        "label": "농촌 고용 100일 보장법(NREGA) 제정으로 농민 복지 대대적 확충",
+        "expected_impact": "농촌 빈곤을 완화하고 사회 안정을 다지나 재정 지출 부담이 증가합니다.",
+        "state_modifiers": {
+          "stability_delta": 5,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "ind_it_services_export_boom",
+        "label": "방갈로르 IT 아웃소싱 및 소프트웨어 서비스 수출 드라이브",
+        "expected_impact": "세계의 백오피스로서 첨단 지식 서비스 수출을 견인합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": 2500000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "ind_infrastructure_public_private",
+        "label": "민관합력(PPP) 골든 쿼드릴래터럴 국가 고속도로망 건설 완공",
+        "expected_impact": "인도 대륙 4대 메트로폴리스를 연결하는 물류 동맥을 완성합니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/ind_2004_05_india_shining_election.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_ind_2005_07_us_nuclear_deal",
+    "title": "미·인도 민간 원자력 협력 협정과 핵보유국 사실상 인정",
+    "description": "2005년 7월 18일, 워싱턴에서 부시 대통령과 만모한 싱 총리가 미·인도 민간 원자력 협력 공동성명에 서명했습니다. 인도가 NPT 미가입국임에도 민간 핵시설 분리를 조건으로 미국의 첨단 원전 기술과 핵연료를 수입할 수 있게 허용하여, 사실상의 핵보유국 지위를 공인받았습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": 2005,
+      "month": 7,
+      "target_country": "IND"
+    },
+    "choices": [
+      {
+        "choice_id": "ind_nuclear_deal_ratification",
+        "label": "좌파 연정 파기를 무릅쓰고 의회 신임투표 통과로 핵 협정 최종 비준",
+        "expected_impact": "대미 전략 파트너십을 완성하고 에너지 자립의 전기를 마련하나 정국 파란을 겪습니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -800000000.0,
+          "political_power_delta": 35
+        }
+      },
+      {
+        "choice_id": "ind_strategic_autonomy_defense",
+        "label": "전략적 자율성 수호: 러시아제 무기 도입 및 군사용 증식로 분리 거부",
+        "expected_impact": "국방 자주성을 확고히 지키나 워싱턴과의 합의가 표류합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": 0.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 10
+        }
+      },
+      {
+        "choice_id": "ind_fast_breeder_thorium_rd",
+        "label": "국내 풍부한 토륨 매장량 기반 3단계 토륨 원전 독자 R&D 매진",
+        "expected_impact": "해외 의존 없는 궁극의 미래 에너지 안보 기술을 개척합니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/ind_2005_07_us_nuclear_deal.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_ind_2008_11_mumbai_attacks",
+    "title": "뭄바이 동시다발 테러 참사와 국가 안보 격돌",
+    "description": "2008년 11월 26일 밤, 파키스탄 해상을 통해 침투한 라슈카르-에-타이바 테러범 10명이 타지마할 호텔, 오베로이 호텔, 차트라파티 시바지 기차역 등 뭄바이 10곳에서 무차별 총기 난사와 인질극을 벌였습니다. 사흘간의 교전 끝에 166명이 희생되었으며, 인도의 대테러 치안 시스템이 통렬한 시험대에 올랐습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": 2008,
+      "month": 11,
+      "target_country": "IND"
+    },
+    "choices": [
+      {
+        "choice_id": "ind_nia_counter_terror_overhaul",
+        "label": "국립수사국(NIA) 창설 및 해안경비대 레이더 해양 감시망 전면 구축",
+        "expected_impact": "대테러 수사 역량을 미 FBI 수준으로 혁신하여 재발을 막습니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 30,
+          "military_readiness_delta": 15
+        }
+      },
+      {
+        "choice_id": "ind_mumbai_diplomatic_isolation_pakistan",
+        "label": "파키스탄 평화 대화 전면 중단 및 배후 테러범 처벌 국제 압박",
+        "expected_impact": "국제 외교전에서 주도권을 쥐며 파키스탄을 압박합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "ind_mumbai_surgical_air_strike",
+        "label": "파키스탄령 카슈미르 내 테러 훈련 캠프 공군 정밀 타격 단행",
+        "expected_impact": "단호한 보복 의지를 천명하나 핵 확전 위험이 최고조에 달합니다.",
+        "state_modifiers": {
+          "stability_delta": -4,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/ind_2008_11_mumbai_attacks.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_bra_2001_06_apagao",
+    "title": "전력 대란 '아파가웅(Apagão)'과 전국 강제 절전령",
+    "description": "2001년 5월, 기록적인 가뭄으로 수력 발전 댐 수위가 바닥나자 브라질 정부는 가정과 산업체의 전력 소비를 20% 강제 감축하는 '아파가웅' 사태를 맞았습니다. 불응 시 단전 조치가 취해지며 산업 생산이 마비되고 페르난두 엔히키 카르도주 대통령의 지지율이 붕괴했습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2001,
+      "month": 6,
+      "target_country": "BRA"
+    },
+    "choices": [
+      {
+        "choice_id": "bra_thermoelectric_rush_program",
+        "label": "천연가스 화력발전소 긴급 비상 건설 및 수력 일변도 탈피",
+        "expected_impact": "전력 부족을 조기에 극복하나 막대한 건설 채무를 지게 됩니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "bra_energy_efficiency_quota_ration",
+        "label": "전력 소비 쿼터 보너스·페널티 시장 제도 도입으로 민간 절전 유도",
+        "expected_impact": "정부 예산 지출을 아끼며 국민적 절전을 달성합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": -300000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "bra_amazon_hydro_megadam_projects",
+        "label": "아마존 유역 벨루몬치 초대형 수력발전소 건설 계획 인가",
+        "expected_impact": "장기 전력 자급률을 비약적으로 높이나 환경단체와 원주민의 극심한 저항을 삽니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -3500000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/bra_2001_06_apagao.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_bra_2002_10_lula_election",
+    "title": "룰라 다 시우바 노동자당(PT) 당선과 '룰라 리스크' 극복",
+    "description": "2002년 10월 27일, 금속노조위원장 출신의 루이스 이나시우 룰라 다 시우바가 4수 끝에 61.3%의 압도적 득표로 대통령에 당선되었습니다. 당선 직전 헤알화 가치가 반토막 나고 채권 금리가 폭등하는 금융 패닉이 일었으나, '브라질 국민에게 보내는 편지'를 통해 시장주의 약속을 천명했습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2002,
+      "month": 10,
+      "target_country": "BRA"
+    },
+    "choices": [
+      {
+        "choice_id": "bra_lula_orthodox_macroeconomics",
+        "label": "중앙은행 총재에 월가 출신 메이렐리스 임명 및 재정 흑자 목표 달성",
+        "expected_impact": "시장 신뢰를 완벽히 획득하며 헤알화를 안정시키나 좌파 강경파의 반발을 삽니다.",
+        "state_modifiers": {
+          "stability_delta": 5,
+          "money_delta": 2000000000.0,
+          "political_power_delta": 30
+        }
+      },
+      {
+        "choice_id": "bra_lula_radical_debt_moratorium",
+        "label": "IMF 차관 거부 및 대외 부채 재협상 선언으로 국익 우선",
+        "expected_impact": "민족주의 세력을 결집하나 외환위기 도미노와 자본 탈출에 직면합니다.",
+        "state_modifiers": {
+          "stability_delta": -8,
+          "money_delta": -3000000000.0,
+          "political_power_delta": -20
+        }
+      },
+      {
+        "choice_id": "bra_lula_fome_zero_launch",
+        "label": "'기아 제로(Fome Zero)' 빈곤 퇴치 긴급 프로그램 선포",
+        "expected_impact": "서민층의 절대적 지지를 얻으며 사회적 통합을 다집니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -800000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/bra_2002_10_lula_election.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_bra_2003_10_bolsa_familia",
+    "title": "조건부 현금 지원 '볼사 파밀리아(Bolsa Família)' 출범",
+    "description": "2003년 10월 20일, 룰라 정부는 자녀의 학교 출석과 예방접종을 조건으로 빈곤층 가구에 매월 현금을 지급하는 '볼사 파밀리아'를 통합 출범시켰습니다. 4천만 명 이상의 극빈층을 구제하며 세계은행이 격찬한 복지 모델로 자리 잡았으나 포퓰리즘 매표 논란도 제기되었습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": 2003,
+      "month": 10,
+      "target_country": "BRA"
+    },
+    "choices": [
+      {
+        "choice_id": "bra_bolsa_universal_expansion",
+        "label": "지원 대상 1,100만 가구로 조기 확대 및 디지털 직불카드 지급",
+        "expected_impact": "빈곤율을 획기적으로 낮추고 내수 소비를 폭발시키나 복지 예산이 고정화됩니다.",
+        "state_modifiers": {
+          "stability_delta": 6,
+          "money_delta": -1800000000.0,
+          "political_power_delta": 30
+        }
+      },
+      {
+        "choice_id": "bra_bolsa_vocational_graduation",
+        "label": "직업 훈련 이수를 조건으로 지원 기간 제한(자립형 졸업제) 도입",
+        "expected_impact": "만성적 복지 의존을 방지하고 노동 공급을 늘립니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -600000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "bra_bolsa_agribusiness_incentives",
+        "label": "복지와 연계한 가족농 식자재 공공급식 직거래 납품 계약 체결",
+        "expected_impact": "영세 농민의 소득을 보장하며 식량 자급을 돕습니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -800000000.0,
+          "political_power_delta": 20
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/bra_2003_10_bolsa_familia.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "teletype_key"
+  },
+  {
+    "id": "event_bra_2004_06_minustah_haiti",
+    "title": "아이티 유엔 안정화 임무단(MINUSTAH) 군사령관 수임",
+    "description": "2004년 6월, 브라질군은 쿠데타와 폭동으로 붕괴된 카리브해 아이티의 치안 안정을 위해 창설된 유엔 MINUSTAH의 군사 지휘권을 수임하고 1,200명의 평화유지군을 파견했습니다. 유엔 안보리 상임이사국 진출을 위한 국제 안보 기여 외교의 승부수였습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": 2004,
+      "month": 6,
+      "target_country": "BRA"
+    },
+    "choices": [
+      {
+        "choice_id": "bra_minustah_cité_soleil_pacification",
+        "label": "시테 솔레이 갱단 소탕 및 빈민가 평화 정착 작전 완수",
+        "expected_impact": "브라질군의 작전 능력을 국제적으로 입증하고 안보리 진출 명분을 다집니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -600000000.0,
+          "political_power_delta": 30,
+          "military_readiness_delta": 15
+        }
+      },
+      {
+        "choice_id": "bra_minustah_brazilian_football_diplomacy",
+        "label": "브라질 축구 국가대표팀(호나우두 등) 아이티 친선경기 평화 외교",
+        "expected_impact": "축구 소프트파워로 전 세계 미디어의 찬사를 받습니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -200000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "bra_minustah_cost_containment",
+        "label": "유엔 평화유지 예산 전액 환급 요구 및 파병 병력 규모 적정화",
+        "expected_impact": "국고 낭비를 막으며 안보 기여를 지속합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 100000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/bra_2004_06_minustah_haiti.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "classified_stamp"
+  },
+  {
+    "id": "event_bra_2005_06_mensalao",
+    "title": "연정 의원 뇌물 매수 스캔들 '멘살랑(Mensalão)' 폭로",
+    "description": "2005년 6월, 집권 노동자당(PT) 지도부가 의회 표결에서 연립정부 법안을 통과시키기 위해 군소정당 의원들에게 매월 3만 헤알씩의 뇌물을 지급했다는 '멘살랑' 스캔들이 폭로되었습니다. 주제 지르세우 비서실장이 사임하고 룰라 탄핵 위기론이 대두되었습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": 2005,
+      "month": 6,
+      "target_country": "BRA"
+    },
+    "choices": [
+      {
+        "choice_id": "bra_mensalao_ruthless_severing",
+        "label": "측근 핵심 인사 전격 출당 및 연방검찰 독립 수사 전권 보장",
+        "expected_impact": "대통령 본인의 청렴 이미지를 방어하며 정국을 돌파합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 0.0,
+          "political_power_delta": 20
+        }
+      },
+      {
+        "choice_id": "bra_mensalao_popular_appeal_campaign",
+        "label": "대중 집회 직행 호소 및 엘리트 기득권의 개혁 방해 역공",
+        "expected_impact": "서민 지지층을 결집하나 의회 내 야당과의 관계가 극도로 경색됩니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -200000000.0,
+          "political_power_delta": 15
+        }
+      },
+      {
+        "choice_id": "bra_political_reform_bill",
+        "label": "정당 공영제 및 선거자금 투명화 정치개혁 법안 제정",
+        "expected_impact": "부패의 구조적 원인을 개선하는 제도적 결실을 맺습니다.",
+        "state_modifiers": {
+          "stability_delta": 4,
+          "money_delta": -400000000.0,
+          "political_power_delta": 25
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/bra_2005_06_mensalao.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_bra_2007_11_tupi_presalt",
+    "title": "산투스 분지 '투피' 심해 프리솔트(Pre-salt) 초대형 유전 발견",
+    "description": "2007년 11월 8일, 국영 페트로브라스가 리우데자네이루 해안에서 250km 떨어진 해저 7,000m 암염하층(프리솔트)에서 80억 배럴 규모의 초대형 유전 '투피(현 룰라 유전)'를 발견했다고 공식 발표했습니다. 브라질이 세계 10대 산유국으로 도약하는 역사적 순간이었습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": 2007,
+      "month": 11,
+      "target_country": "BRA"
+    },
+    "choices": [
+      {
+        "choice_id": "bra_presalt_social_fund",
+        "label": "석유 로열티 수익 전액 교육·보건 국부펀드로 적립하는 법제화",
+        "expected_impact": "자원의 저주를 피하고 미래 세대의 사회적 인프라를 혁신합니다.",
+        "state_modifiers": {
+          "stability_delta": 5,
+          "money_delta": 3500000000.0,
+          "political_power_delta": 35
+        }
+      },
+      {
+        "choice_id": "bra_petrobras_deepwater_rd",
+        "label": "페트로브라스 심해 시추 독자 기술 R&D 및 국산 기자재 의무화",
+        "expected_impact": "심해 석유 엔지니어링 패권을 쥐나 개발 속도가 다소 지연됩니다.",
+        "state_modifiers": {
+          "stability_delta": 3,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 25
+        }
+      },
+      {
+        "choice_id": "bra_concession_global_oil_majors",
+        "label": "해외 석유 메이저에 시추 광구 조기 경쟁 입찰 개방",
+        "expected_impact": "외국인 투자 자금을 단기에 대규모 유치합니다.",
+        "state_modifiers": {
+          "stability_delta": 2,
+          "money_delta": 5000000000.0,
+          "political_power_delta": 15
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/bra_2007_11_tupi_presalt.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "teletype_key"
+  }
+]
