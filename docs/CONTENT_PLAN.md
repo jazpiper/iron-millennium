@@ -269,22 +269,22 @@ assets/screens/{screen}.webp              # 화면 배경·엔딩
 
 - **해석 순서**: ① 이벤트 JSON의 `image_asset_path`가 있으면 사용 → ② 없으면 규칙 경로 `assets/events/{slug}.webp` 존재 여부 확인 → ③ `image_fallback_key`(없으면 카테고리 기본 매핑)의 Fallback → ④ 프로시저럴 레이더 애니메이션.
 - 규칙 경로 해석 덕분에 기존 14건 JSON은 `image_asset_path`를 백필하지 않아도 이미지가 연결된다.
-- 카테고리 → Fallback 키 기본 매핑: 군사→`military`, 경제→`economy`, 외교→`diplomacy`, 첩보→`intel`, 정치→`politics`, 사회→`unrest`. 재난성 사회 이벤트는 `image_fallback_key: "disaster"`로 명시.
+- 카테고리 → Fallback 키 기본 매핑: 군사→`fallback_military`, 경제→`fallback_economy`, 외교→`fallback_diplomacy`, 첩보→`fallback_intel`, 정치/사회→`fallback_domestic`, 재난→`fallback_disaster`, 기술→`fallback_tech`.
 
-> [!WARNING]
-> **스키마 갭**: 현재 [DATA_SCHEMA.md](./DATA_SCHEMA.md)의 이벤트 스키마에는 `image_asset_path`가 정의돼 있지 않다([UI_UX_SPEC.md §3.1](./UI_UX_SPEC.md)만 언급). 선택(optional) 필드 `image_asset_path: string`, `image_fallback_key: enum[military, economy, diplomacy, unrest, intel, disaster, politics]`, `sfx_cue: string` 추가를 DATA_SCHEMA 담당 작업으로 제안한다(본 문서에서는 수정하지 않음).
+> [!NOTE]
+> **스키마 반영 완료**: [DATA_SCHEMA.md](./DATA_SCHEMA.md)의 `active_crises` 스키마에 선택적(optional) 필드 `image_asset_path: string`, `image_fallback_key: enum(fallback_military, fallback_economy, fallback_diplomacy, fallback_domestic, fallback_intel, fallback_disaster, fallback_tech)`, `sfx_cue: string`이 공식 반영되어 100% 호환된다.
 
 ### 3.3 범용 Fallback 이미지 (모든 이벤트의 안전망) — 전량 P0
 
-| 키 | 파일 | 화풍 | 생성 프롬프트 (요약) |
+| Enum 키 (`image_fallback_key`) | 대표 파일 (`image_asset_path`) | 화풍 | 생성 프롬프트 (요약) |
 | :--- | :--- | :--- | :--- |
-| military | `fallback/military_default.webp` (+`_01`,`_02`) | A | Armored column on a dusty road at dawn, desaturated early-2000s photojournalism, film grain, no insignia readable |
-| economy | `fallback/economy_default.webp` (+2) | A | Trading floor at night with red-glowing ticker boards, blurred traders' silhouettes, 2000s film look |
-| diplomacy | `fallback/diplomacy_default.webp` (+2) | A | Empty summit hall with long table, rows of unmarked flags, cold fluorescent light, camera flashes |
-| unrest | `fallback/unrest_default.webp` (+2) | A | Night street protest, crowd silhouettes with candles and placards (blank), riot police line in distance |
-| intel | `fallback/intel_default.webp` (+2) | B | Dim war room, CRT monitors with satellite imagery, redacted dossiers stamped, green phosphor glow |
-| disaster | `fallback/disaster_default.webp` (+2) | A | Aftermath of a flood/earthquake, collapsed buildings at distance, rescue helicopter, overcast sky, no victims |
-| politics | `fallback/politics_default.webp` (+2) | A | Parliament chamber wide shot, empty podium under spotlight, press cameras foreground |
+| `fallback_military` | `assets/events/fallback/military_default.webp` (+`_01`,`_02`) | A | Armored column on a dusty road at dawn, desaturated early-2000s photojournalism, film grain, no insignia readable |
+| `fallback_economy` | `assets/events/fallback/economy_default.webp` (+2) | A | Trading floor at night with red-glowing ticker boards, blurred traders' silhouettes, 2000s film look |
+| `fallback_diplomacy` | `assets/events/fallback/diplomacy_default.webp` (+2) | A | Empty summit hall with long table, rows of unmarked flags, cold fluorescent light, camera flashes |
+| `fallback_domestic` | `assets/events/fallback/domestic_default.webp` (+2) | A | Night street protest, crowd silhouettes with candles and placards (blank), riot police line in distance |
+| `fallback_intel` | `assets/events/fallback/intel_default.webp` (+2) | B | Dim war room, CRT monitors with satellite imagery, redacted dossiers stamped, green phosphor glow |
+| `fallback_disaster` | `assets/events/fallback/disaster_default.webp` (+2) | A | Aftermath of a flood/earthquake, collapsed buildings at distance, rescue helicopter, overcast sky, no victims |
+| `fallback_tech` | `assets/events/fallback/tech_default.webp` (+2) | B | Server farm and glowing telecom fiber switches, technicians silhouettes, blue/amber terminal screens |
 
 ### 3.4 우선순위별 필수 이미지 목록 (49건)
 

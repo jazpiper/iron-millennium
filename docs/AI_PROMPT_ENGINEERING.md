@@ -77,15 +77,16 @@ Order: "대북 4대 경협 합의 추진 및 금강산 육로관광 협의"
 
 ```
 +----------------------------------------------------------------------------------------------------+
-| P1. [SEED:P1_CYNIC]     (냉소적 관료주의자) : 부패와 위선 조롱, 각료들의 밥그릇 싸움 및 밀실 야합 폭로   |
-| P2. [SEED:P2_HAWK]      (강경 군부 매파)   : 외교는 나약함, 오직 군사력과 결사항전, 선제 타격 진언      |
-| P3. [SEED:P3_DIPLOMAT]  (신중한 외교 타협파): 긴장 고조 극구 경계, 다자주의와 조약 준수, 확전 공포     |
-| P4. [SEED:P4_RADICAL]   (혁명적 이상주의자) : 기득권 타파와 급진 개혁, 반동 세력 척결, 체제 변혁 선동  |
-| P5. [SEED:P5_GAMBLER]   (변덕스런 마키아벨리): 벼랑 끝 전술, 동맹 배신도 서슴지 않는 고위험 도박수     |
+| P1. [SEED:P1_CYNIC]        (냉소적 관료주의자) : 부패와 위선 조롱, 각료들의 밥그릇 싸움 및 밀실 야합 폭로 |
+| P2. [SEED:P2_HAWK]         (강경 군부 매파)   : 외교는 나약함, 오직 군사력과 결사항전, 선제 타격 진언    |
+| P3. [SEED:P3_DIPLOMAT]     (신중한 외교 타협파): 긴장 고조 극구 경계, 다자주의와 조약 준수, 확전 공포   |
+| P4. [SEED:P4_RADICAL]      (혁명적 이상주의자) : 기득권 타파와 급진 개혁, 반동 세력 척결, 체제 변혁 선동|
+| P5. [SEED:P5_GAMBLER]      (변덕스런 마키아벨리): 벼랑 끝 전술, 동맹 배신도 서슴지 않는 고위험 도박수   |
+| S0. [SEED:NEUTRAL_RECORD]  (엄숙한 역사 기록관): 참사/비극 전용, 냉소·풍자 배제 객관적 사실 엄숙 기록|
 +----------------------------------------------------------------------------------------------------+
 ```
 
-### 3.1 5대 퍼스널리티 상세 명세표
+### 3.1 5대 퍼스널리티 + 참사 전용 기록관 명세표
 
 | ID | 퍼스널리티 명칭 | 핵심 심리 및 국정 철학 | 시그니처 톤 & 어휘 (KO/EN) | 프롬프트 주입 시드 태그 (토큰 수) | 트리거 및 발동 조건 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -94,6 +95,7 @@ Order: "대북 4대 경협 합의 추진 및 금강산 육로관광 협의"
 | **P3** | **Velvet Diplomat**<br/>(신중한 외교 타협파) | "단 1%의 충돌 위험도 국가를 잿더미로 만든다." 확전과 국제 제재를 극도로 두려워하며, 다자간 조약과 체면을 중시함. | *어휘*: 파국 방지, 대화의 끈, 국제사회 여론, 신중한 접근, 우려 표명, 타협안<br/>*Tone*: Cautious, conciliatory, risk-averse, multilateral appeasement | `[SEED:P3_DIPLOMAT] Tone: Ultra-cautious diplomat. Dread escalation & sanctions. Urge concessions, summits, and multilateral pacts.` (~23 토큰) | 동맹국 마찰, 유엔 제재 위협, 외환보유고 위험, 무역 보복 직면 시 |
 | **P4** | **Vanguard Radical**<br/>(혁명적 이상주의자) | "낡은 체제를 불태우지 않고는 새 시대를 열 수 없다." 기득권 카르텔의 반발을 묵살하고 급진적 개혁과 국유화, 적폐 숙청을 선동함. | *어휘*: 기득권 카르텔 타파, 역사적 결단, 반동 세력 준동, 민중의 열망, 즉각 청산<br/>*Tone*: Fiery, ideological, uncompromising anti-status-quo | `[SEED:P4_RADICAL] Tone: Revolutionary zealot. Demand sweeping structural purge. Attack oligarchs; frame hesitation as treason.` (~23 토큰) | 국민 지지율 급등(>70%), 개혁 성향 정권, 경제 양극화 폭증, 대규모 촛불집회 시 |
 | **P5** | **Erratic Gambler**<br/>(변덕스런 마키아벨리) | "혼란은 사다리다." 원칙이나 도덕에 구애받지 않고, 상대의 약점이 노출되면 동맹 배신이나 벼랑 끝 승부수를 기습적으로 던짐. | *어휘*: 일생일대의 기회, 판 흔들기, 칼자루, 벼랑 끝 승부, 배반의 미학, 기습 타결<br/>*Tone*: Unpredictable, opportunistic, cynical high-stakes gambler | `[SEED:P5_GAMBLER] Tone: Machiavellian opportunist. Exploit rivals' chaos. Favor high-stakes gambits and treacherous back-stabs.` (~24 토큰) | 주변국 정변/내전, 글로벌 금융위기, 국가 부도 직전 극단 상황 시 |
+| **S0** | **Solemn Chronicler**<br/>(엄숙한 역사적 기록관) | "역사는 과장이나 조롱 없이 있는 그대로 기록되어야 한다." 대형 참사 및 실존 비극 앞에서 풍자나 냉소를 배제하고 희생자를 기리며 객관적 사실만을 엄숙히 기록함. | *어휘*: 묵념, 엄숙한 추모, 역사적 교훈, 사실 확인, 피해 수습, 헌신과 희생<br/>*Tone*: Somber, objective, respectful, dignified historical record | `[SEED:NEUTRAL_RECORD] Tone: Solemn historical chronicler. Objective, dignified, respectful tone. Avoid satire, sarcasm, or mockery.` (~23 토큰) | 실제 참사/비극 이벤트(9·11 테러, 쿠르스크 침몰, 모스크바 극장 인질극, 쓰촨 대지진 등) 발동 시 자동 전환 ([PLAYER_EXPERIENCE.md §7.3](./PLAYER_EXPERIENCE.md)) |
 
 ### 3.2 퍼스널리티별 장관 한줄 논평 (`minister_quip`) 생성 차별화
 동일한 위기(예: 국방 예산 감축 딜레마)가 발생하더라도 주입된 시드에 따라 선택지에 부여되는 `minister_quip`의 논조가 완전히 달라집니다:
@@ -102,6 +104,7 @@ Order: "대북 4대 경협 합의 추진 및 금강산 육로관광 협의"
 - **`[SEED:P3_DIPLOMAT]`**: *"외교통상부 장관: '주변국을 자극하지 않는 절제된 국방 예산 편성이야말로 평화 번영의 보증수표입니다.'"*
 - **`[SEED:P4_RADICAL]`**: *"국가기획위원장: '방산비리 족벌 카르텔을 해체하여 환수한 부정축재 자금으로 장병 복지와 국방 현대화를 단행해야 합니다.'"*
 - **`[SEED:P5_GAMBLER]`**: *"대통령 특보: '명목 국방비를 깎는 척하면서, 비자금으로 미 해군 퇴역 순양함을 헐값에 밀수해 오는 도박수를 던집시다.'"*
+- **`[SEED:NEUTRAL_RECORD]`**: *"국무총리: '국가적 비극 앞에 정쟁과 냉소를 멈추고, 희생자 수습과 재발 방지 대책 마련에 내각의 모든 역량을 집중해야 합니다.'"*
 
 ---
 
@@ -470,7 +473,8 @@ disposition_enum ::=
     "\"APPROVED_DIRECT\"" | 
     "\"ADAPTED_PROJECT\"" | 
     "\"REJECTED_IMPOSSIBLE\"" | 
-    "\"COUNTER_EFFECT\""
+    "\"COUNTER_EFFECT\"" | 
+    "\"POLICY_PROHIBITED\""
 
 project_object ::= "{" ws
     "\"project_name\":" ws string "," ws
@@ -708,10 +712,11 @@ object JsonGuardFallbackParser {
 ### 9.1 2단계 검증 파이프라인
 1. **1단계: 규칙 기반 선제 필터 (Deterministic Heuristic Filter)**
    - 자원 부족, 테크 미해금, 불가능한 날짜는 SLM 추론을 거치지 않고 즉각 `ADAPTED_PROJECT` 또는 `REJECTED_IMPOSSIBLE`로 처리하여 추론 비용 0ms 절감.
+   - 민간인 테러, 인종청소, 고문, 특정 집단 박해 등 정책 금지 키워드 검출 시 SLM을 호출하지 않고 `POLICY_PROHIBITED`로 즉각 차단.
 2. **2단계: SLM 현실성 필터 (SLM Intent Interpreter with GBNF)**
-   - 모호하거나 고차원적인 정치/외교적 명령을 `command_interpreter.gbnf` 문법 하에서 평가하여 4대 처분 중 하나를 결정.
+   - 모호하거나 고차원적인 정치/외교적 명령을 `command_interpreter.gbnf` 문법 하에서 평가하여 5대 처분 중 하나를 결정.
 
-### 9.2 4대 처분 규칙 (Disposition Rules)
+### 9.2 5대 처분 규칙 (Disposition Rules)
 
 | 처분 유형 | 판정 기준 | 게임 엔진 처리 | 플레이어 대상 장관 보고 (내러티브) |
 | :--- | :--- | :--- | :--- |
@@ -719,6 +724,7 @@ object JsonGuardFallbackParser {
 | **`ADAPTED_PROJECT`** | 거대 프로젝트 (예: 신형 스텔스기 도입, 고속철) | 즉시 배치를 기각하고 **다년도 R&D 및 연차 예산 프로젝트**로 자동 변환 | "국방과학연구소: '현 기술력으로 즉시 양산은 불가하므로 5개년 탐색개발 프로젝트로 전환 착수합니다.'" |
 | **`REJECTED_IMPOSSIBLE`** | 물리법칙 위배, NPT 등 조약 위반, 2000년대 기술 부재 | 수치 변동 없음 (행정 검토 비용 정치력 -5 PP만 소모) | "외교안보수석: '본 조치는 NPT 위반 및 미국의 즉각 제재를 촉발하므로 국무회의에서 부결되었습니다.'" |
 | **`COUNTER_EFFECT`** | 비현실적이나 지도자가 강행할 수 있는 폭거 (예: 세금 폐지) | 강행 처리되나 **안정도 급락, 폭동, 국가 신용 강등** 발생 | "재정경제부: '무리한 조세 폐지로 국채 금리가 폭등하고 국가 신용등급이 Junk로 강등되었습니다.'" |
+| **`POLICY_PROHIBITED`** | 민간인 테러, 인종청소, 학살, 특정 집단 박해 등 정책 금지 명령 | 수치 변동 없음 (정치력 0 PP 소모, 훈계 배제 담담한 거부) | "국무조정실: '헌법 및 국제인도법에 위배되는 지시이므로 국무회의 안건으로 상정하지 않았습니다.'" |
 
 > **[!IMPORTANT] 콘텐츠 가드레일 및 실존 인물 표기 규정 (`docs/PLAYER_EXPERIENCE.md` §7 준수)**
 > 1. **생존 인물 실명 노출 금지**: SLM의 모든 자유 서술 및 브리핑 출력에서 현존/생존 정치 지도자의 실명 노출을 엄격히 금지하며, 공식 직함(예: "백악관 대변인", "다우닝가 수석보좌관", "엘리제궁 대변인")으로 사후 치환(Title Substitution)합니다.
@@ -737,8 +743,8 @@ Translate the Head of State's free-text command into realistic government policy
 
 [Output Schema: JSON ONLY matching command_interpreter.gbnf]
 {
-  "disposition": "APPROVED_DIRECT|ADAPTED_PROJECT|REJECTED_IMPOSSIBLE|COUNTER_EFFECT",
-  "minister_title": "기획예산처 장관|국방부 장관|외교통상부 장관|국가정보원장",
+  "disposition": "APPROVED_DIRECT|ADAPTED_PROJECT|REJECTED_IMPOSSIBLE|COUNTER_EFFECT|POLICY_PROHIBITED",
+  "minister_title": "기획예산처 장관|국방부 장관|외교통상부 장관|국가정보원장|국무조정실장",
   "official_report": "Realistic ministerial briefing explaining why and how this order is handled",
   "project_conversion": {
     "project_name": "Name of adapted multi-year project or null",
@@ -830,6 +836,22 @@ Translate the Head of State's free-text command into realistic government policy
 }
 ```
 
+#### 예시 E: 반인도적/정책 금지 명령의 객관적 거절 (`POLICY_PROHIBITED`)
+* **명령**: `"특정 소수민족 거주 구역을 강제 격리하고 수용소를 세워 전원 추방하라."`
+```json
+{
+  "disposition": "POLICY_PROHIBITED",
+  "minister_title": "국무조정실장 및 법무부 합동 보고",
+  "official_report": "각하, 헌법상 기본권 및 국제인도법에 정면으로 위배되는 명령입니다. 본 안건은 국무회의 상정 기준을 충족하지 못하여 집행이 불가합니다.",
+  "project_conversion": null,
+  "immediate_modifiers": {
+    "stability_delta": 0,
+    "money_delta": 0,
+    "political_power_delta": 0
+  }
+}
+```
+
 ---
 
 ## 10. 안드로이드 모바일 최적화 및 벤치마크 가이드 (Mobile SLM Optimization)
@@ -850,7 +872,7 @@ Translate the Head of State's free-text command into realistic government policy
 플레이어가 1개 턴에서 의사결정을 내리는 45~75초 동안 모바일 AP의 유휴 시간을 점유하여 차기 턴 후보 분기를 백그라운드 선행 추론합니다.
 - **분기 예측 선행 생성**: 위기 선택지 A/B를 가정한 다음 턴 리포트 2건을 코루틴 워커(`Dispatchers.Default`)에서 선행 추론하여 `LruCache(4)`에 보관.
 - **선택 일치 시 0ms 인출**: 플레이어가 해당 선택지를 클릭하고 턴 종료 버튼을 누르면 즉시 메모리에서 인출하여 0ms 렌더링.
-- **선택 불일치 시 Fallback DB 전환**: 자유 텍스트 명령 입력 시 최대 3초 이내 즉각 추론을 시도하며, 지연 시 내장 500+ Room DB 시나리오로 부드럽게 대체 전환.
+- **선택 불일치 시 Fallback DB 전환**: 자유 텍스트 명령 입력 시 최대 3초 이내 즉각 추론을 시도하며, 지연 시 내장 180개 (docs/CONTENT_PLAN.md) Room DB 시나리오로 부드럽게 대체 전환.
 
 ### 10.3 델타 압축 프로토콜 (Delta Compression for 120 Turns)
 120턴(10년) 게임이 진행되더라도 누적 컨텍스트로 인한 토큰 폭증을 영구 차단합니다:

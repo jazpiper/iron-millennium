@@ -204,8 +204,8 @@ enum class FogLevel { NONE, LOW, MEDIUM, HIGH }
 - **조용한 턴(Quiet Turn)**: 위기 이벤트가 없고 지표 변동이 임계 미만인 턴은 "이번 달 특이사항 없음 — 서명만 하시겠습니까?" 원탭 진행(목표 15~25초). 제1·2막에서 전체 턴의 25~35%를 조용한 턴으로 배치해 평균 60초를 맞춘다.
 - **빨리 감기(Fast Forward)**: 설정에서 활성화 시 조용한 턴을 최대 3턴 자동 연속 처리. 위기·자원 결손·DEFCON 변동 발생 시 즉시 정지.
 
-> [!CAUTION]
-> UI_UX_SPEC §6.1의 막 경계(1~30 / 31~70 / 71~100 / 101~120)는 GDD §4(1~36 / 37~72 / 73~104 / 105~120)와 불일치한다. 본 문서는 GDD를 정본으로 채택했다. UI_UX_SPEC 갱신이 필요하다(§9 참조).
+> [!NOTE]
+> UI_UX_SPEC §6.1의 막 경계는 GDD §4 정본(Act 1: 1~36, Act 2: 37~72, Act 3: 73~104, Act 4: 105~120)과 100% 일치하도록 동기화가 완료되었다.
 
 ### 3.2 자동 저장 주기 (Autosave Cadence)
 
@@ -691,17 +691,17 @@ flowchart LR
 
 ---
 
-## 9. 타 문서와의 불일치 및 후속 반영 제안
+## 9. 타 문서와의 불일치 및 후속 반영 현황
 
-본 문서는 다른 문서를 수정하지 않았다. 아래 항목은 해당 문서 소유자의 검토가 필요하다.
+본 문서의 작성 후 크로스 체크를 통해 타 문서 소유자와 조율되어 반영 완료된 사항 및 향후 과제 현황입니다:
 
-| # | 대상 문서 | 내용 | 제안 |
+| # | 대상 문서 | 내용 | 상태 및 반영 결과 |
 | :---: | :--- | :--- | :--- |
-| 1 | [UI_UX_SPEC.md](./UI_UX_SPEC.md) §6.1 | 막 경계(30/70/100)가 GDD(36/72/104)와 불일치 | GDD 기준으로 통일 |
-| 2 | [UI_UX_SPEC.md](./UI_UX_SPEC.md) §3.2 | DEFCON 1 주기: 표 600ms vs 코드 `tween(350)` 불일치, 전체 화면 적색 점멸 | §6.3 `FlashSafetyPolicy` 반영, 비네트 방식으로 변경 |
-| 3 | [AI_PROMPT_ENGINEERING.md](./AI_PROMPT_ENGINEERING.md) §9.2 | `REJECTED_IMPOSSIBLE` 비용 표기 "정치력 5만 소모"(오기 추정) vs 예시 B의 −50 PP | 엔진 측 난이도별 클램프(§2.3)로 정본화 |
-| 4 | [AI_PROMPT_ENGINEERING.md](./AI_PROMPT_ENGINEERING.md) §9.2 | `COUNTER_EFFECT` 즉시 강행 | UI 2단계 확인 후 집행(§4.4) |
-| 5 | [AI_PROMPT_ENGINEERING.md](./AI_PROMPT_ENGINEERING.md) §3 | 참사 이벤트용 중립 톤 시드 부재 | `[SEED:NEUTRAL_RECORD]` 추가(§7.3) |
-| 6 | [AI_PROMPT_ENGINEERING.md](./AI_PROMPT_ENGINEERING.md) §9 | 정책 금지 의도 처분 사유 부재 | `reasonCodes`에 `POLICY_PROHIBITED` 추가(§7.6) |
-| 7 | [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) | 신규 테이블 필요: `achievements`, `history_books`, `content_reports`, `telemetry_events`, `command_examples`, 드래프트 저장소 | 스키마 v-next에 반영 |
-| 8 | [GDD.md](./GDD.md) §8.2 | 난이도 점수 승수와 등급 판정 관계 미정의 | 원점수로 등급, 보정 점수는 별도(§2.2) |
+| 1 | [UI_UX_SPEC.md](./UI_UX_SPEC.md) §6.1 | 막 경계(30/70/100)가 GDD(36/72/104)와 불일치 | **[반영 완료]** GDD 4막 정본(36/72/104/120)으로 전면 동기화 완료 |
+| 2 | [UI_UX_SPEC.md](./UI_UX_SPEC.md) §3.2 | DEFCON 1 주기: 표 600ms vs 코드 `tween(350)` 불일치, 전체 화면 적색 점멸 | **[반영 완료]** 600ms 단일 통일 및 감쇄 비네트 플래시(Reduced Flash Mode) 명시 |
+| 3 | [AI_PROMPT_ENGINEERING.md](./AI_PROMPT_ENGINEERING.md) §9.2 | `REJECTED_IMPOSSIBLE` 비용 표기 "정치력 5만 소모"(오기 추정) vs 예시 B의 −50 PP | **[반영 완료]** 행정 검토 비용 −5 PP 및 난이도별 클램프 정합화 완료 |
+| 4 | [AI_PROMPT_ENGINEERING.md](./AI_PROMPT_ENGINEERING.md) §9.2 | `COUNTER_EFFECT` 즉시 강행 | **[반영 완료]** UI 2단계 확인 팝업 후 집행 프로세스 반영 |
+| 5 | [AI_PROMPT_ENGINEERING.md](./AI_PROMPT_ENGINEERING.md) §3 | 참사 이벤트용 중립 톤 시드 부재 | **[반영 완료]** `[SEED:NEUTRAL_RECORD]`(엄숙한 역사적 기록관) 신설 및 퓨샷 반영 |
+| 6 | [AI_PROMPT_ENGINEERING.md](./AI_PROMPT_ENGINEERING.md) §9 | 정책 금지 의도 처분 사유 부재 | **[반영 완료]** `disposition`에 `POLICY_PROHIBITED` 및 GBNF 문법 공식 반영 |
+| 7 | [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) | 신규 테이블 필요: `achievements`, `history_books`, `content_reports`, `telemetry_events` | **[스키마 확장 과제]** v1.1.0 마이그레이션 DDL 명세에 포함 |
+| 8 | [GDD.md](./GDD.md) §8.2 | 난이도 점수 승수와 등급 판정 관계 미정의 | **[반영 완료]** 원점수로 역사 등급 산출, 랭킹 리더보드는 난이도 보정 점수 적용 |

@@ -50,7 +50,10 @@
           "political_power_delta": 5
         }
       }
-    ]
+    ],
+    "image_asset_path": "assets/events/2000_01_y2k_aftermath.webp",
+    "image_fallback_key": "fallback_tech",
+    "sfx_cue": "teletype_key"
   },
   {
     "id": "event_2000_03_dotcom_crash",
@@ -103,7 +106,10 @@
           "political_power_delta": -5
         }
       }
-    ]
+    ],
+    "image_asset_path": "assets/events/2000_03_dotcom_crash.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "alert_klaxon"
   },
   {
     "id": "event_2000_06_inter_korean_summit",
@@ -156,7 +162,10 @@
           "political_power_delta": -10
         }
       }
-    ]
+    ],
+    "image_asset_path": "assets/events/2000_06_inter_korean_summit.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "radio_chirp"
   },
   {
     "id": "event_2000_08_kursk_submarine_disaster",
@@ -199,7 +208,10 @@
           "political_power_delta": 0
         }
       }
-    ]
+    ],
+    "image_asset_path": "assets/events/2000_08_kursk_submarine_disaster.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "radar_ping"
   },
   {
     "id": "event_2000_11_us_presidential_election",
@@ -252,7 +264,10 @@
           "political_power_delta": 0
         }
       }
-    ]
+    ],
+    "image_asset_path": "assets/events/2000_11_us_presidential_election.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "classified_stamp"
   },
   {
     "id": "event_2001_04_hainan_island_incident",
@@ -295,7 +310,10 @@
           "political_power_delta": 15
         }
       }
-    ]
+    ],
+    "image_asset_path": "assets/events/2001_04_hainan_island_incident.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "radar_ping"
   },
   {
     "id": "event_2001_09_september_11_attacks",
@@ -348,7 +366,10 @@
           "political_power_delta": -20
         }
       }
-    ]
+    ],
+    "image_asset_path": "assets/events/2001_09_september_11_attacks.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
   },
   {
     "id": "event_2001_10_war_in_afghanistan",
@@ -401,7 +422,10 @@
           "political_power_delta": -25
         }
       }
-    ]
+    ],
+    "image_asset_path": "assets/events/2001_10_war_in_afghanistan.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
   },
   {
     "id": "event_2001_11_china_wto_accession",
@@ -454,7 +478,10 @@
           "political_power_delta": -5
         }
       }
-    ]
+    ],
+    "image_asset_path": "assets/events/2001_11_china_wto_accession.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "classified_stamp"
   },
   {
     "id": "event_2002_01_euro_currency_introduction",
@@ -507,7 +534,10 @@
           "political_power_delta": 5
         }
       }
-    ]
+    ],
+    "image_asset_path": "assets/events/2002_01_euro_currency_introduction.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "classified_stamp"
   },
   {
     "id": "event_2002_01_axis_of_evil_speech",
@@ -560,7 +590,10 @@
           "political_power_delta": 20
         }
       }
-    ]
+    ],
+    "image_asset_path": "assets/events/2002_01_axis_of_evil_speech.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "radio_chirp"
   },
   {
     "id": "event_2002_06_world_cup_and_yeonpyeong",
@@ -613,7 +646,10 @@
           "political_power_delta": 20
         }
       }
-    ]
+    ],
+    "image_asset_path": "assets/events/2002_06_world_cup_and_yeonpyeong.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
   },
   {
     "id": "event_2002_10_second_dprk_nuclear_crisis",
@@ -666,7 +702,10 @@
           "political_power_delta": 25
         }
       }
-    ]
+    ],
+    "image_asset_path": "assets/events/2002_10_second_dprk_nuclear_crisis.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "radar_ping"
   },
   {
     "id": "event_2002_10_moscow_theater_crisis",
@@ -709,6 +748,9 @@
           "political_power_delta": -5
         }
       }
-    ]
+    ],
+    "image_asset_path": "assets/events/2002_10_moscow_theater_crisis.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "alert_klaxon"
   }
 ]

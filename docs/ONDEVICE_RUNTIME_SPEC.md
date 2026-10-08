@@ -60,7 +60,7 @@ graph TD
     
     EnginePicker -- "표준/고성능 (Snapdragon/Dimensity, RAM 6GB+)" --> Tier1["Tier 1: llama.cpp JNI Engine<br/>- GGUF Q4_K_M<br/>- GBNF 문법 완벽 강제 (v2 + 명령해석기)<br/>- ARM NEON CPU + Vulkan GPU"]
     EnginePicker -- "GPU 가속 드라이버 예외 단말" --> Tier2["Tier 2: MediaPipe GenAI Tasks<br/>- MediaPipe INT4 .bin<br/>- GPU OpenCL Delegate<br/>- JsonGuardFallbackParser 필수 연계"]
-    EnginePicker -- "저사양(RAM < 4GB) or 발열 CRITICAL" --> Tier3["Tier 3: Deterministic Rule Engine<br/>- Room DB 500+ 내장 시나리오<br/>- 0MB 추가 네이티브 메모리<br/>- 배터리 소모 0%"]
+    EnginePicker -- "저사양(RAM < 4GB) or 발열 CRITICAL" --> Tier3["Tier 3: Deterministic Rule Engine<br/>- Room DB 180개 내장 시나리오 (docs/CONTENT_PLAN.md)<br/>- 0MB 추가 네이티브 메모리<br/>- 배터리 소모 0%"]
 ```
 
 1. **Tier 1 (정본 기본 엔진): `llama.cpp` via NDK/JNI**

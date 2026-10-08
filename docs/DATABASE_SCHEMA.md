@@ -246,6 +246,9 @@ CREATE TABLE IF NOT EXISTS historical_events (
     title TEXT NOT NULL,
     description TEXT NOT NULL,
     choices_json TEXT NOT NULL,
+    image_asset_path TEXT,
+    image_fallback_key TEXT,
+    sfx_cue TEXT,
     is_deterministic INTEGER NOT NULL DEFAULT 1,
     precondition_expression TEXT
 );
@@ -660,6 +663,15 @@ data class HistoricalEventEntity(
 
     @ColumnInfo(name = "choices_json")
     val choices: List<EventChoice>,
+
+    @ColumnInfo(name = "image_asset_path")
+    val imageAssetPath: String? = null,
+
+    @ColumnInfo(name = "image_fallback_key")
+    val imageFallbackKey: String? = null,
+
+    @ColumnInfo(name = "sfx_cue")
+    val sfxCue: String? = null,
 
     @ColumnInfo(name = "is_deterministic", defaultValue = "1")
     val isDeterministic: Boolean = true,
