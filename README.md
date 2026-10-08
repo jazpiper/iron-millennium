@@ -1,5 +1,9 @@
 # Iron Millennium
 
+<p align="center">
+  <img src="docs/assets/iron_millennium_cover.png" alt="Iron Millennium Cover Art" width="100%" />
+</p>
+
 > **Iron Millennium** is an on-device AI-powered grand strategy text simulation game set in the millennium era (beginning January 2000). Inspired by *Hearts of Iron*, players lead their chosen nation through military, economic, technological, diplomatic, intelligence, and domestic political challenges.
 
 ## Key Features
