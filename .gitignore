@@ -28,3 +28,5 @@ venv/
 # Scratch & Logs
 *.log
 /scratch/
+/.agents/
+ORIGINAL_REQUEST.md

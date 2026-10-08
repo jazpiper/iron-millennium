@@ -40,6 +40,8 @@ erDiagram
     SAVE_GAMES ||--o{ NATION_STATES : "contains (1:N)"
     SAVE_GAMES ||--o{ TURN_HISTORIES : "records (1:N)"
     SAVE_GAMES ||--o{ TECH_PROGRESS : "tracks (1:N)"
+    SAVE_GAMES ||--o{ CABINET_MINISTERS : "appoints (1:N)"
+    NATION_STATES ||--o{ CABINET_MINISTERS : "supervises (1:N)"
     HISTORICAL_EVENTS ||--o{ TURN_HISTORIES : "referenced_by (0:N)"
 
     SAVE_GAMES {
@@ -54,6 +56,7 @@ erDiagram
         TEXT ideology "이념 (민주주의, 권위주의 등)"
         TEXT difficulty "게임 난이도 (EASY, NORMAL, HARD, IRONMAN)"
         TEXT engine_mode "AI 엔진 모드 (SLM_FAST, SLM_QUALITY, PREBAKED_ONLY)"
+        TEXT event_flags_json "활성화된 글로벌 이벤트 플래그 JSON 배열"
         INTEGER play_time_seconds "누적 플레이 시간 (초)"
         INTEGER created_at "생성 시각 (Unix epoch ms)"
         INTEGER updated_at "최종 갱신 시각 (Unix epoch ms)"
@@ -66,6 +69,9 @@ erDiagram
         TEXT nation_name "국가 명칭"
         TEXT leader_name "국가 수반 명칭"
         TEXT ideology "국가 체제/이념"
+        INTEGER defcon_level "DEFCON 방어준비태세 (1~5)"
+        REAL tension_index "국가 총체적 긴장 지수 (0.0~100.0)"
+        INTEGER military_readiness "전비 준비태세 지수 (0~100)"
         TEXT resources_json "자원 스키마 (manpower, steel, oil, money 등)"
         TEXT economy_json "거시경제 (gdp_growth, inflation, trade_balance 등)"
         TEXT military_json "군사력 (사단수, 함대, 항공단, cyber_capacity 등)"
@@ -74,6 +80,19 @@ erDiagram
         TEXT diplomacy_json "외교관계 (allies, enemies, relations 맵)"
         INTEGER is_player "플레이어 국가 여부 (0: AI, 1: Player)"
         INTEGER updated_at "상태 갱신 시각"
+    }
+
+    CABINET_MINISTERS {
+        INTEGER slot_id PK, FK "세이브 슬롯 ID"
+        TEXT nation_id PK, FK "국가 코드"
+        TEXT minister_id PK "장관 고유 식별자"
+        TEXT name "장관 성명"
+        TEXT role "담당 부처/직책"
+        INTEGER loyalty "충성도 (0~100)"
+        TEXT persona_seed "AI 퍼소나 시드"
+        TEXT faction "소속 정파/출신"
+        INTEGER dissent_level "불만/항명 지수 (0~100)"
+        INTEGER updated_at "갱신 시각"
     }
 
     TURN_HISTORIES {
@@ -89,6 +108,8 @@ erDiagram
         TEXT selected_choice_id "플레이어가 선택한 결정 ID"
         TEXT selected_choice_label "선택지 텍스트"
         TEXT applied_modifiers_json "실제 반영된 state_modifiers JSON"
+        TEXT event_flags_json "해당 턴 추가/활성화된 플래그 JSON 배열"
+        TEXT active_crises_json "해당 턴 활성 위기 목록 (JSON 배열)"
         TEXT custom_player_command "플레이어 직접 입력 지시문 (자유 텍스트)"
         INTEGER recorded_at "기록 시각 (Unix epoch ms)"
     }
@@ -135,6 +156,7 @@ CREATE TABLE IF NOT EXISTS save_games (
     ideology TEXT NOT NULL,
     difficulty TEXT NOT NULL DEFAULT 'NORMAL',
     engine_mode TEXT NOT NULL DEFAULT 'SLM_FAST',
+    event_flags_json TEXT NOT NULL DEFAULT '[]',
     play_time_seconds INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
@@ -153,6 +175,9 @@ CREATE TABLE IF NOT EXISTS nation_states (
     nation_name TEXT NOT NULL,
     leader_name TEXT NOT NULL,
     ideology TEXT NOT NULL,
+    defcon_level INTEGER NOT NULL DEFAULT 4,
+    tension_index REAL NOT NULL DEFAULT 30.0,
+    military_readiness INTEGER NOT NULL DEFAULT 80,
     resources_json TEXT NOT NULL,
     economy_json TEXT NOT NULL,
     military_json TEXT NOT NULL,
@@ -166,8 +191,29 @@ CREATE TABLE IF NOT EXISTS nation_states (
 );
 
 CREATE INDEX IF NOT EXISTS idx_nation_states_slot_player ON nation_states(slot_id, is_player);
+CREATE INDEX IF NOT EXISTS idx_nation_states_defcon ON nation_states(slot_id, defcon_level);
 
--- 3. 턴 히스토리 및 결정 로그 테이블
+-- 3. 내각 장관 및 각료 성향/충성도 테이블 (슬롯 및 국가 종속)
+CREATE TABLE IF NOT EXISTS cabinet_ministers (
+    slot_id INTEGER NOT NULL,
+    nation_id TEXT NOT NULL,
+    minister_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL,
+    loyalty INTEGER NOT NULL DEFAULT 80,
+    persona_seed TEXT NOT NULL DEFAULT '[SEED:P1_CYNIC]',
+    faction TEXT NOT NULL DEFAULT '정통관료',
+    dissent_level INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (slot_id, nation_id, minister_id),
+    FOREIGN KEY (slot_id) REFERENCES save_games(slot_id) ON DELETE CASCADE,
+    FOREIGN KEY (slot_id, nation_id) REFERENCES nation_states(slot_id, nation_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_cabinet_ministers_slot_nation ON cabinet_ministers(slot_id, nation_id);
+CREATE INDEX IF NOT EXISTS idx_cabinet_ministers_dissent ON cabinet_ministers(slot_id, dissent_level DESC);
+
+-- 4. 턴 히스토리 및 결정 로그 테이블
 CREATE TABLE IF NOT EXISTS turn_histories (
     history_id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
     slot_id INTEGER NOT NULL,
@@ -181,6 +227,8 @@ CREATE TABLE IF NOT EXISTS turn_histories (
     selected_choice_id TEXT,
     selected_choice_label TEXT,
     applied_modifiers_json TEXT,
+    event_flags_json TEXT NOT NULL DEFAULT '[]',
+    active_crises_json TEXT NOT NULL DEFAULT '[]',
     custom_player_command TEXT,
     recorded_at INTEGER NOT NULL,
     FOREIGN KEY (slot_id) REFERENCES save_games(slot_id) ON DELETE CASCADE
@@ -188,7 +236,7 @@ CREATE TABLE IF NOT EXISTS turn_histories (
 
 CREATE INDEX IF NOT EXISTS idx_turn_histories_slot_turn ON turn_histories(slot_id, turn_number DESC);
 
--- 4. 500+ 역사/돌발 위기 사전 적재 마스터 테이블
+-- 5. 500+ 역사/돌발 위기 사전 적재 마스터 테이블
 CREATE TABLE IF NOT EXISTS historical_events (
     event_id TEXT PRIMARY KEY NOT NULL,
     trigger_year INTEGER NOT NULL,
@@ -205,7 +253,7 @@ CREATE TABLE IF NOT EXISTS historical_events (
 CREATE INDEX IF NOT EXISTS idx_historical_events_trigger ON historical_events(trigger_year, trigger_month, target_country);
 CREATE INDEX IF NOT EXISTS idx_historical_events_category ON historical_events(category);
 
--- 5. 기술 연구 진척도 테이블
+-- 6. 기술 연구 진척도 테이블
 CREATE TABLE IF NOT EXISTS tech_progress (
     slot_id INTEGER NOT NULL,
     nation_id TEXT NOT NULL,
@@ -295,6 +343,9 @@ data class SaveGameEntity(
     @ColumnInfo(name = "engine_mode", defaultValue = "SLM_FAST")
     val engineMode: String = "SLM_FAST",
 
+    @ColumnInfo(name = "event_flags_json", defaultValue = "[]")
+    val eventFlagsJson: String = "[]",
+
     @ColumnInfo(name = "play_time_seconds", defaultValue = "0")
     val playTimeSeconds: Long = 0L,
 
@@ -347,7 +398,8 @@ import com.ironmillennium.core.database.model.*
         )
     ],
     indices = [
-        Index(value = ["slot_id", "is_player"])
+        Index(value = ["slot_id", "is_player"]),
+        Index(value = ["slot_id", "defcon_level"])
     ]
 )
 data class NationStateEntity(
@@ -365,6 +417,15 @@ data class NationStateEntity(
 
     @ColumnInfo(name = "ideology")
     val ideology: String,
+
+    @ColumnInfo(name = "defcon_level", defaultValue = "4")
+    val defconLevel: Int = 4,
+
+    @ColumnInfo(name = "tension_index", defaultValue = "30.0")
+    val tensionIndex: Double = 30.0,
+
+    @ColumnInfo(name = "military_readiness", defaultValue = "80")
+    val militaryReadiness: Int = 80,
 
     @ColumnInfo(name = "resources_json")
     val resources: ResourcesState,
@@ -394,7 +455,79 @@ data class NationStateEntity(
 
 ---
 
-### 4.3 `TurnHistoryEntity.kt` (월간 보고서 및 결정 로그 엔티티)
+### 4.3 `CabinetMinisterEntity.kt` (내각 각료 및 충성도 엔티티)
+
+5대 핵심 부처(국방, 재정, 외교, 정보, 과학) 장관의 충성도, AI 성향 시드, 불만 지수를 독립적으로 영속화하여 내각 항명 및 쿠데타 위기를 추적합니다.
+
+```kotlin
+package com.ironmillennium.core.database.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+
+/**
+ * 슬롯별 국가 내각 장관 엔티티.
+ */
+@Entity(
+    tableName = "cabinet_ministers",
+    primaryKeys = ["slot_id", "nation_id", "minister_id"],
+    foreignKeys = [
+        ForeignKey(
+            entity = SaveGameEntity::class,
+            parentColumns = ["slot_id"],
+            childColumns = ["slot_id"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = NationStateEntity::class,
+            parentColumns = ["slot_id", "nation_id"],
+            childColumns = ["slot_id", "nation_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["slot_id", "nation_id"]),
+        Index(value = ["slot_id", "dissent_level"])
+    ]
+)
+data class CabinetMinisterEntity(
+    @ColumnInfo(name = "slot_id")
+    val slotId: Int,
+
+    @ColumnInfo(name = "nation_id")
+    val nationId: String,
+
+    @ColumnInfo(name = "minister_id")
+    val ministerId: String,
+
+    @ColumnInfo(name = "name")
+    val name: String,
+
+    @ColumnInfo(name = "role")
+    val role: String,
+
+    @ColumnInfo(name = "loyalty", defaultValue = "80")
+    val loyalty: Int = 80,
+
+    @ColumnInfo(name = "persona_seed", defaultValue = "[SEED:P1_CYNIC]")
+    val personaSeed: String = "[SEED:P1_CYNIC]",
+
+    @ColumnInfo(name = "faction", defaultValue = "정통관료")
+    val faction: String = "정통관료",
+
+    @ColumnInfo(name = "dissent_level", defaultValue = "0")
+    val dissentLevel: Int = 0,
+
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long = System.currentTimeMillis()
+)
+```
+
+---
+
+### 4.4 `TurnHistoryEntity.kt` (월간 보고서 및 결정 로그 엔티티)
 
 매 턴 AI가 생성한 브리핑과 플레이어의 결정을 영구 보존하며, 차후 턴 AI 생성 시 직전 턴 맥락(Few-shot / Evaluation) 주입에 활용됩니다.
 
@@ -462,6 +595,12 @@ data class TurnHistoryEntity(
 
     @ColumnInfo(name = "applied_modifiers_json")
     val appliedModifiers: StateModifiers?,
+
+    @ColumnInfo(name = "event_flags_json", defaultValue = "[]")
+    val eventFlagsJson: String = "[]",
+
+    @ColumnInfo(name = "active_crises_json", defaultValue = "[]")
+    val activeCrisesJson: String = "[]",
 
     @ColumnInfo(name = "custom_player_command")
     val customPlayerCommand: String? = null,
@@ -620,6 +759,12 @@ data class SaveGameWithFullState(
         parentColumn = "slot_id",
         entityColumn = "slot_id"
     )
+    val cabinetMinisters: List<CabinetMinisterEntity>,
+
+    @Relation(
+        parentColumn = "slot_id",
+        entityColumn = "slot_id"
+    )
     val recentHistories: List<TurnHistoryEntity>
 ) {
     val playerNation: NationStateEntity?
@@ -627,6 +772,9 @@ data class SaveGameWithFullState(
 
     val playerTechProgress: TechProgressEntity?
         get() = techProgressList.firstOrNull { it.nationId == saveGame.playerNationId }
+
+    val playerCabinet: List<CabinetMinisterEntity>
+        get() = cabinetMinisters.filter { it.nationId == saveGame.playerNationId }
 }
 
 /**
@@ -675,10 +823,12 @@ data class ResourcesState(
 
 @Serializable
 data class EconomyState(
+    @SerialName("gdp") val gdp: Double = 0.0,
     @SerialName("gdp_growth") val gdpGrowth: Double,
     @SerialName("inflation") val inflation: Double,
     @SerialName("unemployment") val unemployment: Double,
-    @SerialName("trade_balance") val tradeBalance: Double
+    @SerialName("trade_balance") val tradeBalance: Double,
+    @SerialName("debt_to_gdp") val debtToGdp: Double = 0.0
 )
 
 @Serializable
@@ -688,7 +838,8 @@ data class MilitaryState(
     @SerialName("air_wings") val airWings: Int,
     @SerialName("special_forces") val specialForces: Int,
     @SerialName("cyber_capacity") val cyberCapacity: Int, // 1..5
-    @SerialName("supply_level") val supplyLevel: Int       // 0..100
+    @SerialName("supply_level") val supplyLevel: Int,      // 0..100
+    @SerialName("military_readiness") val militaryReadiness: Int = 80 // 0..100
 )
 
 @Serializable
@@ -696,7 +847,19 @@ data class DomesticState(
     @SerialName("stability") val stability: Int,           // 0..100
     @SerialName("public_opinion") val publicOpinion: Int,   // 0..100
     @SerialName("policy_focus") val policyFocus: String,
-    @SerialName("opposition_strength") val oppositionStrength: Int // 0..100
+    @SerialName("opposition_strength") val oppositionStrength: Int, // 0..100
+    @SerialName("cabinet") val cabinet: List<CabinetMinister> = emptyList()
+)
+
+@Serializable
+data class CabinetMinister(
+    @SerialName("id") val id: String,
+    @SerialName("name") val name: String,
+    @SerialName("role") val role: String,
+    @SerialName("loyalty") val loyalty: Int,
+    @SerialName("persona_seed") val personaSeed: String,
+    @SerialName("faction") val faction: String,
+    @SerialName("dissent_level") val dissentLevel: Int = 0
 )
 
 @Serializable
@@ -717,14 +880,20 @@ data class IntelOperation(
 data class DiplomacyState(
     @SerialName("allies") val allies: List<String> = emptyList(),
     @SerialName("enemies") val enemies: List<String> = emptyList(),
-    @SerialName("relations") val relations: Map<String, Int> = emptyMap() // -100..100
+    @SerialName("relations") val relations: Map<String, Int> = emptyMap(), // -100..100
+    @SerialName("betrayal_risk") val betrayalRisk: Map<String, Double> = emptyMap() // 0..100 BHI
 )
 
 @Serializable
 data class StateModifiers(
     @SerialName("stability_delta") val stabilityDelta: Int? = null,
     @SerialName("money_delta") val moneyDelta: Double? = null,
-    @SerialName("political_power_delta") val politicalPowerDelta: Int? = null
+    @SerialName("political_power_delta") val politicalPowerDelta: Int? = null,
+    @SerialName("military_readiness_delta") val militaryReadinessDelta: Int? = null,
+    @SerialName("casualty_count") val casualtyCount: Int? = null,
+    @SerialName("event_flags") val eventFlags: List<String>? = null,
+    @SerialName("diplomacy_relation_delta") val diplomacyRelationDelta: Map<String, Int>? = null,
+    @SerialName("resource_deltas") val resourceDeltas: Map<String, Int>? = null
 )
 
 @Serializable
@@ -732,6 +901,7 @@ data class EventChoice(
     @SerialName("choice_id") val choiceId: String,
     @SerialName("label") val label: String,
     @SerialName("expected_impact") val expectedImpact: String,
+    @SerialName("minister_quip") val ministerQuip: String? = null,
     @SerialName("state_modifiers") val stateModifiers: StateModifiers? = null
 )
 
@@ -1190,6 +1360,80 @@ interface TechProgressDao {
 
 ---
 
+### 6.6 `CabinetMinisterDao.kt`
+
+```kotlin
+package com.ironmillennium.core.database.dao
+
+import androidx.room.*
+import com.ironmillennium.core.database.entity.CabinetMinisterEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface CabinetMinisterDao {
+
+    /**
+     * 특정 슬롯 및 국가의 전체 내각 장관 목록 반응형 관찰.
+     */
+    @Query("""
+        SELECT * FROM cabinet_ministers 
+        WHERE slot_id = :slotId AND nation_id = :nationId 
+        ORDER BY role ASC
+    """)
+    fun observeMinisters(slotId: Int, nationId: String): Flow<List<CabinetMinisterEntity>>
+
+    /**
+     * 특정 슬롯 및 국가의 내각 장관 목록 1회성 조회.
+     */
+    @Query("""
+        SELECT * FROM cabinet_ministers 
+        WHERE slot_id = :slotId AND nation_id = :nationId
+    """)
+    suspend fun getMinisters(slotId: Int, nationId: String): List<CabinetMinisterEntity>
+
+    /**
+     * 항명/쿠데타 임계치(기본 40% 이상)를 초과한 위험 장관 목록 추출.
+     */
+    @Query("""
+        SELECT * FROM cabinet_ministers 
+        WHERE slot_id = :slotId AND dissent_level >= :dissentThreshold 
+        ORDER BY dissent_level DESC
+    """)
+    suspend fun getDissentingMinisters(slotId: Int, dissentThreshold: Int = 40): List<CabinetMinisterEntity>
+
+    /**
+     * 장관 데이터 대량 삽입 또는 갱신.
+     */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMinisters(ministers: List<CabinetMinisterEntity>)
+
+    /**
+     * 특정 장관의 충성도 및 불만 지수 갱신.
+     */
+    @Query("""
+        UPDATE cabinet_ministers 
+        SET loyalty = :loyalty, dissent_level = :dissent, updated_at = :updatedAt 
+        WHERE slot_id = :slotId AND nation_id = :nationId AND minister_id = :ministerId
+    """)
+    suspend fun updateMinisterLoyalty(
+        slotId: Int,
+        nationId: String,
+        ministerId: String,
+        loyalty: Int,
+        dissent: Int,
+        updatedAt: Long = System.currentTimeMillis()
+    )
+
+    /**
+     * 슬롯 삭제 시 내각 데이터 정리.
+     */
+    @Query("DELETE FROM cabinet_ministers WHERE slot_id = :slotId")
+    suspend fun deleteMinistersBySlot(slotId: Int)
+}
+```
+
+---
+
 ## 7. 데이터베이스 빌더 및 원자적 트랜잭션 관리 (Database Configuration & Transactions)
 
 ### 7.1 `IronMillenniumDatabase.kt`
@@ -1206,6 +1450,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.ironmillennium.core.database.converter.IronMillenniumConverters
 import com.ironmillennium.core.database.dao.*
 import com.ironmillennium.core.database.entity.*
+import com.ironmillennium.core.database.migration.MIGRATION_1_2
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -1214,11 +1459,12 @@ import kotlinx.coroutines.launch
     entities = [
         SaveGameEntity::class,
         NationStateEntity::class,
+        CabinetMinisterEntity::class,
         TurnHistoryEntity::class,
         HistoricalEventEntity::class,
         TechProgressEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(IronMillenniumConverters::class)
@@ -1226,6 +1472,7 @@ abstract class IronMillenniumDatabase : RoomDatabase() {
 
     abstract fun saveGameDao(): SaveGameDao
     abstract fun nationStateDao(): NationStateDao
+    abstract fun cabinetMinisterDao(): CabinetMinisterDao
     abstract fun historicalEventDao(): HistoricalEventDao
     abstract fun turnHistoryDao(): TurnHistoryDao
     abstract fun techProgressDao(): TechProgressDao
@@ -1243,6 +1490,8 @@ abstract class IronMillenniumDatabase : RoomDatabase() {
                     IronMillenniumDatabase::class.java,
                     DATABASE_NAME
                 )
+                // v1 -> v2 마이그레이션 등록
+                .addMigrations(MIGRATION_1_2)
                 // 1. WAL 모드 및 SQLite 최적화 PRAGMA 콜백
                 .addCallback(object : Callback() {
                     override fun onConfigure(db: SupportSQLiteDatabase) {
@@ -1297,8 +1546,9 @@ sequenceDiagram
     
     DB->>DB: 1. saveGameDao.advanceTurnMetadata(slot, nextYear, nextMonth)
     DB->>DB: 2. nationStateDao.upsertAllNationStates(calculatedNations)
-    DB->>DB: 3. techProgressDao.upsertTechProgress(updatedTech)
-    DB->>DB: 4. turnHistoryDao.insertTurnHistory(narrativeReport & playerChoice)
+    DB->>DB: 3. cabinetMinisterDao.upsertMinisters(updatedMinisters)
+    DB->>DB: 4. techProgressDao.upsertTechProgress(updatedTech)
+    DB->>DB: 5. turnHistoryDao.insertTurnHistory(narrativeReport & playerChoice)
     
     DB->>DB: setTransactionSuccessful()
     DB-->>Coordinator: commit()
@@ -1312,6 +1562,7 @@ package com.ironmillennium.core.database.transaction
 
 import androidx.room.withTransaction
 import com.ironmillennium.core.database.IronMillenniumDatabase
+import com.ironmillennium.core.database.entity.CabinetMinisterEntity
 import com.ironmillennium.core.database.entity.NationStateEntity
 import com.ironmillennium.core.database.entity.TechProgressEntity
 import com.ironmillennium.core.database.entity.TurnHistoryEntity
@@ -1332,6 +1583,7 @@ class TurnTransitionCoordinator @Inject constructor(
         nextTurn: Int,
         elapsedSeconds: Long,
         updatedNations: List<NationStateEntity>,
+        updatedMinisters: List<CabinetMinisterEntity> = emptyList(),
         updatedTech: TechProgressEntity,
         turnHistory: TurnHistoryEntity
     ) {
@@ -1348,10 +1600,15 @@ class TurnTransitionCoordinator @Inject constructor(
             // 2. 엔진이 재계산한 전 세계 국가 상태 업데이트
             database.nationStateDao().upsertAllNationStates(updatedNations)
 
-            // 3. 기술 연구 진척도 및 언락 리스트 저장
+            // 3. 내각 각료 충성도 및 항명 지수 업데이트
+            if (updatedMinisters.isNotEmpty()) {
+                database.cabinetMinisterDao().upsertMinisters(updatedMinisters)
+            }
+
+            // 4. 기술 연구 진척도 및 언락 리스트 저장
             database.techProgressDao().upsertTechProgress(updatedTech)
 
-            // 4. 이번 턴 브리핑, 발생 위기, 플레이어 선택 결과 로그 영구 기록
+            // 5. 이번 턴 브리핑, 발생 위기, 플레이어 선택 결과 로그 영구 기록
             database.turnHistoryDao().insertTurnHistory(turnHistory)
         }
     }
@@ -1364,10 +1621,12 @@ class TurnTransitionCoordinator @Inject constructor(
 
 ### 8.1 마이그레이션 정책
 1. **Destructive Migration 절대 금지**: `fallbackToDestructiveMigration()`은 릴리스 빌드에서 사용하지 않으며, 사용자의 귀중한 10년 시뮬레이션 세이브 데이터 손실을 원천 차단합니다.
-2. **Schema Export 활성화**: `room.schemaLocation` KSP 옵션을 통해 버전별 JSON 스키마를 Git 레포지토리에 보관(`schemas/com.ironmillennium.core.database.IronMillenniumDatabase/1.json`).
-3. **AutoMigration 우선 활용**: 단순 컬럼 추가 또는 테이블 추가는 Room의 `@AutoMigration`을 활용하고, 복잡한 데이터 변환이 수반되는 경우 수동 `Migration` 객체를 정의합니다.
+2. **Schema Export 활성화**: `room.schemaLocation` KSP 옵션을 통해 버전별 JSON 스키마를 Git 레포지토리에 보관(`schemas/com.ironmillennium.core.database.IronMillenniumDatabase/2.json`).
+3. **무결성 마이그레이션 강제**: 컬럼 및 테이블 추가 시 완벽한 `Migration(1, 2)` 객체를 정의하고 통합 테스트로 마이그레이션 전후 데이터 보존을 검증합니다.
 
-### 8.2 스키마 v1 -> v2 마이그레이션 예시 (동맹 조약 조항 필드 추가 시)
+### 8.2 스키마 v1 -> v2 마이그레이션 정본 (`MIGRATION_1_2.kt`)
+
+`defcon_level`, `tension_index`, `military_readiness`, `event_flags_json`, `cabinet_ministers` 테이블을 신규 적용하는 정본 마이그레이션 구현입니다.
 
 ```kotlin
 package com.ironmillennium.core.database.migration
@@ -1377,27 +1636,48 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * v1 -> v2 마이그레이션:
- * 다자간 군사동맹 협약 세부사항을 보관하는 `alliance_treaties` 테이블 신규 추가.
+ * 1. save_games: event_flags_json 컬럼 추가
+ * 2. nation_states: defcon_level, tension_index, military_readiness 컬럼 및 인덱스 추가
+ * 3. turn_histories: event_flags_json, active_crises_json 컬럼 추가
+ * 4. cabinet_ministers 테이블 신설 및 외래키/인덱스 설정
  */
 val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        // 신규 동맹 조약 테이블 생성
+        // 1. save_games 테이블 컬럼 확장
+        db.execSQL("ALTER TABLE save_games ADD COLUMN event_flags_json TEXT NOT NULL DEFAULT '[]'")
+
+        // 2. nation_states 테이블 컬럼 확장
+        db.execSQL("ALTER TABLE nation_states ADD COLUMN defcon_level INTEGER NOT NULL DEFAULT 4")
+        db.execSQL("ALTER TABLE nation_states ADD COLUMN tension_index REAL NOT NULL DEFAULT 30.0")
+        db.execSQL("ALTER TABLE nation_states ADD COLUMN military_readiness INTEGER NOT NULL DEFAULT 80")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_nation_states_defcon ON nation_states(slot_id, defcon_level)")
+
+        // 3. turn_histories 테이블 컬럼 확장
+        db.execSQL("ALTER TABLE turn_histories ADD COLUMN event_flags_json TEXT NOT NULL DEFAULT '[]'")
+        db.execSQL("ALTER TABLE turn_histories ADD COLUMN active_crises_json TEXT NOT NULL DEFAULT '[]'")
+
+        // 4. cabinet_ministers 신규 테이블 생성
         db.execSQL("""
-            CREATE TABLE IF NOT EXISTS alliance_treaties (
-                treaty_id TEXT PRIMARY KEY NOT NULL,
+            CREATE TABLE IF NOT EXISTS cabinet_ministers (
                 slot_id INTEGER NOT NULL,
-                treaty_name TEXT NOT NULL,
-                signatory_nations_json TEXT NOT NULL,
-                defense_commitment_level INTEGER NOT NULL DEFAULT 1,
-                signed_turn INTEGER NOT NULL,
-                FOREIGN KEY (slot_id) REFERENCES save_games(slot_id) ON DELETE CASCADE
+                nation_id TEXT NOT NULL,
+                minister_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                role TEXT NOT NULL,
+                loyalty INTEGER NOT NULL DEFAULT 80,
+                persona_seed TEXT NOT NULL DEFAULT '[SEED:P1_CYNIC]',
+                faction TEXT NOT NULL DEFAULT '정통관료',
+                dissent_level INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL,
+                PRIMARY KEY (slot_id, nation_id, minister_id),
+                FOREIGN KEY (slot_id) REFERENCES save_games(slot_id) ON DELETE CASCADE,
+                FOREIGN KEY (slot_id, nation_id) REFERENCES nation_states(slot_id, nation_id) ON DELETE CASCADE
             )
         """.trimIndent())
 
-        // 슬롯별 인덱스 생성
-        db.execSQL("""
-            CREATE INDEX IF NOT EXISTS idx_treaties_slot ON alliance_treaties(slot_id)
-        """.trimIndent())
+        // 5. cabinet_ministers 인덱스 생성
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_cabinet_ministers_slot_nation ON cabinet_ministers(slot_id, nation_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_cabinet_ministers_dissent ON cabinet_ministers(slot_id, dissent_level)")
     }
 }
 ```
