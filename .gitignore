@@ -1,0 +1,30 @@
+# Android / Kotlin / Gradle
+*.iml
+.gradle
+/local.properties
+/.idea/
+.DS_Store
+/build
+*/build
+*.apk
+*.aab
+
+# Large Model weights (GGUF, bin, onnx, tflite)
+*.gguf
+*.bin
+*.tflite
+*.onnx
+/models/
+/weights/
+
+# Python / Virtualenv
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.env
+.venv/
+
+# Scratch & Logs
+*.log
+/scratch/
