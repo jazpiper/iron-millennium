@@ -185,7 +185,11 @@
               "id": { "type": "string" },
               "target_country": { "type": "string" },
               "operation_type": { "type": "string" },
-              "risk_level": { "type": "string" }
+              "risk_level": { 
+                "type": "string",
+                "enum": ["LOW", "MODERATE", "HIGH", "CRITICAL"],
+                "description": "작전 발각 위험도 등급"
+              }
             }
           }
         }
@@ -205,6 +209,21 @@
           "type": "object",
           "additionalProperties": { "type": "number", "minimum": 0.0, "maximum": 100.0 },
           "description": "국가별 배신 위험 지수 (BHI, 0~100)"
+        },
+        "treaties": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "체결된 상호방위/FTA/군축 조약 식별자 목록 (docs/WORLD_AI_DIPLOMACY_INTEL.md)"
+        },
+        "trust": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "description": "국가별 상호 신뢰도/신용 등급 (0~100)"
+        },
+        "intel_network": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "description": "대상국 내 구축된 첩보 침투망 지수 (0~100%)"
         }
       }
     }
@@ -250,6 +269,27 @@
           "title": { "type": "string" },
           "description": { "type": "string" },
           "category": { "type": "string", "enum": ["군사", "외교", "경제", "정치", "첩보", "사회"] },
+          "image_asset_path": {
+            "type": "string",
+            "description": "16:9 정찰/현장 일러스트 파일 경로 (예: assets/events/y2k_aftermath.webp, docs/CONTENT_PLAN.md)"
+          },
+          "image_fallback_key": {
+            "type": "string",
+            "enum": [
+              "fallback_military",
+              "fallback_economy",
+              "fallback_diplomacy",
+              "fallback_domestic",
+              "fallback_intel",
+              "fallback_disaster",
+              "fallback_tech"
+            ],
+            "description": "전용 일러스트 부재 시 표시할 7대 범용 폴백 키"
+          },
+          "sfx_cue": {
+            "type": "string",
+            "description": "위기 팝업 시 재생할 사운드 식별자 (alert_klaxon, radar_ping, radio_chirp 등)"
+          },
           "is_black_swan": { 
             "type": "boolean", 
             "description": "4단계 임계 돌파 시스템 블랙스완 비상 위기 여부 (선택적)" 
@@ -648,6 +688,24 @@ data class SuggestedAction(
       "CHN": 65.0,
       "RUS": 55.0,
       "PRK": 95.0
+    },
+    "treaties": [
+      "treaty_mutual_defense_us_rok",
+      "treaty_armistice_korean_war"
+    ],
+    "trust": {
+      "USA": 90,
+      "JPN": 65,
+      "CHN": 40,
+      "RUS": 45,
+      "PRK": 10
+    },
+    "intel_network": {
+      "USA": 35,
+      "JPN": 40,
+      "CHN": 25,
+      "RUS": 20,
+      "PRK": 60
     }
   }
 }

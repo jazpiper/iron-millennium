@@ -142,7 +142,7 @@ mindmap
   - 상임이사국 5개국(미·중·러·영·프) 및 그 핵심 동맹은 UN 강제 휴전 압력 점수($APS$) 누적 속도를 **$50\%$ 감쇄**시킬 수 있어 장기 작전권 보장.
 - **양자 관계도 (-100 ~ +100)**:
   - 이념 친화도, 무역 규모, 국경 배치 병력 긴장도에 의해 매달 동적으로 표류.
-  - $-70$ 이하 시 불가피한 전쟁 상태 돌입.
+  - $-70$ 이하 시 즉각 개전이 아닌 **`WAR_CRISIS`(준전시 위기)** 상태로 진입하며, 3턴 연속 수습 실패 시 전면전 발발 (단, 한반도 등 정전협정 특수구역은 휴전협정 파기 전까지 국지 도발로 제한, `docs/WORLD_AI_DIPLOMACY_INTEL.md` §2).
 
 ---
 
@@ -176,7 +176,7 @@ Iron Millennium의 120턴(10년)은 단순한 시간의 흐름이 아니라, **�
   - 주요 연쇄 위기 (Crisis Cascade):
     * Turn 75~85: 유가 $140 슈퍼 스파이크 (수입국 스태그플레이션, 산유국 국고 급팽창)
     * Turn 85~95: 미국 서브프라임 모기지 균열 (월가 투자은행 연쇄 위기, 신용 경색)
-    * Turn 92: 러시아-조지아 전쟁 (포스트 소비에트 공간의 무력 재편, 신냉전의 서곡)
+    * Turn 104: 러시아-조지아 5일 전쟁 (2008.08, 포스트 소비에트 무력 재편, 신냉전 서곡)
   - 생존 과제: 국가 채무 폭주 억제, 긴축 vs 경기부양의 딜레마 극복, 비대칭 전력(사이버) 확충
 ==================================================================================================
 [제4막: 105~120턴 (2008.09 ~ 2009.12)] 패권의 용광로 & 10년 총결산 (Crucible of Hegemony)
@@ -231,8 +231,11 @@ Iron Millennium에서는 어떠한 선택도 순수한 이득만을 주지 않�
    - 영토를 점령하고 진격할수록 점령지 치안 유지비가 기하급수적으로 증가한다:
      $$\text{OccupiedGarrisonCost} = \sum (\text{OccupiedTerritories} \times \$30\text{M}) \times (1.0 + 0.05 \times \text{PartisanActivity})$$
    - 전선이 길어질수록 보급 감쇄율 $D_{decay}$가 폭증하여 전방 사단의 전투력이 자동으로 평시의 $40\%$ 수준까지 붕괴한다.
-2. **세력 균형 포위망 (Balance of Power Coalition)**:
-   - 특정 국가의 국력(GDP + 군사력)이 전 세계 총합의 $25\%$를 초과하는 순간, 인접 3개국 이상이 자동으로 **상호 불가침 및 반(反)패권 안보협의체**를 결성하여 무역 금수 조치를 단행한다.
+2. **역사 기준선 초과 연합 포위망 (Baseline-Excess Coalition Dynamics, `docs/WORLD_AI_DIPLOMACY_INTEL.md` §9)**:
+   - 2000년 미국의 기존 패권(세계 전력의 ~40%)에 즉각 포위망이 발동되는 오류를 방지하기 위해, **각 국가의 2000년 역사적 초기 점유율 기준선 대비 초과분($\Delta \text{PowerShare}$)**으로 판정:
+     - **1단계 경계 (Alert, $\Delta \ge +15\%p$)**: 인접 경쟁국들의 군비 증강 가속화 및 정찰 첩보 강화.
+     - **2단계 헤징 (Hedging, $\Delta \ge +25\%p$)**: 제3국과의 상호방위조약 체결 및 무기 금수 결의 추진.
+     - **3단계 포위망 (Encirclement, $\Delta \ge +35\%p$)**: 플레이어국을 겨냥한 다자간 군사 동맹 결성 및 무역 제재 발동.
 3. **핵 억제선 (Nuclear Redline)**:
    - 핵보유국의 수도 또는 핵심 전략 거점을 재래식 군대로 직접 위협할 경우, DEFCON 1 전술핵 보복 사다리가 작동하여 침공군이 일거에 궤멸할 위험에 직면한다.
 
@@ -246,7 +249,15 @@ Iron Millennium에서는 어떠한 선택도 순수한 이득만을 주지 않�
 
 ## 7. 월간 턴 루프 및 지휘 시퀀스 (Turn Lifecycle & Command Flow)
 
-1턴(1개월)은 약 60~75초 동안 긴박하게 진행된다.
+### 7.1 세션 페이싱 산술 모델 (`docs/PLAYER_EXPERIENCE.md` §3 일치)
+120턴 전체가 매번 75초씩 걸리는 것이 아니며, 턴의 성격에 따라 현실적인 완급 조절이 적용된다:
+- **조용한 턴 (Quiet Turns, 전체의 25~35%)**: 특이 위기 없이 정세 브리핑 확인 후 턴 넘김 $\to$ **15~25초** 소요.
+- **통상 관리 턴 (Standard Turns, 전체의 40~50%)**: 예산/군사/연구 슬라이더 및 외교 조정 $\to$ **45~60초** 소요.
+- **위기 및 결단 턴 (Crisis Turns, 전체의 20~25%)**: A/B/C 선택지 심의, 장관 논쟁, 자유 명령 입력 $\to$ **75~100초** 소요.
+- **가중 평균 턴당 소요 시간**: 약 **55~65초**
+- **총 플레이타임 산출**:
+  - **숙련자 (빠른 결단)**: $120\text{턴} \times 55\text{초} \approx \mathbf{110\sim 120\text{분}}$ (**정확히 2시간 완결**)
+  - **입문자 (첫 회차/장고)**: $120\text{턴} \times 70\text{초} \approx \mathbf{135\sim 140\text{분}}$ (약 2시간 15분)
 
 ```mermaid
 sequenceDiagram
@@ -310,3 +321,39 @@ $$\text{TotalScore} = S_{economy} (250) + S_{military} (200) + S_{stability} (25
 - **450점 미만 (D/F급 - 실패한 정권)**:  
   *분열과 부채의 늪에 국가를 빠뜨린 실정의 지도자* (The Disgraced Ruler)  
   사회 분열, 경제 파탄, 안보 위기를 초래하고 국민의 심판을 받은 실패한 지도자.
+
+---
+
+## 9. 정본 설계 문서 맵 (Design Document Map)
+
+Iron Millennium의 전체 아키텍처와 상세 규격은 상호 참조되는 13개 정본 문서에 의해 지탱된다:
+
+| 문서명 | 역할 및 핵심 스펙 |
+| :--- | :--- |
+| **[GDD.md](GDD.md)** | 전체 게임 철학, 120턴 4막 구조, 핵심 딜레마 및 최종 결산 명세 (본 문서) |
+| **[ARCHITECTURE.md](ARCHITECTURE.md)** | 100% 무료/오프라인 하이브리드 엔진, NDK C++ llama.cpp, 0ms 선행 큐 토폴로지 |
+| **[DATA_SCHEMA.md](DATA_SCHEMA.md)** | `NationState`, `TurnNarrativeReport` JSON Schema Draft-07 계약 |
+| **[SIMULATION_FORMULAS.md](SIMULATION_FORMULAS.md)** | 거시경제 수식, 오쿤/필립스 곡선, 란체스터 전투 지수, 억지력 및 강압 외교 수식 |
+| **[TECH_TREE.md](TECH_TREE.md)** | 2000년대 4대 분야 44개 기술 계통도 (120턴 18~25개 상한 페이싱) |
+| **[AI_PROMPT_ENGINEERING.md](AI_PROMPT_ENGINEERING.md)** | <400 토큰 초경량 시스템 프롬프트, 5대 AI 페르소나, GBNF 문법, 명령 해석기 |
+| **[UI_UX_SPEC.md](UI_UX_SPEC.md)** | 지하 벙커 상황실 CRT 디자인 시스템, 16:9 정찰 배너, 감쇄 플래시, 절차적 SFX |
+| **[ONDEVICE_RUNTIME_SPEC.md](ONDEVICE_RUNTIME_SPEC.md)** | Android NDK llama.cpp C++ 브릿지, GBNF 문법 강제, 메모리/발열 거버넌스 |
+| **[DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)** | Room SQLite 엔티티, DAO, 원자적 1턴 트랜잭션, 180개 이벤트 시딩 |
+| **[MILITARY_AND_WARFARE.md](MILITARY_AND_WARFARE.md)** | 12대 군사 유닛 아키타입, 5단계 전투 라이프사이클, 5대 전구 위기 |
+| **[HISTORICAL_SCENARIOS_2003_2009.md](HISTORICAL_SCENARIOS_2003_2009.md)** | 2~4막 120턴 캘린더 일치 역사/대체역사 40대 시나리오 및 나비효과 |
+| **[CONTENT_PLAN.md](CONTENT_PLAN.md)** | 180개 이벤트 예산(60+60+60), 10개국 고유 콘텐츠, 49종 이미지 및 24종 오디오 매니페스트 |
+| **[PLAYER_EXPERIENCE.md](PLAYER_EXPERIENCE.md)** | 첫 10분 온보딩, 4단계 난이도, 자유 텍스트 피드백, 접근성, 참사/실존인물 민감도 정책 |
+| **[WORLD_AI_DIPLOMACY_INTEL.md](WORLD_AI_DIPLOMACY_INTEL.md)** | 9개 경쟁국 효용 기반 에이전트 AI, 22대 외교 행동, 5티어 첩보 및 안개 시스템 |
+
+---
+
+## 10. 미결 설계 과제 및 구현 가이드 (Open Design Questions)
+
+1. **균형 전략(Balanced Run) 완벽 방어에 대한 설계 결정**:
+   - 현재 `scripts/verify_game_balance.py`에서 균형 런은 억지력($D \ge 1.09$)을 안정적으로 유지하여 Grade S(932.8점)를 기록함.
+   - *검토 안*: 제4막(Turn 105~120)에 억지력 수치와 무관하게 글로벌 금융위기 및 동맹의 재정 긴축으로 강제 발동되는 '외생적 글로벌 블랙스완 이벤트'를 추가하여 균형 런 플레이어도 극한의 위기관리 시험을 거치도록 보강 가능.
+2. **`leader_quotes` 스키마 분리 운용**:
+   - 온디바이스 SLM의 <400 토큰 엄수 예산을 위해 각국 정상의 직접 발언문(`leader_quotes`)은 메인 턴 보고서 JSON에서 분리하며, `WorldDigest`의 결정론적 템플릿 결합으로 처리.
+3. **초경량 Qwen 2.5 0.5B 온디바이스 한국어 품질 앵커링**:
+   - 0.5B 모델의 어휘 왜곡을 방지하기 위해 `docs/AI_PROMPT_ENGINEERING.md`의 Few-shot 앵커와 GBNF 문법 제약을 100% 강제 적용.
+

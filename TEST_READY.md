@@ -84,11 +84,19 @@ The verification engine implements the authoritative equations codified in `spec
 7. **4 Strategic Resources**:
    - Explicit tracking of `oil`, `steel`, `rare_earth`, and `electronics` with civilian demand, military upkeep, domestic extraction, and deficit penalties.
 
-8. **4-Act Dynamic Geopolitical Timeline**:
-   - Act 1 (1~30): Dot-com bubble burst (T6~14), 2000 Inter-Korean Summit (T6), 9/11 Shocks (T21).
-   - Act 2 (31~70): Iraq War / War on Terror (T38~55), 2nd North Korean nuclear crisis (T36~48), China WTO boom (T50~70).
-   - Act 3 (71~100): Commodity Super-Spike $140 oil (T75~85), 2008 Lehman Brothers crisis (T90~98), Russia-Georgia War (T92).
-   - Act 4 (101~120): G20 Stimulus (T105), Deterrence testing & extortion vulnerability (T108~115), Final Governance Scorecard (T120).
+8. **4-Act Dynamic Geopolitical Timeline** (canonical boundaries):
+   - Act 1 (T1~36, 2000.01~2002.12): Dot-com bubble burst (T6~14), 2000 Inter-Korean Summit (T6), 9/11 Shocks (T21).
+   - Act 2 (T37~72, 2003.01~2005.12): Iraq War / War on Terror (T38~55), 2nd North Korean nuclear crisis (T36~48, RTI ×1.15).
+   - Act 3 (T73~104, 2006.01~2008.08): Commodity Super-Spike $140 oil (T75~85), Subprime credit crunch (T85~95), Russia-Georgia War (T104).
+   - Act 4 (T105~120, 2008.09~2009.12): Lehman Brothers collapse & GFC (T105~113), G20 Stimulus (T112~113), Hegemony deterrence test (T108~115, RTI ×1.20), Final Governance Scorecard (T120).
+
+9. **External Pressure & Deterrence Model** (`docs/SIMULATION_FORMULAS.md` §10):
+   - Rival Threat Index: $RTI_t = 7500 \times (1 + 0.004(t-1)) \times M_{crisis}(t)$
+   - Deterrence ratio: $D_t = \frac{CP_t + Allies_t \times 900 \times R_t/100}{RTI_t}$
+   - Coercion probability: $p_t = \min(0.35,\ 0.5 \times \max(0, 1-D_t)^{1.5})$, drawn from a fixed-seed `random.Random(20000101)` (exactly 2 draws/turn → identical stream for all archetypes).
+   - Events: Border provocation (stability −5, opinion −6), Trade extortion (trade −\$1.5B, GDP drag +0.2%p, tribute 0.4% GDP), Alliance abandonment (after ≥12-month gap: ally −1, relations −15).
+   - Security dilemma (pure-militarism cost): $D > 1.5$ erodes relations by up to −0.5/mo.
+   - Scorecard: military readiness/tech terms scaled by $\text{clamp}(\overline{D}, 0, 1)$.
 
 ---
 
@@ -97,21 +105,27 @@ The verification engine implements the authoritative equations codified in `spec
 | Metric | Militarist Run | Capitalist / Pacifist Run | Balanced Run | Verification Target |
 | :--- | :---: | :---: | :---: | :---: |
 | **Initial GDP (USD)** | \$570.0 B | \$570.0 B | \$570.0 B | Baseline |
-| **Final GDP (USD)** | \$833.0 B | \$1,057.1 B | \$991.7 B | Strictly Positive |
-| **10-Year GDP Multiplier** | **1.46x** | **1.85x** | **1.74x** | **1.0x ~ 3.5x** |
-| **Final National Debt** | \$0.0 B | \$13.9 B | \$0.0 B | Bounded |
-| **Final Debt-to-GDP** | 0.0% | 1.4% | 0.0% | < 80% |
-| **Treasury Reserve** | \$650.3 B | \$222.4 B | \$401.0 B | Positive |
-| **Unemployment (Min/Max/End)** | 2.5% / 6.3% / 6.3% | 1.5% / 4.0% / 1.5% | 1.5% / 4.2% / 1.6% | **1.5% ~ 35.0%** |
-| **Inflation (Min/Max/End)** | 2.0% / 4.7% / 2.0% | 2.4% / 5.0% / 3.0% | 2.3% / 5.0% / 3.0% | **-5.0% ~ 30.0%** |
-| **Stability (Min/Max/End)** | 6.4% / 100.0% / 6.4% | 74.2% / 100.0% / 100.0% | 74.1% / 100.0% / 100.0% | **0.0% ~ 100.0%** |
-| **Final Public Opinion** | 3.9% | 100.0% | 100.0% | Bounded |
+| **Final GDP (USD)** | \$840.0 B | \$964.9 B | \$976.7 B | Strictly Positive |
+| **10-Year GDP Multiplier** | **1.47x** | **1.69x** | **1.71x** | **1.0x ~ 3.5x** |
+| **Final National Debt** | \$0.0 B | \$27.3 B | \$0.0 B | Bounded |
+| **Final Debt-to-GDP** | 0.0% | 2.9% | 0.0% | < 80% |
+| **Treasury Reserve** | \$660.2 B | \$161.0 B | \$398.0 B | Positive |
+| **Unemployment (Min/Max/End)** | 2.6% / 6.1% / 6.1% | 1.5% / 4.2% / 2.3% | 1.5% / 4.2% / 2.3% | **1.5% ~ 35.0%** |
+| **Inflation (Min/Max/End)** | 2.0% / 4.7% / 2.0% | 2.3% / 5.0% / 2.8% | 2.3% / 5.0% / 2.8% | **-5.0% ~ 30.0%** |
+| **Stability (Min/Max/End)** | 13.2% / 100.0% / 13.2% | 63.8% / 100.0% / 82.9% | 74.1% / 100.0% / 97.8% | **0.0% ~ 100.0%** |
+| **Final Public Opinion** | 9.8% | 97.1% | 100.0% | Bounded |
 | **Total Combat Casualties** | 93,222 men | 0 men | 11,552 men | Realistic Scale |
-| **Monthly Clash Casualties** | **4,095 ~ 4,846 / mo** | N/A | **4,095 ~ 4,500 / mo** | **2,000 ~ 8,000 / mo** |
+| **Monthly Clash Casualties** | **4,095 ~ 4,846 / mo** | N/A | **2,887 ~ 2,889 / mo** | **2,000 ~ 8,000 / mo** |
 | **Peak Armistice Pressure** | 75.0 / 100.0 | 0.0 / 100.0 | 20.0 / 100.0 | Bounded [0, 100] |
 | **Max Monthly Delta APS** | **+5.00 pts/mo** | 0.00 pts/mo | **+5.00 pts/mo** | **<= 5.0 pts/mo** |
-| **Final Governance Score** | 535.7 pts | 934.6 pts | 931.7 pts | 0 ~ 1,000 pts |
-| **Ending Grade & Title** | **Grade C** (Ordinary Regime) | **Grade S** (Immortal Founding Father) | **Grade S** (Immortal Founding Father) | Evaluated |
+| **Deterrence Ratio D (Min/Avg)** | 1.03 / 1.35 | **0.05 / 0.10** | 1.09 / 1.34 | §10.2 |
+| **Coercion Events (Prov/Extort)** | 0 (0/0) | **45 (30/13)** | 0 (0/0) | §10.3 |
+| **Allies Lost / Tribute Paid** | 0 / \$0.0 B | **2 / \$41.2 B** | 0 / \$0.0 B | §10.3 |
+| **Final Bilateral Relations** | 64.8 | 35.0 | 65.0 | §10.4 |
+| **Score: Econ/Mil/Stab/Dip/Tech** | 247/147/0/92/50 | 250/19/216/18/150 | 250/200/240/92/150 | §10.5 |
+| **Final Governance Score** | 536.9 pts | 652.5 pts | 932.8 pts | 0 ~ 1,000 pts |
+| **Ending Grade & Title** | **Grade C** (Ordinary Regime) | **Grade B** (Pragmatic Leader) | **Grade S** (Immortal Founding Father) | Evaluated |
+| **Severe Vulnerability** | RIOTS x7 | COERCED x45, ALLIES_LOST x2, D<0.5 120mo | NONE | §10.6 |
 
 ---
 
@@ -121,20 +135,39 @@ The verification engine implements the authoritative equations codified in `spec
 | :---: | :--- | :---: | :---: | :---: |
 | **[A1]** | Strictly Positive GDP | $\text{GDP} > \$0.0\text{B}$ | \$572.5 B minimum | **PASS** |
 | **[A2]** | Numerical Sanity | No `NaN`, `Inf`, or Div/0 | 100% Finite Reals | **PASS** |
-| **[A3]** | Bounded 10-Yr GDP Multiplier | $1.0\text{x} \le \text{Mult} \le 3.5\text{x}$ | $1.46\text{x} \sim 1.85\text{x}$ | **PASS** |
-| **[A4]** | Unemployment Bounded Range | $1.5\% \le U \le 35.0\%$ | $1.5\% \sim 6.3\%$ | **PASS** |
+| **[A3]** | Bounded 10-Yr GDP Multiplier | $1.0\text{x} \le \text{Mult} \le 3.5\text{x}$ | $1.47\text{x} \sim 1.71\text{x}$ | **PASS** |
+| **[A4]** | Unemployment Bounded Range | $1.5\% \le U \le 35.0\%$ | $1.5\% \sim 6.1\%$ | **PASS** |
 | **[A5]** | Inflation Bounded Range | $-5.0\% \le \pi \le 30.0\%$ | $2.0\% \sim 5.0\%$ | **PASS** |
 | **[A6]** | Armistice Pressure Delta | $\Delta APS \le 5.0\text{ pts/mo}$ | $+5.00\text{ pts/mo maximum}$ | **PASS** |
 | **[A7]** | Normalized Combat Casualties | $2,000 \sim 8,000\text{ men/mo}$ | $4,095 \sim 4,846\text{ men/mo}$ | **PASS** |
-| **[A8]** | Societal Stability Bounded | $0.0\% \le S \le 100.0\%$ | $6.4\% \sim 100.0\%$ | **PASS** |
+| **[A8]** | Societal Stability Bounded | $0.0\% \le S \le 100.0\%$ | $13.2\% \sim 100.0\%$ | **PASS** |
 | **[A9]** | Complete 120-Turn Execution | Exactly 120 turns | 120 / 120 / 120 turns | **PASS** |
+| **[A10]** | No Risk-Free Pure Strategy | Pure M & C: Grade ≠ S **or** ≥1 severe vulnerability | M: Grade C / 1 vuln, C: Grade B / 3 vulns | **PASS** |
+| **[A11]** | Balanced Best-or-Tied Score | $B \ge \max(M, C)$ | 932.8 vs 652.5 | **PASS** |
+
+Verbatim matrix from `python3 scripts/verify_game_balance.py` (exit code 0; two consecutive runs produce identical stdout, md5 `a96877ba4fd0768ddb2a4dccf9afc80e`):
+
+```text
+[A1] Strictly Positive GDP                     | GDP > $0.0 B       | $572.5 B min | [ PASS ]
+[A2] Numerical Sanity (No NaN / Inf / Div0)    | Finite Reals       | Exact Reals | [ PASS ]
+[A3] Bounded 10-Yr GDP Multiplier              | 1.0x <= Mult <= 3.5x | 1.47x-1.71x | [ PASS ]
+[A4] Unemployment Bounded Range                | 1.5% <= U <= 35.0% | 1.5%-6.1%  | [ PASS ]
+[A5] Inflation Bounded Range                   | -5.0% <= Pi <= 30% | 2.0%-5.0%  | [ PASS ]
+[A6] Armistice Pressure Delta (No 2-turn lock) | Delta <= 5.0 pts/mo | +5.00 pts max | [ PASS ]
+[A7] Normalized Combat Casualties              | 2,000 ~ 8,000 / mo | 4,095-4,846 | [ PASS ]
+[A8] Domestic Stability Bounded                | 0.0% <= S <= 100.0% | 13.2%-100.0% | [ PASS ]
+[A9] Complete 120-Turn Execution               | Exactly 120 turns  | 120/120/120 | [ PASS ]
+[A10] No Risk-Free Pure Strategy (S & 0 vuln)  | !S or vuln>=1      | M:C/1v C:B/3v | [ PASS ]
+[A11] Balanced Run Best-or-Tied Score          | B >= max(M, C)     | B 932.8 vs 652.5 | [ PASS ]
+```
 
 ---
 
 ## 6. Verification Conclusion
 
 The verification test script demonstrates:
-1. **No runaway compounding**: The Capitalist/Pacifist run, despite maximum R&D and infrastructure focus, is constrained by capacity dampening to 1.85x growth over 10 years, disproving the earlier 19.3x exponential explosion defect.
-2. **Warfare realism**: The Militarist run experiences genuine "Guns vs Butter" trade-offs — military expenditures and casualties drag down stability and public opinion during sustained combat, while Armistice Pressure accumulates steadily without premature 2-turn lockouts.
-3. **Balanced strategy reward**: The Balanced run achieves steady sustainable growth (1.74x), high stability, zero debt distress, and earns the top historical ranking (Grade S: Immortal Founding Father).
-4. **Offline determinism**: The Kotlin core engine formulas are fully verified as 100% deterministic, robust against numerical edge cases, and ready for mobile production integration.
+1. **No runaway compounding**: The Capitalist/Pacifist run, despite maximum R&D and infrastructure focus, is constrained by capacity dampening to 1.69x growth over 10 years, disproving the earlier 19.3x exponential explosion defect.
+2. **Warfare realism**: The Militarist run experiences genuine "Guns vs Butter" trade-offs — military expenditures and casualties drag down stability and public opinion during sustained combat (min stability 13.2%, 7 riot turns), while Armistice Pressure accumulates steadily without premature 2-turn lockouts.
+3. **Disarmament is no longer free**: With the §10 external-pressure model, the Pacifist run's deterrence ratio collapses to D≈0.10, triggering 45 seeded coercion events (30 border provocations, 13 trade extortions, 2 alliance abandonments, \$41.2 B tribute). It drops from the previous risk-free Grade S (934.6) to Grade B (652.5) with three documented severe vulnerabilities.
+4. **Balanced strategy reward**: The Balanced run keeps D ≥ 1.09 throughout (zero coercion), achieves 1.71x growth, high stability, zero debt distress, and is the sole top-ranked strategy (Grade S, 932.8 pts).
+5. **Offline determinism**: All randomness flows from a fixed-seed `random.Random(20000101)` with a fixed number of draws per turn; repeated runs are byte-identical.

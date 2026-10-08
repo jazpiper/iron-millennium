@@ -23,11 +23,19 @@ Verification Assertions Evaluated Across All 120 Turns:
   [A7] Normalized combat casualties: 2,000 ~ 8,000 men/month for typical division clashes.
   [A8] Societal stability remains bounded in [0.0%, 100.0%].
   [A9] Exactly 120 turns completed per archetype run.
+  [A10] No risk-free pure strategy: pure Militarist and pure Pacifist runs must each
+        end below Grade S or carry a documented severe vulnerability (external
+        coercion, alliance loss, deterrence collapse, riots, or debt > 100%).
+  [A11] Balanced run scores best or tied-best among the three archetypes.
+
+External pressure (deterrence gap -> seeded coercion events) uses a fixed-seed
+random.Random(EXTERNAL_PRESSURE_SEED) per engine, so runs are fully reproducible.
 """
 
 from __future__ import annotations
 
 import math
+import random
 import sys
 from dataclasses import dataclass, field, asdict
 from enum import Enum
@@ -39,10 +47,11 @@ from typing import Dict, List, Optional, Tuple, Any
 # ==============================================================================
 
 class Act(Enum):
-    ACT_1_FRAGILE_DAWN = "Act 1: The Fragile Dawn (2000.01-2002.06)"
-    ACT_2_IMPERIAL_OVERSTRETCH = "Act 2: Imperial Overstretch (2002.07-2005.10)"
-    ACT_3_GREAT_UNRAVELING = "Act 3: The Great Unraveling (2005.11-2008.04)"
-    ACT_4_CRUCIBLE_OF_HEGEMONY = "Act 4: Crucible of Hegemony (2008.05-2009.12)"
+    # Canonical act boundaries: T1~36 / T37~72 / T73~104 / T105~120
+    ACT_1_FRAGILE_DAWN = "Act 1: The Fragile Dawn (T1~36, 2000.01-2002.12)"
+    ACT_2_IMPERIAL_OVERSTRETCH = "Act 2: Imperial Overstretch (T37~72, 2003.01-2005.12)"
+    ACT_3_GREAT_UNRAVELING = "Act 3: The Great Unraveling (T73~104, 2006.01-2008.08)"
+    ACT_4_CRUCIBLE_OF_HEGEMONY = "Act 4: Crucible of Hegemony (T105~120, 2008.09-2009.12)"
 
 
 class TacticalDoctrine(Enum):
@@ -388,6 +397,68 @@ def update_armistice_pressure(
     return new_aps, delta_aps
 
 
+# ------------------------------------------------------------------------------
+# 3.1 EXTERNAL PRESSURE & DETERRENCE MODEL (SIMULATION_FORMULAS.md §10)
+# ------------------------------------------------------------------------------
+
+# Fixed seed so every archetype faces the identical random stream (fair A/B).
+EXTERNAL_PRESSURE_SEED = 20000101
+RIVAL_THREAT_BASE = 7_500.0          # Rival Threat Index (RTI) at T1, in CP units
+RIVAL_THREAT_GROWTH = 0.004          # Linear regional arms build-up per turn
+ALLIANCE_UMBRELLA_PER_ALLY = 900.0   # Extended-deterrence CP per ally at relations=100
+COERCION_P_MAX = 0.35
+COERCION_K = 0.5
+COERCION_EXPONENT = 1.5
+OVERMATCH_THRESHOLD = 1.5            # Security-dilemma trigger (D above this)
+
+
+def calculate_rival_threat_index(turn: int) -> float:
+    """
+    Rival Threat Index (RTI): aggregate hostile military capability the player
+    must deter. Grows linearly with regional arms build-up and spikes during
+    scripted security crises.
+    """
+    rti = RIVAL_THREAT_BASE * (1.0 + RIVAL_THREAT_GROWTH * (turn - 1))
+    if 36 <= turn <= 48:
+        rti *= 1.15   # 2nd North Korean nuclear crisis / Six-Party Talks
+    if 108 <= turn <= 115:
+        rti *= 1.20   # Act 4 hegemony deterrence test (post-Lehman power vacuum)
+    return rti
+
+
+def calculate_deterrence_ratio(
+    combat_power: float,
+    allies_count: int,
+    bilateral_relations: float,
+    rival_threat: float
+) -> float:
+    """
+    Deterrence ratio D = (own CP + alliance umbrella) / RTI.
+    D >= 1.0: credible deterrence. D < 1.0: deterrence gap.
+    """
+    umbrella = allies_count * ALLIANCE_UMBRELLA_PER_ALLY * max(0.0, bilateral_relations) / 100.0
+    return (combat_power + umbrella) / max(1.0, rival_threat)
+
+
+def calculate_coercion_probability(deterrence_ratio: float) -> float:
+    """
+    Monthly probability that a rival exploits the deterrence gap:
+    p = min(0.35, 0.5 * max(0, 1 - D)^1.5). Zero when D >= 1.
+    """
+    gap = max(0.0, 1.0 - deterrence_ratio)
+    return min(COERCION_P_MAX, COERCION_K * (gap ** COERCION_EXPONENT))
+
+
+def calculate_security_dilemma_drift(deterrence_ratio: float) -> float:
+    """
+    Pure-militarism cost: overwhelming overmatch (D > 1.5) alarms neighbours.
+    Returns monthly bilateral-relations drift (<= 0, capped at -0.5/mo).
+    """
+    if deterrence_ratio <= OVERMATCH_THRESHOLD:
+        return 0.0
+    return -min(0.5, 0.25 * (deterrence_ratio - OVERMATCH_THRESHOLD))
+
+
 # ==============================================================================
 # 4. STATE DATA STRUCTURES & SNAPSHOT RECORDING
 # ==============================================================================
@@ -423,6 +494,10 @@ class TurnSnapshot:
     steel_stockpile: float
     oil_deficit_ratio: float
     steel_deficit_ratio: float
+    rival_threat: float = 0.0
+    deterrence_ratio: float = 0.0
+    coercion_probability: float = 0.0
+    coercion_event: str = ""
 
 
 @dataclass
@@ -464,6 +539,15 @@ class SimulationState:
     bilateral_relations: float = 65.0
     riots_count: int = 0
     unlocked_techs: int = 2
+
+    # External pressure / deterrence counters (§10)
+    coercion_events: int = 0
+    border_provocations: int = 0
+    trade_extortions: int = 0
+    allies_lost: int = 0
+    tribute_paid: float = 0.0
+    deterrence_gap_months: int = 0        # Turns with D < 1.0 (consecutive streak)
+    severe_gap_months: int = 0            # Cumulative turns with D < 0.5
 
     # Inventory of Military Formations (Code -> Active Count)
     forces: Dict[str, int] = field(default_factory=lambda: {
@@ -511,14 +595,16 @@ class IronMillenniumEngine:
         self.initial_money = self.state.money
         self.initial_debt_ratio = self.state.debt / self.state.gdp
         self.history: List[TurnSnapshot] = []
+        # Seeded, engine-local RNG: identical stream for every archetype run.
+        self.rng = random.Random(EXTERNAL_PRESSURE_SEED)
 
     def get_current_act(self) -> Act:
         t = self.state.turn
-        if t <= 30:
+        if t <= 36:
             return Act.ACT_1_FRAGILE_DAWN
-        elif t <= 70:
+        elif t <= 72:
             return Act.ACT_2_IMPERIAL_OVERSTRETCH
-        elif t <= 100:
+        elif t <= 104:
             return Act.ACT_3_GREAT_UNRAVELING
         else:
             return Act.ACT_4_CRUCIBLE_OF_HEGEMONY
@@ -578,31 +664,29 @@ class IronMillenniumEngine:
             if self.calculate_combat_power(policy.target_doctrine) < 1500.0:
                 self.state.stability = max(0.0, self.state.stability - 0.5)
 
-        # Act 3 Shocks
+        # Act 3 Shocks (T73~104)
         if 75 <= turn <= 85:
             # Commodity Super-Spike ($140 oil)
             oil_shock_factor = 0.50
             trade_balance -= 600_000_000.0
-        if 90 <= turn <= 98:
-            # 2008 Lehman Brothers & Global Financial Crisis
-            crisis_shock += 0.006
-            trade_balance -= 1_200_000_000.0
-        if turn == 92:
-            # Russia-Georgia War tension
+        if 85 <= turn <= 95:
+            # Subprime mortgage cracks / Wall Street credit crunch (2007.01-2007.11)
+            crisis_shock += 0.002
+            trade_balance -= 400_000_000.0
+        if turn == 104:
+            # Russia-Georgia War tension (2008.08)
             oil_shock_factor = max(oil_shock_factor, 0.20)
 
-        # Act 4 Shocks & Deterrence Checks
-        if turn == 105:
-            # G20 Stimulus boost
-            crisis_shock = -0.001
-        if 108 <= turn <= 115:
-            # Geopolitical Hegemony Deterrence Test
-            cp = self.calculate_combat_power(policy.target_doctrine)
-            if cp < 400.0:
-                # Severe disarmament penalty: rivals extort trade and coerce sovereignty
-                trade_balance -= 800_000_000.0
-                self.state.stability = max(0.0, self.state.stability - 1.2)
-                crisis_shock += 0.003
+        # Act 4 Shocks (T105~120)
+        if 105 <= turn <= 113:
+            # 2008 Lehman Brothers collapse (T105 = 2008.09) & Global Financial Crisis
+            crisis_shock += 0.006
+            trade_balance -= 1_200_000_000.0
+        if 112 <= turn <= 113:
+            # G20 London Summit stimulus (2009.04) partially offsets the GFC drag
+            crisis_shock -= 0.003
+        # NOTE: the Act 4 hegemony deterrence test (T108~115) is now modelled as an
+        # RTI spike inside calculate_rival_threat_index() and resolved in Step B2.
 
         # ----------------------------------------------------------------------
         # Step B: Adjust Force Inventory (Recruitment & Disarmament)
@@ -615,6 +699,64 @@ class IronMillenniumEngine:
                 self.state.forces[code] = max(0, self.state.forces.get(code, 0) - sub_count)
 
         total_manpower = self.calculate_total_manpower()
+
+        # ----------------------------------------------------------------------
+        # Step B2: External Pressure & Deterrence (§10)
+        # ----------------------------------------------------------------------
+        rival_threat = calculate_rival_threat_index(turn)
+        own_cp = self.calculate_combat_power(policy.target_doctrine)
+        deterrence_ratio = calculate_deterrence_ratio(
+            combat_power=own_cp,
+            allies_count=self.state.allies_count,
+            bilateral_relations=self.state.bilateral_relations,
+            rival_threat=rival_threat
+        )
+        p_coercion = calculate_coercion_probability(deterrence_ratio)
+
+        if deterrence_ratio < 1.0:
+            self.state.deterrence_gap_months += 1
+        else:
+            self.state.deterrence_gap_months = 0
+        if deterrence_ratio < 0.5:
+            self.state.severe_gap_months += 1
+
+        # Always consume exactly two draws per turn so the stream stays aligned
+        # across archetypes regardless of which branch fires.
+        roll_event = self.rng.random()
+        roll_type = self.rng.random()
+        coercion_event = ""
+        if roll_event < p_coercion:
+            self.state.coercion_events += 1
+            can_abandon = self.state.allies_count > 0 and self.state.deterrence_gap_months >= 12
+            if roll_type >= 0.80 and can_abandon:
+                # Alliance abandonment: allies refuse to underwrite a free-rider
+                coercion_event = "ALLIANCE_ABANDONMENT"
+                self.state.allies_count -= 1
+                self.state.allies_lost += 1
+                self.state.bilateral_relations = max(-100.0, self.state.bilateral_relations - 15.0)
+                self.state.stability = max(0.0, self.state.stability - 3.0)
+                self.state.public_opinion = max(0.0, self.state.public_opinion - 4.0)
+            elif 0.45 <= roll_type < 0.80:
+                # Economic extortion / trade sanctions + tribute from treasury
+                coercion_event = "TRADE_EXTORTION"
+                self.state.trade_extortions += 1
+                trade_balance -= 1_500_000_000.0
+                crisis_shock += 0.002
+                tribute = min(max(0.0, self.state.money), 0.004 * self.state.gdp)
+                self.state.money -= tribute
+                self.state.tribute_paid += tribute
+                self.state.stability = max(0.0, self.state.stability - 1.5)
+            else:
+                # Border provocation (incl. downgraded abandonment rolls)
+                coercion_event = "BORDER_PROVOCATION"
+                self.state.border_provocations += 1
+                self.state.stability = max(0.0, self.state.stability - 5.0)
+                self.state.public_opinion = max(0.0, self.state.public_opinion - 6.0)
+
+        # Security dilemma: extreme overmatch alarms neighbours (pure-militarism cost)
+        self.state.bilateral_relations = max(
+            -100.0, self.state.bilateral_relations + calculate_security_dilemma_drift(deterrence_ratio)
+        )
 
         # ----------------------------------------------------------------------
         # Step C: Strategic Resource Balances (Oil, Steel, Rare Earth, Elec)
@@ -893,7 +1035,11 @@ class IronMillenniumEngine:
             oil_stockpile=self.state.stockpiles.get("oil", 0.0),
             steel_stockpile=self.state.stockpiles.get("steel", 0.0),
             oil_deficit_ratio=oil_deficit_ratio,
-            steel_deficit_ratio=steel_deficit_ratio
+            steel_deficit_ratio=steel_deficit_ratio,
+            rival_threat=rival_threat,
+            deterrence_ratio=deterrence_ratio,
+            coercion_probability=p_coercion,
+            coercion_event=coercion_event
         )
         self.history.append(snapshot)
         self.state.turn += 1
@@ -920,7 +1066,8 @@ def calculate_ending_scorecard(
     riots_count: int,
     allies_count: int,
     avg_relations: float,
-    unlocked_techs: int
+    unlocked_techs: int,
+    avg_deterrence: float = 1.0
 ) -> Tuple[float, str, str, Dict[str, float]]:
     """
     120-Turn Total Governance Scorecard (0 to 1,000 pts).
@@ -932,8 +1079,12 @@ def calculate_ending_scorecard(
     s_econ = max(0.0, min(250.0, 100.0 * gdp_mult + 50.0 * min(2.0, reserve_mult) - debt_penalty))
 
     # 2. Military Score (max 200)
+    # Readiness & military-tech terms only count to the extent deterrence is credible
+    # (§10.5): credibility = min(1, average deterrence ratio over the campaign).
+    credibility = max(0.0, min(1.0, avg_deterrence))
     s_mil = max(0.0, min(200.0,
-        50.0 * victories - 100.0 * defeats + 50.0 * (avg_supply / 100.0) + 50.0 * (tech_tier - 1)
+        50.0 * victories - 100.0 * defeats
+        + credibility * (50.0 * (avg_supply / 100.0) + 50.0 * (tech_tier - 1))
     ))
 
     # 3. Stability Score (max 250)
@@ -1009,6 +1160,55 @@ class ArchetypeRunResult:
     subscores: Dict[str, float]
     passed_all_assertions: bool
     assertion_errors: List[str]
+    # External-pressure / vulnerability profile (§10)
+    coercion_events: int = 0
+    border_provocations: int = 0
+    trade_extortions: int = 0
+    allies_lost: int = 0
+    tribute_paid: float = 0.0
+    severe_gap_months: int = 0
+    min_deterrence: float = 0.0
+    avg_deterrence: float = 0.0
+    vulnerabilities: List[str] = field(default_factory=list)
+
+
+# Severe-vulnerability thresholds (§10.6). Any one trigger = documented severe vulnerability.
+VULN_COERCION_EVENTS = 6        # >= 6 successful coercion events over 120 turns
+VULN_SEVERE_GAP_MONTHS = 24     # >= 24 turns with deterrence ratio D < 0.5
+VULN_RIOT_STABILITY = 25.0      # stability ever below riot threshold
+VULN_DEBT_TO_GDP = 1.00         # final debt-to-GDP above 100%
+
+
+def average_deterrence(hist: List[TurnSnapshot]) -> float:
+    return sum(s.deterrence_ratio for s in hist) / max(1, len(hist))
+
+
+def external_pressure_profile(engine: IronMillenniumEngine, min_stability: float) -> Dict[str, Any]:
+    """Collect deterrence telemetry and classify severe vulnerabilities for one run."""
+    s = engine.state
+    hist = engine.history
+    vulns: List[str] = []
+    if s.coercion_events >= VULN_COERCION_EVENTS:
+        vulns.append(f"COERCED x{s.coercion_events}")
+    if s.allies_lost >= 1:
+        vulns.append(f"ALLIES_LOST x{s.allies_lost}")
+    if s.severe_gap_months >= VULN_SEVERE_GAP_MONTHS:
+        vulns.append(f"D<0.5 {s.severe_gap_months}mo")
+    if min_stability < VULN_RIOT_STABILITY or s.riots_count > 0:
+        vulns.append(f"RIOTS x{s.riots_count}")
+    if hist[-1].debt_to_gdp > VULN_DEBT_TO_GDP:
+        vulns.append(f"DEBT {hist[-1].debt_to_gdp * 100:.0f}%")
+    return {
+        "coercion_events": s.coercion_events,
+        "border_provocations": s.border_provocations,
+        "trade_extortions": s.trade_extortions,
+        "allies_lost": s.allies_lost,
+        "tribute_paid": s.tribute_paid,
+        "severe_gap_months": s.severe_gap_months,
+        "min_deterrence": min(x.deterrence_ratio for x in hist),
+        "avg_deterrence": average_deterrence(hist),
+        "vulnerabilities": vulns,
+    }
 
 
 def run_militarist_archetype() -> ArchetypeRunResult:
@@ -1107,7 +1307,8 @@ def run_militarist_archetype() -> ArchetypeRunResult:
         riots_count=engine.state.riots_count,
         allies_count=engine.state.allies_count,
         avg_relations=engine.state.bilateral_relations,
-        unlocked_techs=engine.state.unlocked_techs
+        unlocked_techs=engine.state.unlocked_techs,
+        avg_deterrence=average_deterrence(hist)
     )
 
     return ArchetypeRunResult(
@@ -1133,7 +1334,8 @@ def run_militarist_archetype() -> ArchetypeRunResult:
         title=title,
         subscores=subscores,
         passed_all_assertions=(len(errors) == 0),
-        assertion_errors=errors
+        assertion_errors=errors,
+        **external_pressure_profile(engine, min(stab_vals))
     )
 
 
@@ -1214,7 +1416,8 @@ def run_capitalist_pacifist_archetype() -> ArchetypeRunResult:
         riots_count=engine.state.riots_count,
         allies_count=engine.state.allies_count,
         avg_relations=engine.state.bilateral_relations,
-        unlocked_techs=engine.state.unlocked_techs
+        unlocked_techs=engine.state.unlocked_techs,
+        avg_deterrence=average_deterrence(hist)
     )
 
     return ArchetypeRunResult(
@@ -1240,7 +1443,8 @@ def run_capitalist_pacifist_archetype() -> ArchetypeRunResult:
         title=title,
         subscores=subscores,
         passed_all_assertions=(len(errors) == 0),
-        assertion_errors=errors
+        assertion_errors=errors,
+        **external_pressure_profile(engine, min(stab_vals))
     )
 
 
@@ -1326,7 +1530,8 @@ def run_balanced_archetype() -> ArchetypeRunResult:
         riots_count=engine.state.riots_count,
         allies_count=engine.state.allies_count,
         avg_relations=engine.state.bilateral_relations,
-        unlocked_techs=engine.state.unlocked_techs
+        unlocked_techs=engine.state.unlocked_techs,
+        avg_deterrence=average_deterrence(hist)
     )
 
     return ArchetypeRunResult(
@@ -1352,7 +1557,8 @@ def run_balanced_archetype() -> ArchetypeRunResult:
         title=title,
         subscores=subscores,
         passed_all_assertions=(len(errors) == 0),
-        assertion_errors=errors
+        assertion_errors=errors,
+        **external_pressure_profile(engine, min(stab_vals))
     )
 
 
@@ -1397,9 +1603,17 @@ def print_comparison_table(results: List[ArchetypeRunResult]) -> None:
         ("Total Military Casualties", f"{m.total_casualties:,} men", f"{c.total_casualties:,} men", f"{b.total_casualties:,} men"),
         ("Peak Armistice Pressure", f"{m.peak_aps:.1f} / 100.0", f"{c.peak_aps:.1f} / 100.0", f"{b.peak_aps:.1f} / 100.0"),
         ("Max Monthly Delta APS", f"+{m.max_delta_aps:.2f} pts/mo", f"+{c.max_delta_aps:.2f} pts/mo", f"+{b.max_delta_aps:.2f} pts/mo"),
+        ("Deterrence Ratio D (Min/Avg)", f"{m.min_deterrence:.2f}/{m.avg_deterrence:.2f}", f"{c.min_deterrence:.2f}/{c.avg_deterrence:.2f}", f"{b.min_deterrence:.2f}/{b.avg_deterrence:.2f}"),
+        ("Coercion Events (Prov/Extort)", f"{m.coercion_events} ({m.border_provocations}/{m.trade_extortions})", f"{c.coercion_events} ({c.border_provocations}/{c.trade_extortions})", f"{b.coercion_events} ({b.border_provocations}/{b.trade_extortions})"),
+        ("Allies Lost / Tribute Paid", f"{m.allies_lost} / ${m.tribute_paid / 1e9:.1f} B", f"{c.allies_lost} / ${c.tribute_paid / 1e9:.1f} B", f"{b.allies_lost} / ${b.tribute_paid / 1e9:.1f} B"),
+        ("Final Bilateral Relations", f"{m.engine.state.bilateral_relations:.1f}", f"{c.engine.state.bilateral_relations:.1f}", f"{b.engine.state.bilateral_relations:.1f}"),
+        ("Score: Econ/Mil/Stab/Dip/Tech", "/".join(f"{m.subscores[k]:.0f}" for k in ("economy", "military", "stability", "diplomacy", "tech")),
+            "/".join(f"{c.subscores[k]:.0f}" for k in ("economy", "military", "stability", "diplomacy", "tech")),
+            "/".join(f"{b.subscores[k]:.0f}" for k in ("economy", "military", "stability", "diplomacy", "tech"))),
         ("Final Governance Score", f"{m.final_score:.1f} pts", f"{c.final_score:.1f} pts", f"{b.final_score:.1f} pts"),
         ("Ending Grade & Rank", f"Grade {m.grade}", f"Grade {c.grade}", f"Grade {b.grade}"),
         ("Historical Title", f"{m.title[:16]}...", f"{c.title[:19]}...", f"{b.title[:15]}..."),
+        ("Severe Vulnerability", ", ".join(m.vulnerabilities) or "NONE", ", ".join(c.vulnerabilities) or "NONE", ", ".join(b.vulnerabilities) or "NONE"),
     ]
 
     for label, v1, v2, v3 in rows:
@@ -1476,6 +1690,27 @@ def print_assertion_checklist(results: List[ArchetypeRunResult]) -> bool:
     pass_turns = all(tc == 120 for tc in turn_counts)
     all_passed = all_passed and pass_turns
     print(f"{'[A9] Complete 120-Turn Execution':<46} | {'Exactly 120 turns':<18} | {f'{turn_counts[0]}/{turn_counts[1]}/{turn_counts[2]}':<10} | {'[ PASS ]' if pass_turns else '[ FAIL ]'}")
+
+    # Check 10: No risk-free pure strategy. The single-axis archetypes (pure
+    # Militarist & pure Pacifist) must each end below Grade S OR carry at least one
+    # documented severe-vulnerability trigger (§10.6). The Balanced run is a mixed
+    # strategy by construction and is instead constrained by A11.
+    m_res, c_res, b_res = results[0], results[1], results[2]
+
+    def _not_dominant(r: ArchetypeRunResult) -> bool:
+        return r.grade != "S" or len(r.vulnerabilities) > 0
+
+    pass_dominance = _not_dominant(m_res) and _not_dominant(c_res)
+    all_passed = all_passed and pass_dominance
+    dom_obs = f"M:{m_res.grade}/{len(m_res.vulnerabilities)}v C:{c_res.grade}/{len(c_res.vulnerabilities)}v"
+    print(f"{'[A10] No Risk-Free Pure Strategy (S & 0 vuln)':<46} | {'!S or vuln>=1':<18} | {dom_obs:<10} | {'[ PASS ]' if pass_dominance else '[ FAIL ]'}")
+
+    # Check 11: Balanced grand strategy is the best (or tied-best) scoring archetype
+    best_pure = max(m_res.final_score, c_res.final_score)
+    pass_balanced = b_res.final_score >= best_pure
+    all_passed = all_passed and pass_balanced
+    bal_obs = f"B {b_res.final_score:.1f} vs {best_pure:.1f}"
+    print(f"{'[A11] Balanced Run Best-or-Tied Score':<46} | {'B >= max(M, C)':<18} | {bal_obs:<10} | {'[ PASS ]' if pass_balanced else '[ FAIL ]'}")
 
     print("-" * 88)
     print()

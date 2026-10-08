@@ -3,7 +3,7 @@
 > **버전**: v1.0.0  
 > **대상 플랫폼**: Android 10+ (API Level 29+), Target SDK 34+  
 > **UI 툴킷**: Jetpack Compose 1.6+ (Material 3)  
-> **사운드 파이프라인**: Procedural Wave Synthesis (`scipy.io.wavfile`), Android `SoundPool` & `Media3 / ExoPlayer`  
+> **사운드 파이프라인**: Procedural Wave Synthesis (Python stdlib `wave`/`struct`/`math`, `scripts/generate_sfx.py`), Android `SoundPool` & `Media3 / ExoPlayer`  
 > **관련 문서**: [GDD.md](file:///home/ubuntu/iron-millennium/docs/GDD.md), [ARCHITECTURE.md](file:///home/ubuntu/iron-millennium/docs/ARCHITECTURE.md), [DATA_SCHEMA.md](file:///home/ubuntu/iron-millennium/docs/DATA_SCHEMA.md), [AI_PROMPT_ENGINEERING.md](file:///home/ubuntu/iron-millennium/docs/AI_PROMPT_ENGINEERING.md)
 
 ---
@@ -265,20 +265,22 @@ fun VisualTensionScreenContainer(
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "AlertPulse")
     
+    val isReducedFlashMode = LocalReducedFlashMode.current // docs/PLAYER_EXPERIENCE.md §6 광과민성 안전 정책
+    
     val pulseAlpha by infiniteTransition.animateFloat(
         initialValue = 0.05f,
         targetValue = when (threatLevel) {
-            ThreatLevel.DEFCON_1_RED -> 0.40f
-            ThreatLevel.AMBER_WARNING -> 0.22f
-            ThreatLevel.CYBER_INTRUSION -> 0.25f
+            ThreatLevel.DEFCON_1_RED -> if (isReducedFlashMode) 0.15f else 0.35f
+            ThreatLevel.AMBER_WARNING -> if (isReducedFlashMode) 0.12f else 0.22f
+            ThreatLevel.CYBER_INTRUSION -> if (isReducedFlashMode) 0.12f else 0.25f
             ThreatLevel.NORMAL -> 0.0f
         },
         animationSpec = infiniteRepeatable(
             animation = tween(
                 durationMillis = when (threatLevel) {
-                    ThreatLevel.DEFCON_1_RED -> 350
-                    ThreatLevel.AMBER_WARNING -> 900
-                    ThreatLevel.CYBER_INTRUSION -> 500
+                    ThreatLevel.DEFCON_1_RED -> if (isReducedFlashMode) 1200 else 600 // 600ms (1.67Hz) <= 3 flashes/sec 준수
+                    ThreatLevel.AMBER_WARNING -> if (isReducedFlashMode) 1600 else 900
+                    ThreatLevel.CYBER_INTRUSION -> if (isReducedFlashMode) 1000 else 500
                     ThreatLevel.NORMAL -> 1000
                 },
                 easing = FastOutSlowInEasing
@@ -331,7 +333,7 @@ fun VisualTensionScreenContainer(
 3. **사용자 편의 인터랙션 (Skip on Tap)**:
    - 화면 아무 곳이나 터치하면 즉시 전체 텍스트가 0ms로 일괄 표출(Fast-Forward).
 4. **오디오 동기화**:
-   - 글자 출력 시 2~3글자마다 기계식 텔레타이프 스트라이커 클릭 SFX(`sfx_teletype_key.wav`)를 비동기로 트리거.
+   - 글자 출력 시 2~3글자마다 기계식 텔레타이프 스트라이커 클릭 SFX(`teletype_key.wav`)를 비동기로 트리거.
 
 ```kotlin
 @Composable
@@ -403,143 +405,174 @@ fun ClassifiedTypewriterText(
 
 ## 4. 절차적 오디오 시스템 명세 (Audio System Specification)
 
-외부 상용 사운드 에셋이나 라이선스 비용 없이, **Python의 `scipy.io.wavfile`과 `numpy`를 활용한 100% 무손실 절차적 사운드 생성 파이프라인**을 제공합니다. 개발자는 아래 스크립트를 즉시 실행하여 16-bit 44.1kHz WAV 포맷의 정품 군용 사운드를 앱 리소스에 직접 빌드할 수 있습니다.
+외부 상용 사운드 에셋이나 라이선스 비용 없이, **Python 표준 라이브러리(`wave` / `struct` / `math` / `random`)만 사용하는 100% 무손실 절차적 사운드 생성 파이프라인**을 제공합니다 (numpy 등 서드파티 의존성 0). 개발자는 `python3 scripts/generate_sfx.py`를 실행하여 16-bit 44.1kHz mono WAV 포맷의 군용 사운드를 `assets/audio/sfx/`에 직접 빌드할 수 있습니다.
 
 ### 4.1 절차적 사운드 신디사이저 레시피 (Python Script)
 
-#### `scripts/generate_procedural_sfx.py`
-다음 파이썬 스크립트는 5종의 필수 효과음을 수학적 함수(사인파 주파수 스윕, 감쇄 진폭 변조, 필터링된 화이트 노이즈, 저역 통과 임팩트)로 직접 합성합니다.
+#### `scripts/generate_sfx.py` (정본 — 실제 생성 스크립트)
+다음 파이썬 스크립트는 **표준 라이브러리만으로** 6종의 효과음/앰비언스를 수학적 함수(사인파 주파수 변조, tanh 소프트 클리핑, 지수 감쇄 엔벨로프, 화이트 노이즈 버스트)로 직접 합성하여 `assets/audio/sfx/`에 출력합니다. 빌드 시 Gradle 태스크 또는 수동 복사로 `app/src/main/res/raw/`에 배치합니다.
+
+| 파일명 (`assets/audio/sfx/`) | 용도 | 길이 | 상태 |
+| :--- | :--- | :--- | :--- |
+| `alert_klaxon.wav` | DEFCON 1 / 적색 경보 사이렌 (850±250Hz 워블) | 2.0s | ✅ 생성됨 |
+| `radar_ping.wav` | 레이더/소나 탐지 핑 (2.4kHz 지수 감쇄) | 1.5s | ✅ 생성됨 |
+| `teletype_key.wav` | 텔레타이프 타건음 (브리핑 타자 효과) | 0.12s | ✅ 생성됨 |
+| `radio_chirp.wav` | 전술 무전 PTT 처프 (1750→2100Hz) | 0.18s | ✅ 생성됨 |
+| `classified_stamp.wav` | 극비 결재 스탬프 타격음 (75→40Hz 썸프) | 0.45s | ✅ 생성됨 |
+| `bunker_ambient.wav` | 지하 벙커 환기 험 + 심장박동 펄스 (루프 BGM) | 4.0s | ✅ 생성됨 |
 
 ```python
 #!/usr/bin/env python3
 """
-Iron Millennium - Procedural War Room SFX Generator
-Zero-asset, 100% mathematical procedural audio synthesis.
-Generates 16-bit 44.1kHz mono WAV files for Android res/raw.
+Iron Millennium — Procedural SFX Synthesizer
+Generates 16-bit 44.1kHz mono WAV sound effects using only the Python standard library.
 """
 
-import numpy as np
-from scipy.io import wavfile
+import math
 import os
+import random
+import struct
+import wave
 
 SAMPLE_RATE = 44100
+OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "assets", "audio", "sfx")
+os.makedirs(OUT_DIR, exist_ok=True)
 
-def save_wav(filename, data):
-    # Normalize to 16-bit PCM (-32768 to 32767)
-    max_val = np.max(np.abs(data))
-    if max_val > 0:
-        normalized = data / max_val * 0.92
-    else:
-        normalized = data
-    pcm16 = (normalized * 32767).astype(np.int16)
-    os.makedirs(os.path.dirname(filename), exist_ok=True)
-    wavfile.write(filename, SAMPLE_RATE, pcm16)
-    print(f"[Generated] {filename} ({len(pcm16)/SAMPLE_RATE:.2f}s, {len(pcm16)*2} bytes)")
 
-def generate_red_alert_klaxon(filepath):
-    """
-    SFX 1: 긴급 공습 경보 사이렌 (Klaxon Siren)
-    720Hz에서 1050Hz로 비선형 상승 후 급강하하는 듀얼 톱니파/사인파 복합 진동.
-    """
-    duration = 1.2  # 1주기 1.2초
-    t = np.linspace(0, duration, int(SAMPLE_RATE * duration), endpoint=False)
-    
-    # 0.0s~0.6s: 700Hz -> 1080Hz 상승, 0.6s~1.2s: 1080Hz -> 720Hz 하강
-    freq_curve = 720.0 + 360.0 * (0.5 - 0.5 * np.cos(2 * np.pi * t / duration))
-    phase = 2 * np.pi * np.cumsum(freq_curve) / SAMPLE_RATE
-    
-    # 기본음 + 3차 고조파 (금속성 확성기 질감)
-    audio = 0.65 * np.sin(phase) + 0.25 * np.sin(3 * phase) + 0.10 * np.sign(np.sin(phase))
-    
-    # 엔벨로프 (끝부분 자연스러운 디케이)
-    env = np.ones_like(t)
-    env[-int(SAMPLE_RATE * 0.08):] = np.linspace(1.0, 0.0, int(SAMPLE_RATE * 0.08))
-    save_wav(filepath, audio * env)
+def write_wav(filename: str, samples: list[float]):
+    filepath = os.path.join(OUT_DIR, filename)
+    with wave.open(filepath, "w") as wav_file:
+        wav_file.setnchannels(1)  # Mono
+        wav_file.setsampwidth(2)  # 16-bit
+        wav_file.setframerate(SAMPLE_RATE)
+        raw_data = bytearray()
+        for s in samples:
+            # Clamp between -1.0 and 1.0
+            clamped = max(-1.0, min(1.0, s))
+            int_val = int(clamped * 32767.0)
+            raw_data.extend(struct.pack("<h", int_val))
+        wav_file.writeframes(raw_data)
+    print(f"Generated: {filepath} ({len(samples)} samples, {len(samples)/SAMPLE_RATE:.2f}s)")
 
-def generate_teletype_typing(filepath):
-    """
-    SFX 2: 텔레타이프 타자기 타건음 (CRT Teletype Key Click)
-    기계식 솔레노이드 스트라이커의 짧은 타격(12ms) + 고주파 금속성 찰칵음.
-    """
-    duration = 0.025  # 25ms 짧은 클릭
-    t = np.linspace(0, duration, int(SAMPLE_RATE * duration), endpoint=False)
-    
-    # 2.4kHz 금속 임팩트 + 짧은 노이즈 버스트
-    carrier = np.sin(2 * np.pi * 2400 * t) + 0.5 * np.sin(2 * np.pi * 4800 * t)
-    noise = np.random.uniform(-1, 1, len(t)) * 0.4
-    
-    # 지수 감쇄 엔벨로프 (초반 급격한 어택)
-    decay = np.exp(-t * 280)
-    audio = (carrier + noise) * decay
-    save_wav(filepath, audio)
 
-def generate_radio_chirp(filepath):
-    """
-    SFX 3: 군용 무전기 PTT 버스트 / 스퀠치 (Radio Chirp & Static)
-    MDC1200 규격의 전술 암호화 신호음(FSK 더블 톤) + 짧은 스퀠치 노이즈.
-    """
-    duration = 0.15  # 150ms
-    t = np.linspace(0, duration, int(SAMPLE_RATE * duration), endpoint=False)
-    
-    # 톤 1 (1200Hz 30ms) -> 톤 2 (1800Hz 50ms)
-    fsk = np.where(t < 0.04, np.sin(2 * np.pi * 1200 * t), np.sin(2 * np.pi * 1800 * t))
-    
-    # 무전기 잡음 꼬리 (Squelch tail)
-    tail_noise = np.random.normal(0, 0.5, len(t))
-    tail_env = np.where(t > 0.08, np.linspace(1.0, 0.0, len(t) - int(0.08 * SAMPLE_RATE)), 0.0)
-    if len(tail_env) < len(t):
-        full_tail = np.zeros_like(t)
-        full_tail[-len(tail_env):] = tail_env
-        tail_env = full_tail
+def gen_red_alert_klaxon():
+    """Defcon 1 Red Alert Siren (Wailing between 750Hz and 1100Hz)"""
+    duration = 2.0  # 2 seconds
+    total_samples = int(SAMPLE_RATE * duration)
+    samples = []
+    phase = 0.0
 
-    audio = 0.7 * fsk * np.exp(-t * 15) + 0.5 * tail_noise * tail_env
-    save_wav(filepath, audio)
+    for i in range(total_samples):
+        t = i / SAMPLE_RATE
+        # 1 Hz wailing frequency modulation
+        freq = 850 + 250 * math.sin(2 * math.pi * 1.5 * t)
+        phase += 2 * math.pi * freq / SAMPLE_RATE
+        # Square-ish sine wave for retro alarm buzzer sound
+        val = math.sin(phase)
+        buzzer = math.tanh(val * 2.5) * 0.7
+        samples.append(buzzer)
+    write_wav("alert_klaxon.wav", samples)
 
-def generate_stamp_thud(filepath):
-    """
-    SFX 4: 극비 결재 스탬프 묵직한 타격음 (Classified Stamp Thud)
-    목재 고무 스탬프가 책상을 내리치는 묵직한 저역(55Hz Punch) + 종이 마찰음.
-    """
-    duration = 0.45  # 450ms
-    t = np.linspace(0, duration, int(SAMPLE_RATE * duration), endpoint=False)
-    
-    # 60Hz 킥 임팩트 + 160Hz 바디 공명
-    sub_kick = np.sin(2 * np.pi * (60.0 * np.exp(-t * 12)) * t)
-    body = 0.4 * np.sin(2 * np.pi * 160 * t)
-    
-    # 종이 바스락거림 (필터링된 노이즈)
-    paper_noise = np.random.uniform(-0.3, 0.3, len(t)) * np.exp(-t * 60)
-    
-    env = np.exp(-t * 14)
-    audio = (sub_kick + body + paper_noise) * env
-    save_wav(filepath, audio)
 
-def generate_sonar_ping(filepath):
-    """
-    SFX 5: 전술 잠수함 소나 핑 (Tactical Sonar Ping)
-    840Hz 순수 정현파의 극적인 리버브 및 감쇄.
-    """
-    duration = 2.4  # 2.4초 긴 울림
-    t = np.linspace(0, duration, int(SAMPLE_RATE * duration), endpoint=False)
-    
-    ping = np.sin(2 * np.pi * 840.0 * t)
-    harmonic = 0.15 * np.sin(2 * np.pi * 1680.0 * t)
-    
-    # 초기 어택 10ms 후 지수 잔향 감쇄
-    attack = np.minimum(t / 0.01, 1.0)
-    decay = np.exp(-t * 2.2)
-    save_wav(filepath, (ping + harmonic) * attack * decay)
+def gen_radar_ping():
+    """High-pitched submarine/radar sonar ping with exponential decay"""
+    duration = 1.5
+    total_samples = int(SAMPLE_RATE * duration)
+    samples = []
+    base_freq = 2400.0
+
+    for i in range(total_samples):
+        t = i / SAMPLE_RATE
+        envelope = math.exp(-3.5 * t)  # Exponential decay
+        val = math.sin(2 * math.pi * base_freq * t) * envelope * 0.8
+        samples.append(val)
+    write_wav("radar_ping.wav", samples)
+
+
+def gen_teletype_key():
+    """Mechanical teletype/typewriter strike with ink impact snap"""
+    duration = 0.12
+    total_samples = int(SAMPLE_RATE * duration)
+    samples = []
+
+    for i in range(total_samples):
+        t = i / SAMPLE_RATE
+        noise = (random.random() * 2 - 1) * math.exp(-60 * t)
+        click = math.sin(2 * math.pi * 800 * t) * math.exp(-40 * t)
+        val = (noise * 0.6 + click * 0.4) * 0.8
+        samples.append(val)
+    write_wav("teletype_key.wav", samples)
+
+
+def gen_radio_chirp():
+    """Tactical radio start/end beep (Motorola/Harris chirp)"""
+    duration = 0.18
+    total_samples = int(SAMPLE_RATE * duration)
+    samples = []
+
+    for i in range(total_samples):
+        t = i / SAMPLE_RATE
+        if t < 0.08:
+            freq = 1750
+        elif t < 0.16:
+            freq = 2100
+        else:
+            freq = 1200
+        noise = (random.random() * 2 - 1) * 0.1
+        tone = math.sin(2 * math.pi * freq * t) * 0.6
+        samples.append(tone + noise)
+    write_wav("radio_chirp.wav", samples)
+
+
+def gen_classified_stamp():
+    """Heavy low-frequency wooden stamp thud approving classified orders"""
+    duration = 0.45
+    total_samples = int(SAMPLE_RATE * duration)
+    samples = []
+
+    for i in range(total_samples):
+        t = i / SAMPLE_RATE
+        # Low thud (75Hz dropping to 40Hz)
+        freq = 75 - 35 * (t / duration)
+        thud = math.sin(2 * math.pi * freq * t) * math.exp(-12 * t)
+        snap = (random.random() * 2 - 1) * math.exp(-80 * t) * 0.5
+        samples.append((thud * 0.8 + snap * 0.3))
+    write_wav("classified_stamp.wav", samples)
+
+
+def gen_bunker_ambient():
+    """Dark low-frequency ventilation hum with subtle tension rhythm (4-second loop)"""
+    duration = 4.0
+    total_samples = int(SAMPLE_RATE * duration)
+    samples = []
+
+    for i in range(total_samples):
+        t = i / SAMPLE_RATE
+        # Deep 55Hz rumble + 110Hz harmonic
+        rumble = math.sin(2 * math.pi * 55 * t) * 0.35 + math.sin(2 * math.pi * 110 * t) * 0.15
+        # Subtle heartbeat pulse every 1 second
+        beat_phase = (t % 1.0)
+        pulse = math.exp(-15 * beat_phase) * 0.25 if beat_phase < 0.3 else 0.0
+        # Air ventilation noise
+        air = (random.random() * 2 - 1) * 0.04
+        samples.append(rumble + pulse + air)
+    write_wav("bunker_ambient.wav", samples)
+
 
 if __name__ == "__main__":
-    out_dir = "/home/ubuntu/iron-millennium/app/src/main/res/raw"
-    generate_red_alert_klaxon(f"{out_dir}/sfx_red_alert_klaxon.wav")
-    generate_teletype_typing(f"{out_dir}/sfx_teletype_key.wav")
-    generate_radio_chirp(f"{out_dir}/sfx_radio_chirp.wav")
-    generate_stamp_thud(f"{out_dir}/sfx_stamp_thud.wav")
-    generate_sonar_ping(f"{out_dir}/sfx_sonar_ping.wav")
+    print("Synthesizing Iron Millennium procedural SFX pack...")
+    gen_red_alert_klaxon()
+    gen_radar_ping()
+    gen_teletype_key()
+    gen_radio_chirp()
+    gen_classified_stamp()
+    gen_bunker_ambient()
+    print("All procedural SFX generated successfully in assets/audio/sfx/")
 ```
 
-### 4.2 군용 무전 음성 필터 파이프라인 (Military Radio DSP Filter)
+### 4.2 군용 무전 음성 필터 파이프라인 (Military Radio DSP Filter) — *planned (not yet generated)*
+
+> **상태: planned (not yet generated)** — 현재 저장소에 이 필터의 구현 스크립트나 Radio VO 산출물은 없습니다. 구현 시에도 `scripts/generate_sfx.py`와 동일하게 Python 표준 라이브러리만 사용(IIR 필터는 직접 차분방정식으로 구현)하며, 오프라인 사전 베이킹 방식으로 생성합니다.
 
 기본 TTS(Text-To-Speech) 음성 합성 출력물에 암호화 군용 전술 무전기(Tactical Encrypted VHF Radio)의 특성을 실시간 또는 사전 베이킹 단계에서 주입하는 DSP 파이프라인입니다.
 
@@ -570,9 +603,10 @@ graph LR
 
 상황실의 긴장감은 거대한 BGM 멜로디 대신, **지하 콘크리트 공조 시스템의 초저역 공명음**과 **국가 위기 수치에 동기화되는 심장박동 메트로놈**으로 연출됩니다.
 
-1. **지하 벙커 저역 공명 앰비언트 (45Hz ~ 55Hz Binaural Drone)**:
+1. **지하 벙커 저역 공명 앰비언트**:
+   - **현재 생성됨**: `bunker_ambient.wav` — 55Hz 럼블 + 110Hz 하모닉 + 1초 주기 심장박동 펄스 + 환기 노이즈, **4초 심리스 루프** (`scripts/generate_sfx.py`의 `gen_bunker_ambient()`).
+   - **planned (not yet generated)**: 45Hz ~ 55Hz 바이노럴 드론(48/52Hz 간섭), 30초 주기 확장 루프. 아래 코드는 설계 스케치이며, 실제 구현 시 stdlib(`math`/`random`) 루프로 이식한다.
    - 지하 깊은 벙커의 환기구 공기 흐름과 대형 서버 랙의 웅장한 진동음을 모사.
-   - 끊김 없는 무한 루프(Seamless Loop, 30초 주기).
 2. **동적 심장박동 메트로놈 (Dynamic Tension Heartbeat)**:
    - 플레이어의 현재 국가 안정도(`Stability`) 및 `DEFCON` 등급에 따라 분당 박자 수(BPM)가 부드럽게 가변:
      - `DEFCON 5 / 평화기` (안정도 70% 이상): **60 BPM** (묵직하고 느긋한 배경 펄스)
@@ -582,26 +616,22 @@ graph LR
      - `DEFCON 1 / 핵전쟁 및 붕괴 직전` (안정도 20% 미만): **130 BPM** (가쁜 호흡, 긴박한 공포감 조성)
 
 ```python
-def generate_bunker_ambient_drone(filepath, duration_sec=30.0):
+# planned (not yet generated) — stdlib-only design sketch; reuses write_wav() from scripts/generate_sfx.py
+def gen_bunker_ambient_drone(duration_sec=30.0):
     """
-    30초 무한 루프용 지하 벙커 앰비언트 사운드베드.
-    48Hz / 52Hz 바이노럴 서브 베이스 비트 + 미세한 환풍기 화이트 노이즈.
+    30-second seamless loop bunker sound bed.
+    48Hz / 52Hz binaural sub-bass beat + low-passed ventilation noise.
     """
-    t = np.linspace(0, duration_sec, int(SAMPLE_RATE * duration_sec), endpoint=False)
-    
-    # 48Hz와 52Hz의 간섭으로 발생하는 4Hz 바이노럴 펄스 (뇌파 안정 및 잠재적 긴장 유도)
-    sub1 = 0.5 * np.sin(2 * np.pi * 48.0 * t)
-    sub2 = 0.5 * np.sin(2 * np.pi * 52.0 * t)
-    
-    # 에어덕트 기류 잡음 (로우패스 필터링된 핑크 노이즈)
-    noise = np.random.normal(0, 0.08, len(t))
-    # 1차 간단한 저역 통과
-    bunker_air = np.convolve(noise, np.ones(50)/50, mode='same')
-    
-    # 끊김 없는 루프를 위한 크로스페이드 (양 끝단 0.5초 코사인 윈도우)
-    loop_window = 0.5 - 0.5 * np.cos(2 * np.pi * np.linspace(0, 1, len(t)))
-    drone = (sub1 + sub2 + bunker_air)
-    save_wav(filepath, drone)
+    total = int(SAMPLE_RATE * duration_sec)
+    samples = []
+    lp = 0.0  # one-pole low-pass state for duct air noise
+    for i in range(total):
+        t = i / SAMPLE_RATE
+        # 48Hz + 52Hz interference -> 4Hz beating pulse
+        sub = 0.5 * math.sin(2 * math.pi * 48.0 * t) + 0.5 * math.sin(2 * math.pi * 52.0 * t)
+        lp += 0.02 * ((random.random() * 2 - 1) * 0.08 - lp)
+        samples.append((sub + lp) * 0.45)
+    write_wav("bunker_ambient_drone.wav", samples)
 ```
 
 ### 4.4 안드로이드 오디오 아키텍처 (`SoundPool` & `Media3`)
@@ -625,7 +655,7 @@ graph TD
 ```
 
 1. **`SoundPool` (단발성 인터랙션)**:
-   - 타자기 타건음, 버튼 클릭, 결재 스탬프 타격, 소나 핑.
+   - 타자기 타건음(`teletype_key.wav`), 버튼 클릭, 결재 스탬프 타격(`classified_stamp.wav`), 레이더 핑(`radar_ping.wav`), 경보(`alert_klaxon.wav`), 무전 처프(`radio_chirp.wav`).
    - 게임 시작 시 메모리에 바이트 버퍼로 상주하여 GC 발생 없이 무지연 재생.
 2. **`ExoPlayer` / `Media3` (앰비언트 & 음성 브리핑)**:
    - 벙커 공조 앰비언트 BGM 및 라디오 통신 음성 파일 재생.
@@ -1245,33 +1275,33 @@ fun MinistryCouncilScreen(
 
 ## 6. 120턴 세션 페이싱 & 마이크로 인터랙션 (120-Turn Session Pacing)
 
-120턴(2000년 1월 ~ 2009년 12월) 완결형 대전략 세션 규칙에 따라, 플레이어가 지루함을 느끼지 않고 총 90~120분의 긴 여정을 긴장감 속에 완주하도록 UI/UX 템포를 수학적으로 안배합니다.
+120턴(2000년 1월 ~ 2009년 12월) 완결형 대전략 세션 규칙에 따라, 플레이어가 지루함을 느끼지 않고 약 2시간(턴당 60~75초 × 120턴)의 긴 여정을 긴장감 속에 완주하도록 UI/UX 템포를 수학적으로 안배합니다.
 
 ### 6.1 4막 극적 긴장 곡선 (4-Act Tension Arc)
 
 ```mermaid
 xychart-beta
     title "120턴 4막 시각/음향 긴장도 추이 (Visual & Audio Tension Level)"
-    x-axis ["Turn 1", "Turn 20", "Turn 40", "Turn 60", "Turn 80", "Turn 100", "Turn 120"]
+    x-axis ["T1 (1막 시작)", "T36 (1막 끝)", "T72 (2막 끝)", "T104 (3막 끝)", "T120 (4막 끝)"]
     y-axis "Tension Index (0 - 100)" 0 --> 100
-    line [25, 45, 60, 68, 88, 95, 70]
+    line [25, 45, 68, 95, 70]
 ```
 
-1. **[1막: 1~30턴] 밀레니엄 여명 & 체제 정비 (2000~2002)**:
+1. **[1막: T1~36] 밀레니엄 여명 & 체제 정비 (2000.01~2002.12)**:
    - *긴장 지수*: 20 ~ 45
    - *주요 테마*: Y2K 사후 수습, 닷컴 거품 붕괴, 남북정상회담, 9·11 테러의 충격.
    - *UI/오디오 룩*: 차분한 슬레이트 네이비 중심, 60 BPM 심장박동, 정적 정세 분석.
-2. **[2막: 31~70턴] 전선 확장 & 세력 경쟁 (2002~2005)**:
+2. **[2막: T37~72] 전선 확장 & 세력 경쟁 (2003.01~2005.12)**:
    - *긴장 지수*: 45 ~ 68
-   - *주요 테마*: 테러와의 전쟁, 이라크 침공, 중국의 폭발적 산업화, 4G 이동통신 및 첨단 군 현대화.
+   - *주요 테마*: 테러와의 전쟁, 이라크 침공, 중국의 폭발적 산업화, 첨단 군 현대화.
    - *UI/오디오 룩*: 앰버 경고 빈도 증가, 72~88 BPM, 국지적 군사 충돌 모달 발생.
-3. **[3막: 71~100턴] 대위기 & 체제 시험 (2006~2008)**:
+3. **[3막: T73~104] 대위기 & 체제 시험 (2006.01~2008.08)**:
    - *긴장 지수*: 68 ~ 95 (세션 최고조)
-   - *주요 테마*: 서브프라임 모기지 사태, 글로벌 금융위기, 2차 북핵 위기, 신냉전의 태동.
+   - *주요 테마*: 원자재 슈퍼사이클, 북핵 실험(2006), 서브프라임 모기지 사태(2007), 신냉전의 태동.
    - *UI/오디오 룩*: 앰버 & 레드 스트로브 점멸 빈발, 108~130 BPM 메트로놈, 비상 국가부도 경보.
-4. **[4막: 101~120턴] 최종 결전 & 10년 통치 총결산 (2008~2009)**:
+4. **[4막: T105~120] 최종 결전 & 10년 통치 총결산 (2008.09~2009.12)**:
    - *긴장 지수*: 95 → 엔딩 결산
-   - *주요 테마*: G20 체제 개막, 국가 패권 확정, 최종 10년 통치 평가서 수여.
+   - *주요 테마*: 리먼 사태발 글로벌 금융위기, G20 체제 개막, 국가 패권 확정, 최종 10년 통치 평가서 수여.
    - *UI/오디오 룩*: 차분하고 웅장한 금빛 승리/패배 브리핑, 최종 국정 성적표(S~F 등급) 공개.
 
 ### 6.2 턴당 60~75초 마이크로 인터랙션 타임라인
@@ -1311,13 +1341,14 @@ app/src/main/
 │       ├── event_2000_03_dotcom.webp
 │       └── event_2001_09_terror.webp
 └── res/
-    ├── raw/                          # 절차적 합성 사운드 WAV 에셋 (16-bit 44.1kHz)
-    │   ├── sfx_red_alert_klaxon.wav
-    │   ├── sfx_teletype_key.wav
-    │   ├── sfx_radio_chirp.wav
-    │   ├── sfx_stamp_thud.wav
-    │   ├── sfx_sonar_ping.wav
-    │   └── bgm_bunker_ambient_drone.wav
+    ├── raw/                          # 절차적 합성 사운드 WAV (16-bit 44.1kHz mono)
+    │   │                             # 원본: assets/audio/sfx/ ← scripts/generate_sfx.py (stdlib 전용)
+    │   ├── alert_klaxon.wav
+    │   ├── radar_ping.wav
+    │   ├── teletype_key.wav
+    │   ├── radio_chirp.wav
+    │   ├── classified_stamp.wav
+    │   └── bunker_ambient.wav
     └── values/
         └── colors.xml                # 상황실 컬러 토큰 정의
 ```
@@ -1328,6 +1359,6 @@ app/src/main/
 - [x] **16:9 와이드 비주얼 배너**: `image_asset_path` 기반 WebP 규격 및 3단계 Fallback(고유→카테고리→프로시저럴 레이더) 확립.
 - [x] **화면 틴트 & 플래시**: 정상, 경제 위기, DEFCON 1 비상사태 간 실시간 반응형 맥동 애니메이션 명세.
 - [x] **타자기 스트리밍**: 22ms 글자 스트리밍, 구두점 지연, 깜빡이는 블록 커서, 원터치 즉시 스킵 인터랙션 구현.
-- [x] **무비용 오디오 파이프라인**: 외부 라이선스 없는 완전 무료 Python `scipy.io.wavfile` 기반 신디사이저 코드 및 군용 라디오 DSP 필터 수록.
+- [x] **무비용 오디오 파이프라인**: 외부 라이선스 없는 Python 표준 라이브러리(`wave`/`struct`/`math`) 전용 신디사이저(`scripts/generate_sfx.py`)로 6종 WAV 생성 완료. 군용 라디오 DSP 필터·30초 바이노럴 드론은 *planned (not yet generated)*.
 - [x] **4대 메인 뷰 완성**: 국가 대시보드, 기밀 보고서, 위기 모달, 국무회의 콘솔 와이어프레임 및 실기 Compose 코드 제공.
-- [x] **120턴 2시간 페이싱**: 4막 드라마틱 텐션 커브, 턴당 60~75초 타임라인, 물리적 햅틱 피드백 스펙 동기화.
+- [x] **120턴 2시간 페이싱**: 4막(T1~36 / T37~72 / T73~104 / T105~120) 드라마틱 텐션 커브, 턴당 60~75초 타임라인, 물리적 햅틱 피드백 스펙 동기화.

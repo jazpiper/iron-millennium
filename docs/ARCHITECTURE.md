@@ -70,7 +70,7 @@ graph TB
     end
 
     subgraph Storage_Layer ["Data & Persistence Layer (:core:database)"]
-        RoomDB[("Room Database<br/>- 세이브 슬롯 (120턴 진행 상태)<br/>- 500+ 정밀 역사 이벤트<br/>- 테크 트리 및 유닛 정의")]
+        RoomDB[("Room Database<br/>- 세이브 슬롯 (120턴 진행 상태)<br/>- 180개 사전 베이킹 이벤트<br/>(고정 역사 60 + 국가 고유 60 + 조건부 범용 60)<br/>- 테크 트리 및 유닛 정의")]
         Prefs[("DataStore<br/>- 디바이스 하드웨어 프로파일 및 환경설정")]
     end
 
@@ -185,7 +185,7 @@ sequenceDiagram
 
 ```
 iron-millennium/
-├── docs/                                  # 시스템 정본 설계 문서 (11개 정본)
+├── docs/                                  # 시스템 정본 설계 문서 (12개 정본)
 │   ├── GDD.md                             # 게임 디자인 & 120턴 4막 구조
 │   ├── SIMULATION_FORMULAS.md             # 거시경제 & 수치 시뮬레이션 공식
 │   ├── MILITARY_AND_WARFARE.md            # 란체스터 전투 & 부대 편제
@@ -196,6 +196,7 @@ iron-millennium/
 │   ├── DATA_SCHEMA.md                     # JSON 및 불변 데이터 모델 스키마
 │   ├── DATABASE_SCHEMA.md                 # Room SQLite 영속성 엔티티 스키마
 │   ├── HISTORICAL_SCENARIOS_2003_2009.md  # 10년 역사 시나리오 데이터
+│   ├── CONTENT_PLAN.md                    # 180개 사전 베이킹 이벤트 콘텐츠 계획 (60+60+60)
 │   └── UI_UX_SPEC.md                      # 기밀 벙커 HUD & CRT 셰이더 테마
 ├── app/                                   # 메인 안드로이드 애플리케이션 모듈
 ├── core/
@@ -215,7 +216,7 @@ iron-millennium/
 │   │   │   ├── TurnPreGenerationQueue.kt  # 0ms 체감 선행 생성 큐
 │   │   │   └── ThermalMemoryMonitor.kt    # 발열/LMK 실시간 모니터
 │   │   └── prompt/                        # 초압축 프롬프트 & 스냅샷 빌더
-│   └── database/                          # SQLite Room DB (세이브 & 500+ 이벤트)
+│   └── database/                          # SQLite Room DB (세이브 & 180개 이벤트, docs/CONTENT_PLAN.md)
 └── feature/
     ├── dashboard/                         # 국가 종합 대시보드 화면
     ├── report/                            # 월간 기밀 정세 보고서 화면

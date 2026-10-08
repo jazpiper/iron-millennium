@@ -24,3 +24,9 @@ Detailed design documents and specifications are located in the `docs/` director
 - [Room SQLite Database & Persistence Specification](docs/DATABASE_SCHEMA.md)
 - [Military Formations, Warfare Doctrine & Tactical Resolution](docs/MILITARY_AND_WARFARE.md)
 - [2003–2009 Historical & Alternative-History Master Scenarios](docs/HISTORICAL_SCENARIOS_2003_2009.md)
+- [Content Budget, Nation Scenarios & Asset Manifest](docs/CONTENT_PLAN.md)
+- [Player Experience, Onboarding, Accessibility & Content Policy](docs/PLAYER_EXPERIENCE.md)
+- [World AI, Deterministic NPC Geopolitics, Diplomacy & Intelligence](docs/WORLD_AI_DIPLOMACY_INTEL.md)
+
+## Automated Balance Verification
+- [Standalone Game Balance Verification Suite (`TEST_READY.md`)](TEST_READY.md): 120-turn simulation engine verifying economic, military, stability, and deterrence mechanics across 3 player archetypes. Run via `python3 scripts/verify_game_balance.py`.

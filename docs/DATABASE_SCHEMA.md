@@ -236,7 +236,7 @@ CREATE TABLE IF NOT EXISTS turn_histories (
 
 CREATE INDEX IF NOT EXISTS idx_turn_histories_slot_turn ON turn_histories(slot_id, turn_number DESC);
 
--- 5. 500+ 역사/돌발 위기 사전 적재 마스터 테이블
+-- 5. 역사/돌발 위기 사전 적재 마스터 테이블 (180개 = 고정 역사 60 + 국가 고유 60 + 조건부 범용 60, docs/CONTENT_PLAN.md)
 CREATE TABLE IF NOT EXISTS historical_events (
     event_id TEXT PRIMARY KEY NOT NULL,
     trigger_year INTEGER NOT NULL,
@@ -612,9 +612,9 @@ data class TurnHistoryEntity(
 
 ---
 
-### 4.4 `HistoricalEventEntity.kt` (500+ 역사/가상 위기 사전 적재 엔티티)
+### 4.4 `HistoricalEventEntity.kt` (180개 역사/가상 위기 사전 적재 엔티티)
 
-앱 번들 에셋(`assets/events/`)에서 DB 생성 시 초기 인덱싱되는 500여 개 역사적 이벤트 마스터 테이블입니다.
+앱 번들 에셋(`assets/events/`)에서 DB 생성 시 초기 인덱싱되는 **총 180개** 사전 베이킹 이벤트 마스터 테이블입니다 — 고정 역사 이벤트 60 + 국가 고유 이벤트 60(10개국 × 6) + 조건부 범용 풀 60. 콘텐츠 목록·분배 기준은 [CONTENT_PLAN.md](CONTENT_PLAN.md)를 정본으로 따릅니다.
 
 ```kotlin
 package com.ironmillennium.core.database.entity
@@ -1246,7 +1246,7 @@ interface HistoricalEventDao {
     suspend fun getEventById(eventId: String): HistoricalEventEntity?
 
     /**
-     * 앱 최초 설치 시 500+ 에셋 JSON에서 대량 벌크 인서트.
+     * 앱 최초 설치 시 180개 이벤트 에셋 JSON에서 대량 벌크 인서트 (docs/CONTENT_PLAN.md).
      */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(events: List<HistoricalEventEntity>)
@@ -1859,12 +1859,15 @@ object DatabaseSeeder {
         val target_country: String? = null
     )
 
+    // Canonical pre-baked content: 60 fixed historical + 60 nation-unique + 60 conditional generic (docs/CONTENT_PLAN.md)
+    private const val EXPECTED_EVENT_COUNT = 180
+
     /**
      * assets/events/ 디렉터리의 모든 JSON 파일을 읽어 HistoricalEventEntity로 벌크 적재.
      */
     suspend fun seedHistoricalEvents(context: Context, eventDao: HistoricalEventDao) {
         val existingCount = eventDao.getEventCount()
-        if (existingCount >= 500) {
+        if (existingCount >= EXPECTED_EVENT_COUNT) {
             Log.d(TAG, "Historical events already seeded: $existingCount items.")
             return
         }
@@ -1914,7 +1917,7 @@ object DatabaseSeeder {
 | :--- | :---: | :---: | :--- |
 | **턴 전환 트랜잭션 커밋** | **< 15 ms** | ~4.2 ms | WAL 모드 + 단일 배치 @Transaction + 8MB 메모리 캐시 |
 | **대시보드 상태 Flow 방출** | **< 5 ms** | ~1.1 ms | 변경된 Entity만 Invalidation + 불변 객체 메모리 공유 |
-| **500+ 이벤트 초기 시딩** | **< 800 ms** | ~320 ms | Room `insertAll` 배치 실행 + 백그라운드 코루틴 비동기 처리 |
+| **180개 이벤트 초기 시딩** | **< 300 ms** | ~120 ms | Room `insertAll` 배치 실행 + 백그라운드 코루틴 비동기 처리 |
 | **세이브 슬롯 전체 로드** | **< 20 ms** | ~6.5 ms | `@Embedded` + `@Relation`을 통한 원샷 Fetch |
 | **세이브 파일 내보내기/가져오기** | **< 150 ms** | ~55 ms | `GZIPOutputStream` 스트리밍 압축 (평균 번들 크기 < 120KB) |
 | **최대 10년(120턴) DB 크기** | **< 15 MB** | ~6.8 MB | 히스토리 텍스트 압축, 불필요한 로그 주기적 Vacuum |
