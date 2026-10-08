@@ -16,3 +16,4 @@ Detailed design documents and specifications are located in the `docs/` director
 - [Game Design Document (GDD)](docs/GDD.md)
 - [System Architecture](docs/ARCHITECTURE.md)
 - [Data Models & Schema Contract](docs/DATA_SCHEMA.md)
+- [Technology Tree Specification](docs/TECH_TREE.md)
