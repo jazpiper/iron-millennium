@@ -11,6 +11,7 @@ import com.ironmillennium.core.ai.model.SuggestedAction
 import com.ironmillennium.core.ai.model.TurnNarrativeReport
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 /**
@@ -21,12 +22,11 @@ import java.util.regex.Pattern
 object JsonGuardFallbackParser {
 
     private val MARKDOWN_CODE_BLOCK_PATTERN = Pattern.compile("```(?:json)?\\s*([\\s\\S]*?)\\s*```")
-    private val WORLD_NEWS_PATTERN = Pattern.compile("\"world_news\"\\s*:\\s*\"((?:\\\\\"|[^\"])*)\"")
-    private val PREV_EVAL_PATTERN = Pattern.compile("\"previous_turn_evaluation\"\\s*:\\s*\"((?:\\\\\"|[^\"])*)\"")
-    private val BETRAYAL_ALERT_PATTERN = Pattern.compile("\"betrayal_alert\"\\s*:\\s*\"((?:\\\\\"|[^\"])*)\"")
-    private val CRISIS_BLOCK_PATTERN = Pattern.compile("\\{\\s*\"id\"\\s*:\\s*\"([^\"]+)\"[\\s\\S]*?\"title\"\\s*:\\s*\"((?:\\\\\"|[^\"])*)\"[\\s\\S]*?\"description\"\\s*:\\s*\"((?:\\\\\"|[^\"])*)\"[\\s\\S]*?\"category\"\\s*:\\s*\"([^\"]+)\"(?:[\\s\\S]*?\"is_black_swan\"\\s*:\\s*(true|false))?[\\s\\S]*?\"choices\"\\s*:\\s*\\[([\\s\\S]*?)(?:\\]\\s*\\}|(?=\\{\\s*\"id\")|$)")
-    private val CHOICE_ITEM_PATTERN = Pattern.compile("\\{\\s*\"choice_id\"\\s*:\\s*\"([^\"]+)\"[\\s\\S]*?\"label\"\\s*:\\s*\"((?:\\\\\"|[^\"])*)\"[\\s\\S]*?\"expected_impact\"\\s*:\\s*\"((?:\\\\\"|[^\"])*)\"(?:[\\s\\S]*?\"minister_quip\"\\s*:\\s*\"((?:\\\\\"|[^\"])*)\")?(?:[\\s\\S]*?\"state_modifiers\"\\s*:\\s*\\{([\\s\\S]*?)(?:\\}|(?=\\{\\s*\"choice_id\")|$))?")
-    private val SUGGESTED_ACTION_PATTERN = Pattern.compile("\\{\\s*\"category\"\\s*:\\s*\"([^\"]+)\"[\\s\\S]*?\"action_text\"\\s*:\\s*\"((?:\\\\\"|[^\"])*)\"\\s*\\}?")
+    private val MARKDOWN_UNCLOSED_PATTERN = Pattern.compile("```(?:json)?\\s*([\\s\\S]*)")
+    private val WORLD_NEWS_PATTERN = Pattern.compile("\"world_news\"\\s*:\\s*\"((?:\\\\\"|[^\"])*?)(?:\"|(?=\\n\\s*\"|\\s*\\}|$))")
+    private val PREV_EVAL_PATTERN = Pattern.compile("\"previous_turn_evaluation\"\\s*:\\s*\"((?:\\\\\"|[^\"])*?)(?:\"|(?=\\n\\s*\"|\\s*\\}|$))")
+    private val BETRAYAL_ALERT_PATTERN = Pattern.compile("\"betrayal_alert\"\\s*:\\s*\"((?:\\\\\"|[^\"])*?)(?:\"|(?=\\n\\s*\"|\\s*\\}|$))")
+    private val SUGGESTED_ACTION_PATTERN = Pattern.compile("\\{\\s*\"category\"\\s*:\\s*\"([^\"]+)\"[\\s\\S]*?\"action_text\"\\s*:\\s*\"((?:\\\\\"|[^\"])*?)(?:\"|\\s*\\}|$)", Pattern.MULTILINE)
 
     fun createDefaultFallbackReport(
         news: String = "국제 정세가 긴박하게 전개되는 가운데 각국 정부는 비상 대응 체제를 유지하고 있습니다.",
@@ -77,7 +77,7 @@ object JsonGuardFallbackParser {
 
     /**
      * Main TurnNarrativeReport parsing and recovery entry point.
-     * 1. Strips markdown fences if present
+     * 1. Strips markdown fences if present (including unclosed blocks)
      * 2. Attempts strict JSON parsing
      * 3. Falls back to multi-regex field rescue
      * 4. Safe fallback return if all else fails
@@ -103,14 +103,24 @@ object JsonGuardFallbackParser {
 
     private fun stripMarkdown(input: String): String {
         val matcher = MARKDOWN_CODE_BLOCK_PATTERN.matcher(input)
-        return if (matcher.find()) matcher.group(1) ?: input else input
+        if (matcher.find()) {
+            return matcher.group(1) ?: input
+        }
+        val unclosedMatcher = MARKDOWN_UNCLOSED_PATTERN.matcher(input)
+        if (unclosedMatcher.find()) {
+            return unclosedMatcher.group(1) ?: input
+        }
+        return input
     }
 
     private fun parseStrictJson(jsonStr: String): TurnNarrativeReport {
         val obj = JSONObject(jsonStr)
         val worldNews = obj.getString("world_news")
         val prevEval = obj.getString("previous_turn_evaluation")
-        val betrayalAlert = if (obj.has("betrayal_alert") && !obj.isNull("betrayal_alert")) obj.optString("betrayal_alert", null) else null
+        val betrayalAlert = if (obj.has("betrayal_alert") && !obj.isNull("betrayal_alert")) {
+            val str = obj.optString("betrayal_alert")
+            if (str.equals("null", ignoreCase = true) || str.isBlank()) null else str
+        } else null
 
         val crises = mutableListOf<ActiveCrisis>()
         if (obj.has("active_crises")) {
@@ -123,15 +133,48 @@ object JsonGuardFallbackParser {
                     val choicesArr = cObj.getJSONArray("choices")
                     for (j in 0 until choicesArr.length()) {
                         val chObj = choicesArr.getJSONObject(j)
-                        val ministerQuip = if (chObj.has("minister_quip") && !chObj.isNull("minister_quip")) chObj.optString("minister_quip", null) else null
-                        val modifiers = if (chObj.has("state_modifiers")) {
+                        val ministerQuip = if (chObj.has("minister_quip") && !chObj.isNull("minister_quip")) {
+                            val qStr = chObj.optString("minister_quip")
+                            if (qStr.equals("null", ignoreCase = true) || qStr.isBlank()) null else qStr
+                        } else null
+                        val modifiers = if (chObj.has("state_modifiers") && !chObj.isNull("state_modifiers")) {
                             val mObj = chObj.getJSONObject("state_modifiers")
+                            val eventFlags = if (mObj.has("event_flags") && !mObj.isNull("event_flags")) {
+                                val fArr = mObj.getJSONArray("event_flags")
+                                (0 until fArr.length()).map { fArr.getString(it) }
+                            } else null
+
+                            val dipRelDelta = if (mObj.has("diplomacy_relation_delta") && !mObj.isNull("diplomacy_relation_delta")) {
+                                val dObj = mObj.getJSONObject("diplomacy_relation_delta")
+                                val map = mutableMapOf<String, Int>()
+                                val keys = dObj.keys()
+                                while (keys.hasNext()) {
+                                    val k = keys.next()
+                                    map[k] = dObj.getInt(k)
+                                }
+                                map
+                            } else null
+
+                            val resDeltas = if (mObj.has("resource_deltas") && !mObj.isNull("resource_deltas")) {
+                                val rObj = mObj.getJSONObject("resource_deltas")
+                                val map = mutableMapOf<String, Int>()
+                                val keys = rObj.keys()
+                                while (keys.hasNext()) {
+                                    val k = keys.next()
+                                    map[k] = rObj.getInt(k)
+                                }
+                                map
+                            } else null
+
                             StateModifiers(
                                 stabilityDelta = mObj.optInt("stability_delta", 0),
                                 moneyDelta = mObj.optDouble("money_delta", 0.0),
                                 politicalPowerDelta = mObj.optInt("political_power_delta", 0),
-                                militaryReadinessDelta = if (mObj.has("military_readiness_delta")) mObj.getInt("military_readiness_delta") else null,
-                                casualtyCount = if (mObj.has("casualty_count")) mObj.getInt("casualty_count") else null
+                                militaryReadinessDelta = if (mObj.has("military_readiness_delta") && !mObj.isNull("military_readiness_delta")) mObj.getInt("military_readiness_delta") else null,
+                                casualtyCount = if (mObj.has("casualty_count") && !mObj.isNull("casualty_count")) mObj.getInt("casualty_count") else null,
+                                eventFlags = eventFlags,
+                                diplomacyRelationDelta = dipRelDelta,
+                                resourceDeltas = resDeltas
                             )
                         } else null
 
@@ -193,30 +236,47 @@ object JsonGuardFallbackParser {
 
         // 3. betrayal_alert rescue
         val betrayalMatcher = BETRAYAL_ALERT_PATTERN.matcher(raw)
-        val betrayalAlert = if (betrayalMatcher.find()) unescapeJsonString(betrayalMatcher.group(1)) else fallback.betrayalAlert
+        val betrayalAlert = if (betrayalMatcher.find()) {
+            val s = unescapeJsonString(betrayalMatcher.group(1))
+            if (s.equals("null", ignoreCase = true) || s.isBlank()) null else s
+        } else fallback.betrayalAlert
 
-        // 4. active_crises rescue
+        // 4. active_crises rescue with independent field search (immune to key ordering differences)
         val crises = mutableListOf<ActiveCrisis>()
-        val crisisMatcher = CRISIS_BLOCK_PATTERN.matcher(raw)
-        while (crisisMatcher.find()) {
-            val id = crisisMatcher.group(1) ?: "crisis_salvaged"
-            val title = unescapeJsonString(crisisMatcher.group(2) ?: "정세 긴급 현안")
-            val desc = unescapeJsonString(crisisMatcher.group(3) ?: "현장 보고가 집계 중입니다.")
-            val cat = crisisMatcher.group(4) ?: "정치"
-            val isBlackSwan = crisisMatcher.group(5)?.toBoolean()
-            val rawChoices = crisisMatcher.group(6) ?: ""
+        val crisisBlockMatcher = Pattern.compile("\\{\\s*\"id\"\\s*:\\s*\"([^\"]+)\"([\\s\\S]*?)(?=(?:\\{\\s*\"id\"\\s*:)|(?:\\]\\s*\\})|(?:\\]\\s*,\\s*\"suggested_actions\")|$)").matcher(raw)
 
+        while (crisisBlockMatcher.find()) {
+            val id = crisisBlockMatcher.group(1)
+            val blockBody = crisisBlockMatcher.group(2) ?: ""
+
+            val titleMatcher = Pattern.compile("\"title\"\\s*:\\s*\"((?:\\\\\"|[^\"])*?)(?:\"|$)").matcher(blockBody)
+            val descMatcher = Pattern.compile("\"description\"\\s*:\\s*\"((?:\\\\\"|[^\"])*?)(?:\"|$)").matcher(blockBody)
+            val catMatcher = Pattern.compile("\"category\"\\s*:\\s*\"([^\"]+)\"").matcher(blockBody)
+            val bsMatcher = Pattern.compile("\"is_black_swan\"\\s*:\\s*(true|false)").matcher(blockBody)
+
+            val title = if (titleMatcher.find()) unescapeJsonString(titleMatcher.group(1)) else "정세 긴급 현안"
+            val desc = if (descMatcher.find()) unescapeJsonString(descMatcher.group(1)) else "현장 보고가 집계 중입니다."
+            val cat = if (catMatcher.find()) catMatcher.group(1) else "정치"
+            val isBlackSwan = if (bsMatcher.find()) bsMatcher.group(1).toBoolean() else null
+
+            // Choices extraction
             val choices = mutableListOf<CrisisChoice>()
-            val choiceMatcher = CHOICE_ITEM_PATTERN.matcher(rawChoices)
-            while (choiceMatcher.find()) {
-                val cId = choiceMatcher.group(1) ?: "opt_default"
-                val label = unescapeJsonString(choiceMatcher.group(2) ?: "현상 유지")
-                val impact = unescapeJsonString(choiceMatcher.group(3) ?: "추가 사태를 관망합니다.")
-                val rawQuip = choiceMatcher.group(4)
-                val ministerQuip = if (!rawQuip.isNullOrBlank()) unescapeJsonString(rawQuip) else null
-                val rawMods = choiceMatcher.group(5)
+            val choiceBlockMatcher = Pattern.compile("\\{\\s*\"choice_id\"\\s*:\\s*\"([^\"]+)\"([\\s\\S]*?)(?=(?:\\{\\s*\"choice_id\"\\s*:)|(?:\\]\\s*\\})|(?:\\]\\s*,)|$)").matcher(blockBody)
 
-                val mods = parseModifiersFromRaw(rawMods)
+            while (choiceBlockMatcher.find()) {
+                val cId = choiceBlockMatcher.group(1)
+                val cBody = choiceBlockMatcher.group(2) ?: ""
+
+                val labelMatcher = Pattern.compile("\"label\"\\s*:\\s*\"((?:\\\\\"|[^\"])*?)(?:\"|$)").matcher(cBody)
+                val impactMatcher = Pattern.compile("\"expected_impact\"\\s*:\\s*\"((?:\\\\\"|[^\"])*?)(?:\"|$)").matcher(cBody)
+                val quipMatcher = Pattern.compile("\"minister_quip\"\\s*:\\s*\"((?:\\\\\"|[^\"])*?)(?:\"|$)").matcher(cBody)
+
+                val label = if (labelMatcher.find()) unescapeJsonString(labelMatcher.group(1)) else "현상 유지"
+                val impact = if (impactMatcher.find()) unescapeJsonString(impactMatcher.group(1)) else "추가 사태를 관망합니다."
+                val rawQuip = if (quipMatcher.find()) unescapeJsonString(quipMatcher.group(1)) else null
+                val ministerQuip = if (rawQuip.isNullOrBlank() || rawQuip.equals("null", ignoreCase = true)) null else rawQuip
+
+                val mods = parseModifiersFromRaw(cBody)
                 choices.add(CrisisChoice(cId, label, impact, ministerQuip, mods))
             }
 
@@ -249,7 +309,7 @@ object JsonGuardFallbackParser {
     }
 
     private fun parseModifiersFromRaw(rawMods: String?): StateModifiers? {
-        if (rawMods.isNullOrBlank()) return null
+        if (rawMods.isNullOrBlank() || !rawMods.contains("state_modifiers")) return null
         return try {
             val stab = extractNumber("\"stability_delta\"\\s*:\\s*(-?\\d+)", rawMods)?.toInt() ?: 0
             val money = extractNumber("\"money_delta\"\\s*:\\s*(-?[\\d\\.]+)", rawMods)?.toDouble() ?: 0.0
@@ -276,11 +336,27 @@ object JsonGuardFallbackParser {
 
     private fun unescapeJsonString(s: String?): String {
         if (s == null) return ""
-        return s.replace("\\\"", "\"")
+        var text = s.replace("\\\"", "\"")
             .replace("\\n", "\n")
             .replace("\\r", "\r")
             .replace("\\t", "\t")
             .replace("\\\\", "\\")
+
+        // Decode \\uXXXX unicode escapes
+        val unicodePattern = Pattern.compile("\\\\u([0-9a-fA-F]{4})")
+        val matcher = unicodePattern.matcher(text)
+        val sb = StringBuffer()
+        while (matcher.find()) {
+            val hex = matcher.group(1)
+            val charCode = hex.toInt(16)
+            matcher.appendReplacement(sb, Matcher.quoteReplacement(charCode.toChar().toString()))
+        }
+        matcher.appendTail(sb)
+        text = sb.toString()
+
+        // Clean up any trailing incomplete \\u escape at end of truncated string
+        text = text.replace(Regex("\\\\u[0-9a-fA-F]{0,3}$"), "")
+        return text
     }
 
     /**
@@ -307,7 +383,7 @@ object JsonGuardFallbackParser {
             }
 
             var imm = ImmediateModifiers()
-            if (obj.has("immediate_modifiers")) {
+            if (obj.has("immediate_modifiers") && !obj.isNull("immediate_modifiers")) {
                 val mObj = obj.getJSONObject("immediate_modifiers")
                 imm = ImmediateModifiers(
                     stabilityDelta = mObj.optInt("stability_delta", 0),
@@ -325,8 +401,8 @@ object JsonGuardFallbackParser {
 
     private fun recoverCommandViaRegex(raw: String): CommandInterpretationResult {
         val dispPattern = Pattern.compile("\"disposition\"\\s*:\\s*\"([^\"]+)\"")
-        val titlePattern = Pattern.compile("\"minister_title\"\\s*:\\s*\"((?:\\\\\"|[^\"])*)\"")
-        val reportPattern = Pattern.compile("\"official_report\"\\s*:\\s*\"((?:\\\\\"|[^\"])*)\"")
+        val titlePattern = Pattern.compile("\"minister_title\"\\s*:\\s*\"((?:\\\\\"|[^\"])*?)(?:\"|$)")
+        val reportPattern = Pattern.compile("\"official_report\"\\s*:\\s*\"((?:\\\\\"|[^\"])*?)(?:\"|$)")
 
         val dispMatcher = dispPattern.matcher(raw)
         val titleMatcher = titlePattern.matcher(raw)
@@ -342,10 +418,31 @@ object JsonGuardFallbackParser {
         val title = if (titleMatcher.find()) unescapeJsonString(titleMatcher.group(1)) else "관계부처 합동 실무위원회"
         val report = if (reportMatcher.find()) unescapeJsonString(reportMatcher.group(1)) else "명령 처리 결과 보고가 복구되었습니다."
 
+        // Attempt recovery of project_conversion
+        var project: ProjectConversion? = null
+        val pNameMatcher = Pattern.compile("\"project_name\"\\s*:\\s*\"((?:\\\\\"|[^\"])*?)(?:\"|$)").matcher(raw)
+        if (pNameMatcher.find()) {
+            val pName = unescapeJsonString(pNameMatcher.group(1))
+            if (pName.isNotBlank() && !pName.equals("null", ignoreCase = true)) {
+                val duration = extractNumber("\"duration_months\"\\s*:\\s*(\\d+)", raw)?.toInt() ?: 60
+                val cost = extractNumber("\"monthly_cost\"\\s*:\\s*([\\d\\.]+)", raw)?.toDouble() ?: 45000000.0
+                val tier = extractNumber("\"required_tech_tier\"\\s*:\\s*(\\d+)", raw)?.toInt() ?: 2
+                project = ProjectConversion(pName, duration, cost, tier)
+            }
+        }
+
+        // Attempt recovery of immediate_modifiers
+        val stab = extractNumber("\"stability_delta\"\\s*:\\s*(-?\\d+)", raw)?.toInt() ?: 0
+        val money = extractNumber("\"money_delta\"\\s*:\\s*(-?[\\d\\.]+)", raw)?.toDouble() ?: 0.0
+        val pp = extractNumber("\"political_power_delta\"\\s*:\\s*(-?\\d+)", raw)?.toInt() ?: 0
+        val imm = ImmediateModifiers(stab, money, pp)
+
         return CommandInterpretationResult(
             disposition = disposition,
             ministerTitle = title,
-            officialReport = report
+            officialReport = report,
+            projectConversion = project,
+            immediateModifiers = imm
         )
     }
 }

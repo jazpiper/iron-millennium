@@ -493,19 +493,37 @@ class GameStateRepository(
         updatedNations: List<NationStateRecord>,
         updatedCabinet: List<CabinetMinisterRecord>,
         updatedTech: List<TechProgressRecord>,
-        turnHistory: TurnHistoryRecord
+        turnHistory: TurnHistoryRecord,
+        updatedEventFlags: List<String>? = null
     ) {
         val prev = connection.autoCommit
         connection.autoCommit = false
         try {
-            // 1. Advance turn metadata
-            val updateMetaSql = "UPDATE save_games SET current_year = ?, current_month = ?, current_turn = ?, updated_at = ? WHERE slot_id = ?"
+            // 1. Advance turn metadata & merge event flags
+            val currentFlagsJson = connection.prepareStatement("SELECT event_flags_json FROM save_games WHERE slot_id = ?").use { ps ->
+                ps.setInt(1, slotId)
+                ps.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else "[]" }
+            }
+            val flagSet = mutableSetOf<String>()
+            try {
+                val fArr = JSONArray(currentFlagsJson)
+                for (i in 0 until fArr.length()) flagSet.add(fArr.getString(i))
+            } catch (_: Exception) {}
+            if (updatedEventFlags != null) {
+                flagSet.addAll(updatedEventFlags)
+            } else {
+                flagSet.addAll(turnHistory.eventFlags)
+            }
+            val newFlagsJson = JSONArray(flagSet.toList()).toString()
+
+            val updateMetaSql = "UPDATE save_games SET current_year = ?, current_month = ?, current_turn = ?, event_flags_json = ?, updated_at = ? WHERE slot_id = ?"
             connection.prepareStatement(updateMetaSql).use { ps ->
                 ps.setInt(1, nextYear)
                 ps.setInt(2, nextMonth)
                 ps.setInt(3, nextTurn)
-                ps.setLong(4, System.currentTimeMillis())
-                ps.setInt(5, slotId)
+                ps.setString(4, newFlagsJson)
+                ps.setLong(5, System.currentTimeMillis())
+                ps.setInt(6, slotId)
                 ps.executeUpdate()
             }
 
@@ -593,8 +611,8 @@ class GameStateRepository(
             INSERT OR REPLACE INTO historical_events (
                 event_id, trigger_year, trigger_month, target_country, category,
                 title, description, choices_json, image_asset_path,
-                image_fallback_key, sfx_cue, is_deterministic
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                image_fallback_key, sfx_cue, is_deterministic, precondition_expression
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """.trimIndent()
 
         val prev = connection.autoCommit
@@ -614,6 +632,21 @@ class GameStateRepository(
                     ps.setString(10, ev.imageFallbackKey)
                     ps.setString(11, ev.sfxCue)
                     ps.setInt(12, if (ev.isDeterministic) 1 else 0)
+
+                    val preExprJson = when {
+                        ev.trigger.requiredFlags.isNotEmpty() || ev.isBlackSwan -> {
+                            val pObj = JSONObject()
+                            if (ev.trigger.requiredFlags.isNotEmpty()) {
+                                pObj.put("required_flags", JSONArray(ev.trigger.requiredFlags))
+                            }
+                            if (ev.isBlackSwan) {
+                                pObj.put("is_black_swan", true)
+                            }
+                            pObj.toString()
+                        }
+                        else -> null
+                    }
+                    if (preExprJson != null) ps.setString(13, preExprJson) else ps.setNull(13, java.sql.Types.VARCHAR)
                     ps.addBatch()
                 }
                 ps.executeBatch()
@@ -670,6 +703,33 @@ class GameStateRepository(
         return list
     }
 
+    fun queryConditionalGenericEventsFromDb(): List<HistoricalEvent> {
+        val list = mutableListOf<HistoricalEvent>()
+        val sql = "SELECT * FROM historical_events WHERE trigger_year IS NULL AND trigger_month IS NULL AND target_country IS NULL"
+        connection.createStatement().use { stmt ->
+            stmt.executeQuery(sql).use { rs ->
+                while (rs.next()) {
+                    list.add(readHistoricalEventFromDb(rs))
+                }
+            }
+        }
+        return list
+    }
+
+    fun queryNationUniqueEventsFromDb(nationId: String): List<HistoricalEvent> {
+        val list = mutableListOf<HistoricalEvent>()
+        val sql = "SELECT * FROM historical_events WHERE target_country = ?"
+        connection.prepareStatement(sql).use { ps ->
+            ps.setString(1, nationId)
+            ps.executeQuery().use { rs ->
+                while (rs.next()) {
+                    list.add(readHistoricalEventFromDb(rs))
+                }
+            }
+        }
+        return list
+    }
+
     private fun readHistoricalEventFromDb(rs: ResultSet): HistoricalEvent {
         val eventId = rs.getString("event_id")
         val y = rs.getInt("trigger_year").let { if (rs.wasNull()) null else it }
@@ -684,18 +744,39 @@ class GameStateRepository(
         val sfxCue = rs.getString("sfx_cue")
         val isDet = rs.getInt("is_deterministic") == 1
 
+        val preExpr = rs.getString("precondition_expression")
+        var requiredFlags: List<String> = emptyList()
+        var isBlackSwan = false
+        if (!preExpr.isNullOrBlank()) {
+            try {
+                val trimmedExpr = preExpr.trim()
+                if (trimmedExpr.startsWith("{")) {
+                    val pObj = JSONObject(trimmedExpr)
+                    if (pObj.has("required_flags")) {
+                        val fArr = pObj.getJSONArray("required_flags")
+                        requiredFlags = (0 until fArr.length()).map { fArr.getString(it) }
+                    }
+                    isBlackSwan = pObj.optBoolean("is_black_swan", false)
+                } else if (trimmedExpr.startsWith("[")) {
+                    val fArr = JSONArray(trimmedExpr)
+                    requiredFlags = (0 until fArr.length()).map { fArr.getString(it) }
+                }
+            } catch (_: Exception) {}
+        }
+
         val choices = parseChoicesJson(choicesJson)
         return HistoricalEvent(
             id = eventId,
             title = title,
             description = desc,
             category = category,
-            trigger = EventTrigger(year = y, month = m, targetCountry = targetCountry),
+            trigger = EventTrigger(year = y, month = m, targetCountry = targetCountry, requiredFlags = requiredFlags),
             choices = choices,
             imageAssetPath = imageAssetPath,
             imageFallbackKey = imageFallbackKey,
             sfxCue = sfxCue,
-            isDeterministic = isDet
+            isDeterministic = isDet,
+            isBlackSwan = isBlackSwan
         )
     }
 

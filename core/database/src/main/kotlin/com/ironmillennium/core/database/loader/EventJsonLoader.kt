@@ -96,6 +96,7 @@ object EventJsonLoader {
             val imageFallbackKey = if (obj.has("image_fallback_key") && !obj.isNull("image_fallback_key")) obj.getString("image_fallback_key") else null
             val sfxCue = if (obj.has("sfx_cue") && !obj.isNull("sfx_cue")) obj.getString("sfx_cue") else null
             val isDeterministic = year != null && month != null
+            val isBlackSwan = obj.optBoolean("is_black_swan", false)
 
             events.add(
                 HistoricalEvent(
@@ -108,7 +109,8 @@ object EventJsonLoader {
                     imageAssetPath = imageAssetPath,
                     imageFallbackKey = imageFallbackKey,
                     sfxCue = sfxCue,
-                    isDeterministic = isDeterministic
+                    isDeterministic = isDeterministic,
+                    isBlackSwan = isBlackSwan
                 )
             )
         }

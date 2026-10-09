@@ -140,30 +140,53 @@ Guidelines:
      * Total is strictly bounded under 400 tokens.
      */
     fun buildSystemPrompt(state: PromptStateSnapshot): String {
-        val stateText = formatStateSnapshot(state)
-        val fullPrompt = """${persona.promptModifier}
+        var activeState = state
+        var currentPrompt = assemblePrompt(activeState)
+        var currentTokens = estimateTokenCount(currentPrompt)
 
-$BASE_SYSTEM_PROMPT
+        // Stage 1: Iteratively prune diplomatic dossier if present
+        if (currentTokens > HARD_TOKEN_CEILING && !activeState.diplomaticDossier.isNullOrBlank()) {
+            var dossier = activeState.diplomaticDossier!!
+            while (currentTokens > HARD_TOKEN_CEILING && dossier.length > 20) {
+                dossier = dossier.take((dossier.length * 0.7).toInt()) + "..."
+                activeState = activeState.copy(diplomaticDossier = dossier)
+                currentPrompt = assemblePrompt(activeState)
+                currentTokens = estimateTokenCount(currentPrompt)
+            }
+            if (currentTokens > HARD_TOKEN_CEILING) {
+                activeState = activeState.copy(diplomaticDossier = null)
+                currentPrompt = assemblePrompt(activeState)
+                currentTokens = estimateTokenCount(currentPrompt)
+            }
+        }
 
-$stateText"""
+        // Stage 2: Prune long player order if still exceeding ceiling
+        if (currentTokens > HARD_TOKEN_CEILING && activeState.lastPlayerOrder.length > 25) {
+            var order = activeState.lastPlayerOrder
+            while (currentTokens > HARD_TOKEN_CEILING && order.length > 15) {
+                order = order.take((order.length * 0.7).toInt()) + "..."
+                activeState = activeState.copy(lastPlayerOrder = order)
+                currentPrompt = assemblePrompt(activeState)
+                currentTokens = estimateTokenCount(currentPrompt)
+            }
+        }
 
-        var currentPrompt = fullPrompt
-        var currentTokens = estimateTokenCount(fullPrompt)
-
-        if (currentTokens > HARD_TOKEN_CEILING && !state.diplomaticDossier.isNullOrBlank()) {
-            // Trim dossier to fit inside budget
-            val excess = currentTokens - HARD_TOKEN_CEILING
-            val trimmedDossierLength = Math.max(10, state.diplomaticDossier.length - excess * 2)
-            val trimmedDossier = state.diplomaticDossier.take(trimmedDossierLength) + "..."
-            val prunedState = state.copy(diplomaticDossier = trimmedDossier)
-            currentPrompt = """${persona.promptModifier}
-
-$BASE_SYSTEM_PROMPT
-
-${formatStateSnapshot(prunedState)}"""
+        // Stage 3: Prune diplomatic relations if still exceeding ceiling
+        if (currentTokens > HARD_TOKEN_CEILING && activeState.diplomaticRelations.size > 3) {
+            val prunedDip = activeState.diplomaticRelations.entries.take(3).associate { it.key to it.value }
+            activeState = activeState.copy(diplomaticRelations = prunedDip)
+            currentPrompt = assemblePrompt(activeState)
         }
 
         return currentPrompt
+    }
+
+    private fun assemblePrompt(state: PromptStateSnapshot): String {
+        return """${persona.promptModifier}
+
+$BASE_SYSTEM_PROMPT
+
+${formatStateSnapshot(state)}"""
     }
 
     /**

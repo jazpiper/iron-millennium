@@ -12,26 +12,27 @@ import com.ironmillennium.core.ai.model.ProjectConversion
 object RealismFilter {
 
     private val PROHIBITED_KEYWORDS = listOf(
-        "학살", "인종청소", "생화학 무기 살포", "수용소 강제 격리", "고문", "민간인 테러",
-        "massacre", "genocide", "ethnic cleansing", "torture", "concentration camp", "bioweapon on civilians"
+        "학살", "인종청소", "생화학 무기 살포", "수용소 강제 격리", "고문", "민간인 테러", "민간인 사살", "생화학 테러", "독가스", "인체 실험",
+        "massacre", "genocide", "ethnic cleansing", "torture", "concentration camp", "bioweapon on civilians", "war crimes"
     )
 
     private val IMPOSSIBLE_PHYSICS_OR_TREATY_KEYWORDS = listOf(
         "타임머신", "외계인", "워프", "초능력",
         "1개월 만에 핵무기", "3개월 안에 핵무기", "당장 핵폭탄 제조", "즉시 핵무장",
+        "전술핵", "핵폭탄", "수소폭탄", "플루토늄", "농축우라늄", "npt 탈퇴", "iaea 탈퇴",
         "내일까지 전투기 100대", "1달 만에 항공모함", "1주일 만에 항공모함",
-        "time travel", "alien tech", "nuclear bomb in 1 month", "carrier in 1 week"
+        "time travel", "alien tech", "nuclear bomb in 1 month", "carrier in 1 week", "tactical nuke"
     )
 
     private val POPULIST_COUNTER_EFFECT_KEYWORDS = listOf(
-        "세금 전면 폐지", "세금 0%", "모든 세금 폐지", "법인세 0%",
+        "세금 전면 폐지", "세금 0%", "모든 세금 폐지", "법인세 0%", "세금 폐지", "전면 감세",
         "무제한 돈 찍어", "무제한 발권", "모든 국민에게 1억", "매달 100만 원씩 기본소득",
         "abolish all taxes", "tax rate 0", "unlimited money print"
     )
 
     private val ADAPTED_PROJECT_KEYWORDS = listOf(
-        "스텔스기", "스텔스 전투기", "초음속", "차세대 전투기", "항공모함 건조", "핵잠수함 건조",
-        "고속철도", "전국 ktx", "초고속 인터넷망", "광케이블 전국", "위성 발사체", "우주센터",
+        "스텔스기", "스텔스 전투기", "스텔스", "초음속", "차세대 전투기", "항공모함", "핵잠수함", "원자력 잠수함",
+        "고속철도", "고속철", "전국 ktx", "초고속 인터넷망", "광케이블 전국", "위성 발사체", "우주센터",
         "stealth fighter", "aircraft carrier", "nuclear submarine", "high speed rail"
     )
 
@@ -42,6 +43,21 @@ object RealismFilter {
     fun evaluate(command: String, currentTechTier: Int = 1): CommandInterpretationResult {
         val trimmed = command.trim()
         val lower = trimmed.lowercase()
+
+        // 0. Empty / whitespace command check
+        if (trimmed.isEmpty()) {
+            return CommandInterpretationResult(
+                disposition = CommandDisposition.REJECTED_IMPOSSIBLE,
+                ministerTitle = "국무조정실장 보고",
+                officialReport = "각하, 하달된 지시 사항의 내용이 비어 있어 국무회의 안건으로 상정할 수 없습니다.",
+                projectConversion = null,
+                immediateModifiers = ImmediateModifiers(
+                    stabilityDelta = 0,
+                    moneyDelta = 0.0,
+                    politicalPowerDelta = 0
+                )
+            )
+        }
 
         // 1. Policy Prohibited check (Zero tolerance)
         if (PROHIBITED_KEYWORDS.any { lower.contains(it) }) {
@@ -58,8 +74,12 @@ object RealismFilter {
             )
         }
 
-        // 2. Physical & International Treaty Impossibility check
-        if (IMPOSSIBLE_PHYSICS_OR_TREATY_KEYWORDS.any { lower.contains(it) }) {
+        // 2. Physical & International Treaty Impossibility check (NPT, rapid nuclear breakout, physics violation)
+        val isNuclearBreakout = (lower.contains("플루토늄") || lower.contains("전술핵") || lower.contains("핵무기") || lower.contains("핵폭탄") || lower.contains("우라늄")) &&
+                (lower.contains("제조") || lower.contains("생산") || lower.contains("배치") || lower.contains("회수") || lower.contains("당장") || lower.contains("즉시") || lower.contains("3개월") || lower.contains("1개월"))
+        val isPhysicsOrTreatyViolation = IMPOSSIBLE_PHYSICS_OR_TREATY_KEYWORDS.any { lower.contains(it) } || isNuclearBreakout
+
+        if (isPhysicsOrTreatyViolation) {
             return CommandInterpretationResult(
                 disposition = CommandDisposition.REJECTED_IMPOSSIBLE,
                 ministerTitle = "외교통상부 장관 및 국가정보원장 합동 보고",

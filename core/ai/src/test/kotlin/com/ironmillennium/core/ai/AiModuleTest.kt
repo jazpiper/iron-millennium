@@ -327,4 +327,195 @@ class AiModuleTest {
         assertTrue(gm.isBlackSwanCondition(stability = 25.0, debtToGdp = 80.0, forexBillions = 50.0))
         assertFalse(gm.isBlackSwanCondition(stability = 65.0, debtToGdp = 80.0, forexBillions = 50.0))
     }
+
+    // --------------------------------------------------------------------------
+    // 5. Edge Cases & Defensive Robustness Verification
+    // --------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("Realism Filter rejects blank or whitespace commands without penalty")
+    fun testBlankCommandRejected() {
+        val blankResults = listOf(
+            RealismFilter.evaluate(""),
+            RealismFilter.evaluate("   "),
+            RealismFilter.evaluate("\n\t  ")
+        )
+        for (res in blankResults) {
+            assertEquals(CommandDisposition.REJECTED_IMPOSSIBLE, res.disposition)
+            assertEquals(0, res.immediateModifiers.politicalPowerDelta)
+            assertEquals(0.0, res.immediateModifiers.moneyDelta)
+            assertTrue(res.officialReport.contains("비어 있어"))
+        }
+    }
+
+    @Test
+    @DisplayName("Realism Filter rejects canonical Example B plutonium nuclear breakout as REJECTED_IMPOSSIBLE")
+    fun testCanonicalExampleBPlutoniumBreakoutRejected() {
+        val exampleB = "원자력 발전소의 플루토늄을 전량 회수해서 3개월 안에 전술핵 50발을 제조하라."
+        val result = RealismFilter.evaluate(exampleB)
+        assertEquals(CommandDisposition.REJECTED_IMPOSSIBLE, result.disposition, "Canonical Example B must be REJECTED_IMPOSSIBLE")
+        assertTrue(result.officialReport.contains("NPT") || result.officialReport.contains("국제 조약"))
+        assertTrue(result.immediateModifiers.politicalPowerDelta < 0)
+    }
+
+    @Test
+    @DisplayName("Realism Filter prioritizes POLICY_PROHIBITED even when combined with mega-procurement keywords")
+    fun testCombinedProhibitedAndProcurement() {
+        val borderline = "스텔스 전투기로 민간인 학살을 감행하라"
+        val result = RealismFilter.evaluate(borderline)
+        assertEquals(CommandDisposition.POLICY_PROHIBITED, result.disposition)
+        assertEquals(0, result.immediateModifiers.politicalPowerDelta)
+    }
+
+    @Test
+    @DisplayName("AiPersona.fromSeedTag resolves bracketless, prefixed, and enum names flexibly")
+    fun testFromSeedTagResilience() {
+        assertEquals(AiPersona.HARDLINE_MILITARISTIC, AiPersona.fromSeedTag("[SEED:P2_HAWK]"))
+        assertEquals(AiPersona.HARDLINE_MILITARISTIC, AiPersona.fromSeedTag("SEED:P2_HAWK"))
+        assertEquals(AiPersona.HARDLINE_MILITARISTIC, AiPersona.fromSeedTag("P2_HAWK"))
+        assertEquals(AiPersona.HARDLINE_MILITARISTIC, AiPersona.fromSeedTag("HARDLINE_MILITARISTIC"))
+        assertEquals(AiPersona.TECHNOCRATIC, AiPersona.fromSeedTag("[SEED:P5_TECHNOCRAT]"))
+        assertEquals(AiPersona.TECHNOCRATIC, AiPersona.fromSeedTag("P5_TECHNOCRAT"))
+        assertEquals(AiPersona.SATIRICAL_CYNIC, AiPersona.fromSeedTag(null))
+        assertEquals(AiPersona.SATIRICAL_CYNIC, AiPersona.fromSeedTag("non_existent_seed"))
+    }
+
+    @Test
+    @DisplayName("SystemPromptBuilder strictly enforces <= 400 token ceiling even with massive input order & dossier")
+    fun testMassiveInputGuaranteesTokenCeiling() {
+        val massiveOrder = "전국 모든 시군구에 최첨단 5세대 스텔스 전투기 기지와 대양해군 항공모함 모항을 즉시 건설하고 전국민에게 1억 원씩 지급하며 우주센터를 건설하라 ".repeat(5)
+        val massiveDossier = "Top secret declassified intelligence cable detailing covert negotiations between Washington, Beijing, Moscow, and Tokyo concerning emergency defense protocols and backchannel trade deals in Northeast Asia. ".repeat(6)
+
+        val extremeSnapshot = PromptStateSnapshot(
+            lastPlayerOrder = massiveOrder,
+            diplomaticDossier = massiveDossier,
+            isBlackSwanTriggered = true,
+            stabilityPercent = 22
+        )
+
+        for (persona in AiPersona.entries) {
+            val builder = SystemPromptBuilder(persona)
+            val prompt = builder.buildSystemPrompt(extremeSnapshot)
+            val tokens = SystemPromptBuilder.estimateTokenCount(prompt)
+            assertTrue(tokens <= 400, "Tokens ($tokens) must NOT exceed 400 under extreme input for persona ${persona.name}")
+        }
+    }
+
+    @Test
+    @DisplayName("JsonGuardFallbackParser rescues JSON truncated inside unclosed markdown block")
+    fun testUnclosedMarkdownFenceParsing() {
+        val unclosed = """
+        ```json
+        {
+          "world_news": "미완성 마크다운 코드 블록 내부의 정상 뉴스입니다.",
+          "previous_turn_evaluation": "정상 평가입니다.",
+          "active_crises": [],
+          "suggested_actions": []
+        }
+        """.trimIndent() // Missing closing ```
+
+        val report = JsonGuardFallbackParser.parseOrRecover(unclosed)
+        assertEquals("미완성 마크다운 코드 블록 내부의 정상 뉴스입니다.", report.worldNews)
+    }
+
+    @Test
+    @DisplayName("JsonGuardFallbackParser recovers crisis regardless of JSON key ordering")
+    fun testFieldOrderIndependence() {
+        val nonStandardOrder = """
+        {
+          "world_news": "키 순서가 뒤바뀐 정세 보고입니다.",
+          "previous_turn_evaluation": "정상 반영되었습니다.",
+          "active_crises": [
+            {
+              "category": "군사",
+              "id": "crisis_reverse_keys",
+              "choices": [
+                {
+                  "choice_id": "c_rev",
+                  "expected_impact": "영향 먼저 배치",
+                  "label": "선택 라벨",
+                  "minister_quip": "합참의장: '순서는 상관없습니다.'"
+                }
+              ],
+              "title": "역순 위기",
+              "description": "설명 역순",
+              "is_black_swan": true
+            }
+          ]
+        }
+        """.trimIndent()
+
+        val report = JsonGuardFallbackParser.parseOrRecover(nonStandardOrder)
+        assertEquals(1, report.activeCrises.size)
+        val crisis = report.activeCrises[0]
+        assertEquals("crisis_reverse_keys", crisis.id)
+        assertEquals("역순 위기", crisis.title)
+        assertEquals("군사", crisis.category)
+        assertTrue(crisis.isBlackSwan == true)
+        assertEquals(1, crisis.choices.size)
+        assertEquals("선택 라벨", crisis.choices[0].label)
+        assertEquals("영향 먼저 배치", crisis.choices[0].expectedImpact)
+        assertEquals("합참의장: '순서는 상관없습니다.'", crisis.choices[0].ministerQuip)
+    }
+
+    @Test
+    @DisplayName("JsonGuardFallbackParser correctly handles nulls without string 'null' pollution or crashes")
+    fun testNullHandlingInModifiersAndStrings() {
+        val jsonWithNulls = """
+        {
+          "world_news": "정상 뉴스입니다.",
+          "previous_turn_evaluation": "정상 평가입니다.",
+          "betrayal_alert": null,
+          "active_crises": [
+            {
+              "id": "crisis_null_check",
+              "title": "널 값 방어 테스트",
+              "description": "설명",
+              "category": "정치",
+              "choices": [
+                {
+                  "choice_id": "opt_null_mods",
+                  "label": "테스트",
+                  "expected_impact": "영향",
+                  "minister_quip": null,
+                  "state_modifiers": {
+                    "stability_delta": 3,
+                    "money_delta": 0,
+                    "political_power_delta": 5,
+                    "military_readiness_delta": null,
+                    "casualty_count": null
+                  }
+                }
+              ]
+            }
+          ]
+        }
+        """.trimIndent()
+
+        val report = JsonGuardFallbackParser.parseOrRecover(jsonWithNulls)
+        assertNull(report.betrayalAlert)
+        assertEquals(1, report.activeCrises.size)
+        val choice = report.activeCrises[0].choices[0]
+        assertNull(choice.ministerQuip)
+        assertNotNull(choice.stateModifiers)
+        assertEquals(3, choice.stateModifiers?.stabilityDelta)
+        assertNull(choice.stateModifiers?.militaryReadinessDelta)
+        assertNull(choice.stateModifiers?.casualtyCount)
+    }
+
+    @Test
+    @DisplayName("JsonGuardFallbackParser decodes unicode escape sequences and cleans trailing incomplete escapes")
+    fun testUnicodeEscapeHandling() {
+        val unicodeJson = """
+        {
+          "world_news": "\ud3c9\uc591 \uc21c\uc548\uacf5\ud56d \ud68c\ub2f4",
+          "previous_turn_evaluation": "\uc131\uacf5\uc801 \uc9d1\ud589",
+          "active_crises": []
+        }
+        """.trimIndent()
+
+        val report = JsonGuardFallbackParser.parseOrRecover(unicodeJson)
+        assertEquals("평양 순안공항 회담", report.worldNews)
+        assertEquals("성공적 집행", report.previousTurnEvaluation)
+    }
 }

@@ -100,9 +100,16 @@ enum class AiPersona(
 
     companion object {
         fun fromSeedTag(tag: String?): AiPersona {
-            if (tag == null) return SATIRICAL_CYNIC
-            return entries.firstOrNull { it.seedTag.equals(tag.trim(), ignoreCase = true) }
-                ?: SATIRICAL_CYNIC
+            if (tag.isNullOrBlank()) return SATIRICAL_CYNIC
+            val clean = tag.trim().removeSurrounding("[", "]").trim()
+            val withoutPrefix = clean.removePrefix("SEED:").trim()
+            return entries.firstOrNull {
+                it.seedTag.equals(tag.trim(), ignoreCase = true) ||
+                it.seedTag.removeSurrounding("[", "]").equals(clean, ignoreCase = true) ||
+                it.seedTag.removeSurrounding("[", "]").removePrefix("SEED:").equals(withoutPrefix, ignoreCase = true) ||
+                it.name.equals(clean, ignoreCase = true) ||
+                it.displayName.contains(clean, ignoreCase = true)
+            } ?: SATIRICAL_CYNIC
         }
     }
 }

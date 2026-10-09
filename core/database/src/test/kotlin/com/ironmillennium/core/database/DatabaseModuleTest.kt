@@ -268,4 +268,94 @@ class DatabaseModuleTest {
         assertTrue(events200001.isNotEmpty())
         assertTrue(events200001.any { it.id == "event_2000_01_y2k_aftermath" })
     }
+
+    @Test
+    @DisplayName("EventJsonLoader correctly parses is_black_swan flag for all 4 canonical crisis events")
+    fun testCanonicalBlackSwanEventsLoaded() {
+        val events = EventJsonLoader.loadAllFromDirectory(eventsDir)
+        val blackSwanIds = setOf(
+            "event_2006_10_dprk_first_nuclear_test",
+            "event_2008_08_russia_georgia_war",
+            "event_2008_09_lehman_brothers_collapse",
+            "event_2009_05_dprk_second_nuclear_test"
+        )
+
+        val foundBlackSwans = events.filter { it.isBlackSwan }
+        assertEquals(4, foundBlackSwans.size, "Exactly 4 canonical historical events must be marked is_black_swan")
+        for (bs in foundBlackSwans) {
+            assertTrue(blackSwanIds.contains(bs.id), "Unexpected black swan event: ${bs.id}")
+        }
+    }
+
+    @Test
+    @DisplayName("GameStateRepository preserves requiredFlags and isBlackSwan across SQLite roundtrip")
+    fun testDatabasePreservesRequiredFlagsAndBlackSwan() {
+        val events = EventJsonLoader.loadAllFromDirectory(eventsDir)
+        gameStateRepo.seedHistoricalEvents(events)
+
+        // Query conditional generic events from DB
+        val genericEventsFromDb = gameStateRepo.queryConditionalGenericEventsFromDb()
+        assertEquals(60, genericEventsFromDb.size, "Must retrieve exactly 60 conditional generic events from DB")
+
+        val borderSkirmish = genericEventsFromDb.find { it.id == "event_gen_mil_border_skirmish" }
+        assertNotNull(borderSkirmish)
+        assertTrue(
+            borderSkirmish!!.trigger.requiredFlags.contains("state_border_tension_high"),
+            "Required flags must be preserved across DB roundtrip"
+        )
+
+        // Check black swan preservation in DB
+        val lehmanFromDb = gameStateRepo.queryHistoricalEventsFromDb(year = 2008, month = 9)
+            .find { it.id == "event_2008_09_lehman_brothers_collapse" }
+        assertNotNull(lehmanFromDb)
+        assertTrue(lehmanFromDb!!.isBlackSwan, "is_black_swan flag must be preserved across DB roundtrip")
+
+        // Query nation-unique events from DB
+        val korUniqueFromDb = gameStateRepo.queryNationUniqueEventsFromDb("KOR")
+        assertEquals(6, korUniqueFromDb.size, "Must retrieve exactly 6 KOR-unique events from DB")
+    }
+
+    @Test
+    @DisplayName("GameStateRepository advanceTurn updates event flags in save_games record")
+    fun testAdvanceTurnMergesEventFlagsInSaveGame() {
+        val saveMeta = SaveGameRecord(
+            slotId = 2,
+            saveName = "플래그 전이 테스트",
+            currentYear = 2000,
+            currentMonth = 1,
+            currentTurn = 1,
+            playerNationId = "KOR",
+            playerNationName = "대한민국",
+            playerLeader = "김대중",
+            ideology = "민주주의",
+            eventFlags = listOf("initial_flag")
+        )
+        gameStateRepo.saveGame(saveMeta)
+
+        val turnHistory = TurnHistoryRecord(
+            slotId = 2,
+            turnNumber = 1,
+            year = 2000,
+            month = 1,
+            worldNews = "뉴스",
+            previousTurnEval = "평가",
+            eventFlags = listOf("new_turn1_flag")
+        )
+
+        gameStateRepo.advanceTurn(
+            slotId = 2,
+            nextYear = 2000,
+            nextMonth = 2,
+            nextTurn = 2,
+            updatedNations = emptyList(),
+            updatedCabinet = emptyList(),
+            updatedTech = emptyList(),
+            turnHistory = turnHistory
+        )
+
+        val loaded = gameStateRepo.loadSaveGame(2)
+        assertNotNull(loaded)
+        assertTrue(loaded!!.saveGame.eventFlags.contains("initial_flag"))
+        assertTrue(loaded.saveGame.eventFlags.contains("new_turn1_flag"))
+    }
 }
