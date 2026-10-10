@@ -1,23 +1,25 @@
 package com.ironmillennium.core.ui.wireframe
 
 import com.ironmillennium.core.engine.model.SimulationState
-import com.ironmillennium.core.ui.model.ActiveCrisisDisplay
-import com.ironmillennium.core.ui.model.DashboardHeaderState
-import com.ironmillennium.core.ui.model.DashboardUiState
-import com.ironmillennium.core.ui.model.MinistrySummary
-import com.ironmillennium.core.ui.model.ResourceGaugeState
+import com.ironmillennium.core.engine.rules.SimulationFormulas
+import com.ironmillennium.core.ui.model.*
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.exp
 
 /**
  * Presenter that transforms pure engine SimulationState into Bunker UI State.
- * Strictly adheres to docs/UI_UX_SPEC.md §4.
+ * Strictly adheres to docs/UI_UX_SPEC.md §4 & §5.1.
  */
 object DashboardPresenter {
 
     fun present(
         state: SimulationState,
         activeCrisis: ActiveCrisisDisplay? = null,
-        reducedFlashMode: Boolean = false
+        reducedFlashMode: Boolean = false,
+        nationId: String = "KOR",
+        nationName: String = "대한민국",
+        leaderName: String = "김대중"
     ): DashboardUiState {
         val year = 2000 + (state.turn - 1) / 12
         val month = ((state.turn - 1) % 12) + 1
@@ -32,6 +34,7 @@ object DashboardPresenter {
         }
 
         val treasuryFormatted = formatCurrency(state.money)
+        val politicalPower = state.stability * 0.8 + state.publicOpinion * 0.2
 
         val header = DashboardHeaderState(
             year = year,
@@ -43,7 +46,10 @@ object DashboardPresenter {
             treasuryDisplay = treasuryFormatted,
             stability = state.stability,
             publicOpinion = state.publicOpinion,
-            politicalPower = state.stability * 0.8 + state.publicOpinion * 0.2
+            politicalPower = politicalPower,
+            nationId = nationId,
+            nationName = nationName,
+            leaderName = leaderName
         )
 
         val resources = listOf(
@@ -63,7 +69,7 @@ object DashboardPresenter {
             MinistrySummary(
                 ministryName = "FOREIGN MINISTRY",
                 keyMetric = "${state.alliesCount} ALLIES",
-                statusText = String.format(Locale.US, "RELATIONS: %.1f", state.bilateralRelations),
+                statusText = String.format(Locale.US, "RELATIONS: %+.1f", state.bilateralRelations),
                 alertLevel = if (state.bilateralRelations < 20.0) "WARNING" else "NORMAL"
             ),
             MinistrySummary(
@@ -77,7 +83,68 @@ object DashboardPresenter {
                 keyMetric = "TIER ${state.techTier}",
                 statusText = if (state.coercionEvents > 0) "${state.coercionEvents} INCIDENTS" else "AIRSPACE SECURE",
                 alertLevel = if (state.coercionEvents > 0) "WARNING" else "NORMAL"
+            ),
+            MinistrySummary(
+                ministryName = "SCIENCE & TECH",
+                keyMetric = "TIER ${state.industrialTier}",
+                statusText = "${state.unlockedTechs} TECHS UNLOCKED",
+                alertLevel = "NORMAL"
             )
+        )
+
+        val debtToGdp = if (state.gdp > 0) state.debt / state.gdp else 0.0
+        val macro = MacroIndicatorsState(
+            gdpDisplay = formatCurrency(state.gdp),
+            monthlyGrowthFormatted = String.format(Locale.US, "%+.2f%%", 0.45),
+            annualizedGrowthFormatted = String.format(Locale.US, "%+.1f%%", 5.4),
+            inflationFormatted = String.format(Locale.US, "%.1f%%", state.inflation * 100),
+            unemploymentFormatted = String.format(Locale.US, "%.1f%%", state.unemployment),
+            nationalDebtDisplay = formatCurrency(state.debt),
+            debtToGdpRatioFormatted = String.format(Locale.US, "%.1f%%", debtToGdp * 100)
+        )
+
+        // Compute military stats
+        var rawCp = 0.0
+        var totalMp = 0
+        for ((code, count) in state.forces) {
+            val u = com.ironmillennium.core.engine.model.UnitRegistry.REGISTRY[code]
+            if (u != null && count > 0) {
+                rawCp += u.baseStr * count
+                totalMp += u.manpower * count
+            }
+        }
+        val techBonus = 1.0 + 0.15 * state.techTier
+        val fSupply = 1.0 / (1.0 + exp(-0.08 * (state.supplyLevel - 45.0)))
+        val combatPower = rawCp * techBonus * fSupply
+
+        val military = MilitaryPostureState(
+            combatPowerFormatted = String.format(Locale.US, "%,.0f CP", combatPower),
+            supplyLevelFormatted = String.format(Locale.US, "%.0f%%", state.supplyLevel),
+            totalManpowerFormatted = String.format(Locale.US, "%,d", totalMp),
+            isAtWar = state.isAtWar,
+            warMonths = state.warMonths,
+            casualtiesTurn = 0,
+            totalCasualties = state.totalCasualties,
+            armisticePressureFormatted = String.format(Locale.US, "%.1f / 100", state.armisticePressure),
+            activeDoctrine = "MANEUVER"
+        )
+
+        val rivalThreat = SimulationFormulas.calculateRivalThreatIndex(state.turn)
+        val deterrenceRatio = SimulationFormulas.calculateDeterrenceRatio(
+            combatPower = combatPower,
+            alliesCount = state.alliesCount,
+            bilateralRelations = state.bilateralRelations,
+            rivalThreat = rivalThreat
+        )
+        val pCoercion = SimulationFormulas.calculateCoercionProbability(deterrenceRatio)
+
+        val diplomacy = DiplomaticPostureState(
+            alliesCount = state.alliesCount,
+            bilateralRelationsFormatted = String.format(Locale.US, "%+.1f", state.bilateralRelations),
+            rivalThreatFormatted = String.format(Locale.US, "%,.0f RTI", rivalThreat),
+            deterrenceRatioFormatted = String.format(Locale.US, "%.2fx", deterrenceRatio),
+            coercionRiskFormatted = String.format(Locale.US, "%.1f%%", pCoercion * 100),
+            lastCoercionEvent = if (state.coercionEvents > 0) "${state.coercionEvents} Incidents" else "None"
         )
 
         val screenAlertMode = when {
@@ -91,7 +158,10 @@ object DashboardPresenter {
             resources = resources,
             activeCrisis = activeCrisis,
             ministries = ministries,
-            screenAlertMode = screenAlertMode
+            screenAlertMode = screenAlertMode,
+            macro = macro,
+            military = military,
+            diplomacy = diplomacy
         )
     }
 
@@ -112,11 +182,11 @@ object DashboardPresenter {
         )
     }
 
-    private fun formatCurrency(amount: Double): String {
+    fun formatCurrency(amount: Double): String {
         return when {
-            Math.abs(amount) >= 1_000_000_000_000.0 -> String.format(Locale.US, "$%.1fT", amount / 1_000_000_000_000.0)
-            Math.abs(amount) >= 1_000_000_000.0 -> String.format(Locale.US, "$%.1fB", amount / 1_000_000_000.0)
-            Math.abs(amount) >= 1_000_000.0 -> String.format(Locale.US, "$%.1fM", amount / 1_000_000.0)
+            abs(amount) >= 1_000_000_000_000.0 -> String.format(Locale.US, "$%.1fT", amount / 1_000_000_000_000.0)
+            abs(amount) >= 1_000_000_000.0 -> String.format(Locale.US, "$%.1fB", amount / 1_000_000_000.0)
+            abs(amount) >= 1_000_000.0 -> String.format(Locale.US, "$%.1fM", amount / 1_000_000.0)
             else -> String.format(Locale.US, "$%.0f", amount)
         }
     }
