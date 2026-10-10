@@ -1,6 +1,7 @@
 package com.ironmillennium.app
 
 import com.ironmillennium.core.engine.model.TacticalDoctrine
+import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.ui.model.WarRoomScreenView
 import com.ironmillennium.core.ui.session.GameSessionController
 import com.ironmillennium.core.ui.terminal.AnsiBunkerRenderer
@@ -12,15 +13,49 @@ import java.util.Scanner
  * Connects :core:ui, :core:engine, :core:ai, :core:database in a playable 120-turn loop.
  */
 fun main(args: Array<String>) {
-    val renderer = AnsiBunkerRenderer(enableAnsiColor = true)
-    val controller = GameSessionController()
-    controller.startSession(nationId = "KOR", nationName = "대한민국", leaderName = "김대중")
-
     // Parse CLI arguments
     if (args.contains("--help")) {
         printUsage()
         return
     }
+
+    val nationArg = args.firstOrNull { it.startsWith("--nation=") }
+        ?.removePrefix("--nation=")
+        ?.trim()
+        ?.uppercase() ?: "KOR"
+
+    val nationSummary = NationStateFactory.listPlayableNations().firstOrNull { it.id.equals(nationArg, ignoreCase = true) }
+    val nationDef = try { NationStateFactory.loadNationDefinition(nationArg) } catch (_: Exception) { null }
+
+    val nationName = nationDef?.name ?: nationSummary?.name ?: when (nationArg) {
+        "USA" -> "미국"
+        "JPN" -> "일본"
+        "CHN" -> "중국"
+        "RUS" -> "러시아"
+        "DEU" -> "독일"
+        "GBR" -> "영국"
+        "FRA" -> "프랑스"
+        "IND" -> "인도"
+        "BRA" -> "브라질"
+        else -> "대한민국"
+    }
+
+    val leaderName = nationDef?.leader ?: nationSummary?.leader ?: when (nationArg) {
+        "USA" -> "빌 클린턴"
+        "JPN" -> "오부치 게이조"
+        "CHN" -> "장쩌민"
+        "RUS" -> "블라디미르 푸틴 (대행)"
+        "DEU" -> "게르하르트 슈뢰더"
+        "GBR" -> "토니 블레어"
+        "FRA" -> "자크 시라크"
+        "IND" -> "아탈 비하리 바지파이"
+        "BRA" -> "페르난두 엔히키 카르도주"
+        else -> "김대중"
+    }
+
+    val renderer = AnsiBunkerRenderer(enableAnsiColor = true)
+    val controller = GameSessionController()
+    controller.startSession(nationId = nationArg, nationName = nationName, leaderName = leaderName)
 
     val turnsArg = args.firstOrNull { it.startsWith("--turns=") }?.removePrefix("--turns=")?.toIntOrNull()
     if (args.contains("--playthrough") || turnsArg != null) {
@@ -127,6 +162,13 @@ fun main(args: Array<String>) {
                     println("[*] ${fb.ministerTitle}: ${fb.officialReport}")
                 } else {
                     println("[-] Usage: c <directive text>")
+                }
+            }
+            "proj", "project" -> {
+                if (arg.isNotBlank()) {
+                    handleProjectCommand(controller, arg)
+                } else {
+                    handleProjectCommand(controller, "list")
                 }
             }
             "n", "next" -> {
@@ -254,7 +296,9 @@ fun handlePolicyCommand(controller: GameSessionController, args: String) {
 }
 
 fun runHeadlessPlaythrough(controller: GameSessionController, renderer: AnsiBunkerRenderer, maxTurns: Int) {
-    println("[*] Launching Automated Grand Strategy Playthrough (Turns 1..$maxTurns)...")
+    val nationId = controller.sessionState.value.playerNationId
+    val nationName = controller.sessionState.value.playerNationName
+    println("[*] Launching Automated Grand Strategy Playthrough for $nationName ($nationId) (Turns 1..$maxTurns)...")
     for (t in 1..maxTurns) {
         // Step 1: Sign briefing
         controller.signBriefing()
@@ -266,9 +310,14 @@ fun runHeadlessPlaythrough(controller: GameSessionController, renderer: AnsiBunk
             controller.selectCrisisChoice(choice.choiceId)
         }
 
-        // Step 3: Issue balanced policy directive periodically
+        // Step 3: Issue balanced policy directive periodically and start national projects
         if (t % 12 == 1) {
             controller.submitPlayerCommand("국가 핵심 기간망 통신 인프라 및 전산 보안 투자")
+            val avail = controller.getAvailableProjects()
+            val affordable = avail.firstOrNull { it.monthlyCost * 12.0 <= controller.engine.state.money }
+            if (affordable != null) {
+                controller.startProject(affordable.id)
+            }
         }
 
         // Step 4: Advance turn
@@ -290,9 +339,70 @@ fun runHeadlessPlaythrough(controller: GameSessionController, renderer: AnsiBunk
     }
 }
 
+fun handleProjectCommand(controller: GameSessionController, args: String) {
+    val tokens = args.trim().split("\\s+".toRegex())
+    val subCmd = tokens.firstOrNull()?.lowercase() ?: "list"
+    when (subCmd) {
+        "list", "ls", "" -> {
+            println("=== ACTIVE PROJECTS ===")
+            if (controller.activeProjects.isEmpty()) {
+                println("  (None)")
+            } else {
+                controller.activeProjects.forEach { p ->
+                    println("  - [${p.projectId}] ${p.projectName}: ${p.progressPercent}% (${p.remainingMonths} mo left, $${p.monthlyCost / 1e6}M/mo)")
+                }
+            }
+            println("=== AVAILABLE PROJECTS ===")
+            val avail = controller.getAvailableProjects()
+            if (avail.isEmpty()) {
+                println("  (None available for current Tech Tier ${controller.engine.state.techTier})")
+            } else {
+                avail.forEach { p ->
+                    println("  - [${p.id}] ${p.name} (Tier ${p.requiredTier}, ${p.durationMonths} mo, $${p.monthlyCost / 1e6}M/mo)")
+                }
+            }
+        }
+        "start" -> {
+            val projId = tokens.getOrNull(1)
+            if (projId != null) {
+                val ok = controller.startProject(projId)
+                if (ok) {
+                    println("[+] Successfully initiated national project: $projId")
+                } else {
+                    println("[-] Failed to start project $projId (check tier, treasury, or max 3 concurrent limit)")
+                }
+            } else {
+                println("[-] Usage: proj start <PROJECT_ID>")
+            }
+        }
+        "cancel" -> {
+            val projId = tokens.getOrNull(1)
+            if (projId != null) {
+                val ok = controller.cancelProject(projId)
+                if (ok) {
+                    println("[+] Cancelled project: $projId (partial refund applied)")
+                } else {
+                    println("[-] Project $projId not found in active projects")
+                }
+            } else {
+                println("[-] Usage: proj cancel <PROJECT_ID>")
+            }
+        }
+        else -> {
+            val ok = controller.startProject(tokens[0])
+            if (ok) {
+                println("[+] Successfully initiated national project: ${tokens[0]}")
+            } else {
+                println("[-] Usage: proj <list|start <ID>|cancel <ID>>")
+            }
+        }
+    }
+}
+
 fun printUsage() {
     println("Usage: ./gradlew :app:run [--args='<options>']")
     println("Options:")
+    println("  --nation=<code>     Select playable nation (USA, JPN, KOR, CHN, RUS, DEU, GBR, FRA, IND, BRA, default: KOR)")
     println("  --playthrough       Run automated 120-turn playthrough")
     println("  --turns=N           Run automated N turns (e.g. --turns=36)")
     println("  --help              Display this help message")
@@ -310,6 +420,7 @@ fun printHelp() {
         c <directive>     - Issue natural language presidential directive
         min <1..5|name>   - Switch ministry tab in council console
         p <sector> <val>  - Adjust budget policy shares (def, inf, rd, soc)
+        proj [cmd]        - Manage multi-year megaprojects (list|start <id>|cancel <id>)
         n, next           - Advance to next monthly turn (1..120)
         auto <N>          - Fast-forward N turns automatically
         q, quit           - Exit Situation Room

@@ -8,6 +8,12 @@ import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.*
+import com.ironmillennium.core.engine.nation.NationStateFactory
+import com.ironmillennium.core.engine.project.CanonicalNationalProject
+import com.ironmillennium.core.engine.project.NationalProjectCatalog
+import com.ironmillennium.core.ui.audio.AudioClipId
+import com.ironmillennium.core.ui.audio.AudioEngineService
+import com.ironmillennium.core.ui.audio.createDefaultAudioService
 import com.ironmillennium.core.ui.model.*
 import com.ironmillennium.core.ui.wireframe.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,11 +29,16 @@ import kotlin.math.min
  * Strictly adheres to docs/ARCHITECTURE.md §2 and docs/UI_UX_SPEC.md §5 & §6.
  */
 class GameSessionController(
-    val engine: IronMillenniumEngine = IronMillenniumEngine(),
+    var engine: IronMillenniumEngine = IronMillenniumEngine(),
     val eventRepository: EventRepository = EventRepository(),
     val gameStateRepository: GameStateRepository = GameStateRepository("jdbc:sqlite::memory:"),
-    val aiGameMaster: AiGameMaster = AiGameMaster()
+    val aiGameMaster: AiGameMaster = AiGameMaster(),
+    val audioService: AudioEngineService = createDefaultAudioService()
 ) {
+
+    companion object {
+        const val MAX_CONCURRENT_PROJECTS = 3
+    }
 
     // Active Policy Controls
     var activePolicy: PolicyControls = PolicyControls(
@@ -45,12 +56,16 @@ class GameSessionController(
 
     // Multi-year Projects
     val activeProjects: MutableList<NationalProjectState> = mutableListOf()
+    val completedProjectIds: MutableSet<String> = mutableSetOf()
 
     // Active flags triggered throughout the campaign
     val activeEventFlags: MutableSet<String> = mutableSetOf()
 
     // Track executed/resolved events to prevent repeat triggers of generic crises
     val resolvedEventIds: MutableSet<String> = mutableSetOf()
+
+    // Track previous DEFCON level to detect threat escalations
+    private var previousDefcon: Int = 5
 
     // Current pending crisis event
     private var currentCrisisEvent: HistoricalEvent? = null
@@ -94,16 +109,85 @@ class GameSessionController(
      */
     fun startSession(
         nationId: String = "KOR",
-        nationName: String = "대한민국",
-        leaderName: String = "김대중"
+        nationName: String? = null,
+        leaderName: String? = null
     ) {
+        val iso = nationId.trim().uppercase()
+        val simulationState = NationStateFactory.createSimulationState(iso)
+        engine = IronMillenniumEngine(simulationState)
+
+        val nationSummary = NationStateFactory.listPlayableNations().firstOrNull { it.id.equals(iso, ignoreCase = true) }
+        val nationDef = try { NationStateFactory.loadNationDefinition(iso) } catch (_: Exception) { null }
+
+        val resolvedNationName = nationName.takeIf { !it.isNullOrBlank() }
+            ?: nationDef?.name
+            ?: nationSummary?.name
+            ?: when (iso) {
+                "USA" -> "미국"
+                "JPN" -> "일본"
+                "CHN" -> "중국"
+                "RUS" -> "러시아"
+                "DEU" -> "독일"
+                "GBR" -> "영국"
+                "FRA" -> "프랑스"
+                "IND" -> "인도"
+                "BRA" -> "브라질"
+                else -> "대한민국"
+            }
+
+        val resolvedLeaderName = leaderName.takeIf { !it.isNullOrBlank() }
+            ?: nationDef?.leader
+            ?: nationSummary?.leader
+            ?: when (iso) {
+                "USA" -> "빌 클린턴"
+                "JPN" -> "오부치 게이조"
+                "CHN" -> "장쩌민"
+                "RUS" -> "블라디미르 푸틴 (대행)"
+                "DEU" -> "게르하르트 슈뢰더"
+                "GBR" -> "토니 블레어"
+                "FRA" -> "자크 시라크"
+                "IND" -> "아탈 비하리 바지파이"
+                "BRA" -> "페르난두 엔히키 카르도주"
+                else -> "김대중"
+            }
+
+        val resolvedIdeology = nationDef?.ideology ?: nationSummary?.ideology ?: "민주주의"
+
+        // Scale strategic resource import targets according to national consumption
+        val monthlyGdpB = (engine.state.gdp / 12.0) / 1e9
+        val civOil = 0.12 * monthlyGdpB
+        val civSteel = 0.08 * engine.state.industrialTier * monthlyGdpB
+        var milOil = 0.0
+        var milSteel = 0.0
+        for ((code, count) in engine.state.forces) {
+            val u = UnitRegistry.REGISTRY[code]
+            if (u != null && count > 0) {
+                milOil += u.oilUpkeep * count
+                milSteel += u.steelUpkeep * count
+            }
+        }
+        val baseOilProd = engine.state.baseProduction.getOrDefault("oil", 0.0)
+        val baseSteelProd = engine.state.baseProduction.getOrDefault("steel", 0.0)
+        val neededOil = max(150.0, (civOil + milOil - baseOilProd) * 1.1)
+        val neededSteel = max(35.0, (civSteel + milSteel - baseSteelProd) * 1.1)
+        activePolicy = activePolicy.copy(
+            oilImportTarget = neededOil,
+            steelImportTarget = neededSteel
+        )
+
+        activeProjects.clear()
+        completedProjectIds.clear()
+        activeEventFlags.clear()
+        resolvedEventIds.clear()
+        previousDefcon = calculateDefcon()
+
         _sessionState.value = SessionState(
             activeView = WarRoomScreenView.BRIEFING,
             currentTurn = 1,
             maxTurns = 120,
-            playerNationId = nationId,
-            playerNationName = nationName,
-            playerLeaderName = leaderName,
+            playerNationId = iso,
+            playerNationName = resolvedNationName,
+            playerLeaderName = resolvedLeaderName,
             isGameOver = false,
             finalScorecard = null,
             eventFlags = activeEventFlags
@@ -112,17 +196,18 @@ class GameSessionController(
         // Initial save slot setup
         val saveRecord = SaveGameRecord(
             slotId = 0,
-            saveName = "$nationName-2000-Autosave",
+            saveName = "$resolvedNationName-2000-Autosave",
             currentYear = 2000,
             currentMonth = 1,
             currentTurn = 1,
-            playerNationId = nationId,
-            playerNationName = nationName,
-            playerLeader = leaderName,
-            ideology = "민주주의"
+            playerNationId = iso,
+            playerNationName = resolvedNationName,
+            playerLeader = resolvedLeaderName,
+            ideology = resolvedIdeology
         )
         gameStateRepository.saveGame(saveRecord)
 
+        audioService.playLoop(AudioClipId.BUNKER_AMBIENT)
         prepareTurn()
     }
 
@@ -135,16 +220,20 @@ class GameSessionController(
         val month = ((turn - 1) % 12) + 1
         val nationId = _sessionState.value.playerNationId
 
+        // Dispatch teletype audio cue on briefing dossier arrival
+        audioService.playSfx(AudioClipId.TELETYPE_KEY)
+
         // 1. Adapt AI Persona based on geopolitical environment
+        val currentDefcon = calculateDefcon()
         val persona = aiGameMaster.adaptPersona(
             stability = engine.state.stability.toInt(),
-            defcon = calculateDefcon(),
+            defcon = currentDefcon,
             isAtWar = engine.state.isAtWar,
             approvalRating = engine.state.publicOpinion.toInt()
         )
 
         // 2. Query matching crisis events including dynamic state flags
-        val dynamicFlags = deriveDynamicStateFlags(engine.state, calculateDefcon())
+        val dynamicFlags = deriveDynamicStateFlags(engine.state, currentDefcon)
         val allFlags = activeEventFlags + dynamicFlags
 
         val candidateEvents = eventRepository.getEventsMatchingTriggers(
@@ -162,6 +251,21 @@ class GameSessionController(
                 else -> 1
             }
         }.firstOrNull()
+
+        // Audio dispatching for crisis presentation & DEFCON worsening
+        val defconWorsened = (previousDefcon > currentDefcon) && (currentDefcon <= 2)
+        previousDefcon = currentDefcon
+
+        val crisis = currentCrisisEvent
+        if (crisis != null) {
+            if (currentDefcon <= 2 || crisis.isBlackSwan || defconWorsened) {
+                audioService.playSfx(AudioClipId.ALERT_KLAXON)
+            } else {
+                audioService.playSfx(AudioClipId.fromCue(crisis.sfxCue))
+            }
+        } else if (defconWorsened) {
+            audioService.playSfx(AudioClipId.ALERT_KLAXON)
+        }
 
         // 3. Update Briefing State with historical headlines or previous turn audit
         val scheduledEvent = currentCrisisEvent ?: eventRepository.getEventsForTurn(year, month).firstOrNull()
@@ -241,6 +345,7 @@ class GameSessionController(
      * Signs and acknowledges the monthly confidential briefing dossier.
      */
     fun signBriefing() {
+        audioService.playSfx(AudioClipId.CLASSIFIED_STAMP)
         _briefingState.value = _briefingState.value.copy(isSigned = true)
         // If an unresolved crisis is active, navigate to crisis modal; otherwise to dashboard
         if (_crisisState.value != null && _crisisState.value?.isResolved == false) {
@@ -256,6 +361,8 @@ class GameSessionController(
     fun selectCrisisChoice(choiceId: String): Boolean {
         val event = currentCrisisEvent ?: return false
         val choice = event.choices.firstOrNull { it.choiceId.equals(choiceId, ignoreCase = true) } ?: return false
+
+        audioService.playSfx(AudioClipId.CLASSIFIED_STAMP)
 
         // Mark event as resolved to prevent recurring loops
         resolvedEventIds.add(event.id)
@@ -293,6 +400,7 @@ class GameSessionController(
      * and provides instant ministerial response.
      */
     fun submitPlayerCommand(commandText: String): CommandFeedbackState {
+        audioService.playSfx(AudioClipId.CLASSIFIED_STAMP)
         val feedback = CommandConsolePresenter.evaluateCommand(commandText, engine.state)
         val result = RealismFilter.evaluate(commandText, engine.state.techTier)
         val im = result.immediateModifiers
@@ -402,10 +510,18 @@ class GameSessionController(
             engine.state.money = max(0.0, engine.state.money - proj.monthlyCost)
             if (newRemaining <= 0) {
                 // Project completed!
-                engine.state.techTier = max(engine.state.techTier, proj.requiredTechTier)
-                engine.state.unlockedTechs += 1
-                engine.state.stability = min(100.0, engine.state.stability + 3.0)
                 activeProjects.removeAt(i)
+                completedProjectIds.add(proj.projectId)
+                val canonical = NationalProjectCatalog.getById(proj.projectId)
+                if (canonical != null) {
+                    val flagsList = mutableListOf<String>()
+                    NationalProjectCatalog.applyRewards(canonical, engine.state, flagsList)
+                    activeEventFlags.addAll(flagsList)
+                } else {
+                    engine.state.techTier = max(engine.state.techTier, proj.requiredTechTier)
+                    engine.state.unlockedTechs += 1
+                    engine.state.stability = min(100.0, engine.state.stability + 3.0)
+                }
             } else {
                 val progress = ((proj.durationMonths - newRemaining) * 100) / proj.durationMonths
                 activeProjects[i] = proj.copy(
@@ -414,6 +530,7 @@ class GameSessionController(
                 )
             }
         }
+        _commandState.value = _commandState.value.copy(activeProjects = activeProjects.toList())
 
         // 2. Step engine simulation (pure deterministic mathematics)
         var snapshot = engine.step(activePolicy, activeWarTarget)
@@ -459,6 +576,7 @@ class GameSessionController(
 
         // 4. Check for campaign finish (turn > 120) or defeat (stability <= 0)
         if (completedTurn >= 120 || wasRegimeCollapsed || engine.state.stability <= 0.0 || snapshot.stability <= 0.0) {
+            audioService.stopAll()
             val scorecard = engine.getEndingScorecard()
             _sessionState.value = _sessionState.value.copy(
                 activeView = WarRoomScreenView.SCORECARD,
@@ -539,4 +657,83 @@ class GameSessionController(
             activeEventFlags.add(flag)
         }
     }
+
+    /**
+     * Returns canonical projects from catalog eligible for current tech tier and not active/completed.
+     */
+    fun getAvailableProjects(): List<CanonicalNationalProject> {
+        return NationalProjectCatalog.getAll().filter { proj ->
+            proj.requiredTier <= engine.state.techTier &&
+            activeProjects.none { it.projectId.equals(proj.id, ignoreCase = true) } &&
+            !completedProjectIds.contains(proj.id)
+        }
+    }
+
+    /**
+     * Initiates a national project checking tech tier requirements, treasury funds, and concurrency cap.
+     */
+    fun startProject(projectId: String): Boolean {
+        val project = NationalProjectCatalog.getById(projectId) ?: return false
+        if (activeProjects.size >= MAX_CONCURRENT_PROJECTS) return false
+        if (engine.state.techTier < project.requiredTier) return false
+        if (engine.state.money < project.monthlyCost) return false
+        if (activeProjects.any { it.projectId.equals(project.id, ignoreCase = true) }) return false
+        if (completedProjectIds.contains(project.id)) return false
+
+        val instance = NationalProjectState(
+            projectId = project.id,
+            projectName = project.name,
+            durationMonths = project.durationMonths,
+            remainingMonths = project.durationMonths,
+            monthlyCost = project.monthlyCost,
+            requiredTechTier = project.requiredTier,
+            progressPercent = 0
+        )
+        activeProjects.add(instance)
+        _commandState.value = _commandState.value.copy(activeProjects = activeProjects.toList())
+        return true
+    }
+
+    /**
+     * Cancels an active project and applies partial political power / treasury refund.
+     */
+    fun cancelProject(projectId: String): Boolean {
+        val index = activeProjects.indexOfFirst { it.projectId.equals(projectId, ignoreCase = true) }
+        if (index == -1) return false
+        val active = activeProjects[index]
+        val canonical = NationalProjectCatalog.getById(active.projectId)
+
+        val monthsElapsed = active.durationMonths - active.remainingMonths
+        val spentMoney = monthsElapsed * active.monthlyCost
+        val treasuryRefundRate = canonical?.treasuryRefundRate ?: 0.0
+        val ppRefundRate = canonical?.politicalPowerRefundRate ?: 0.50
+
+        val treasuryRefund = spentMoney * treasuryRefundRate
+        if (treasuryRefund > 0.0) {
+            engine.state.money += treasuryRefund
+        }
+        val ppRefund = ppRefundRate * 10.0
+        engine.state.publicOpinion = min(100.0, engine.state.publicOpinion + ppRefund)
+
+        activeProjects.removeAt(index)
+        _commandState.value = _commandState.value.copy(activeProjects = activeProjects.toList())
+        return true
+    }
 }
+
+/**
+ * Extension helper bridging NationalProjectCatalog.applyRewards with Set<String> session state.
+ */
+fun NationalProjectCatalog.applyRewards(
+    project: CanonicalNationalProject,
+    state: SimulationState,
+    eventFlags: Set<String>
+) {
+    val list = mutableListOf<String>()
+    applyRewards(project, state, list)
+    if (eventFlags is MutableSet<*>) {
+        @Suppress("UNCHECKED_CAST")
+        (eventFlags as MutableSet<String>).addAll(list)
+    }
+}
+

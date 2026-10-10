@@ -1,0 +1,75 @@
+package com.ironmillennium.core.engine.nation
+
+data class NationSummary(
+    val id: String,
+    val name: String,
+    val leader: String,
+    val ideology: String,
+    val difficulty: String,
+    val file: String,
+    val description: String,
+    val gdpGrowth: Double,
+    val armyDivisions: Int,
+    val stability: Double,
+    val treasuryUsd: Double
+)
+
+data class StartingProject(
+    val id: String,
+    val name: String,
+    val progress: Int,
+    val remainingMonths: Int
+)
+
+data class ActiveOperation(
+    val id: String,
+    val targetCountry: String,
+    val operationType: String,
+    val riskLevel: String
+)
+
+data class NationDefinition(
+    val id: String,
+    val name: String,
+    val leader: String,
+    val ideology: String,
+    val year: Int,
+    val month: Int,
+    val manpower: Int,
+    val steelResource: Double,
+    val oilResource: Double,
+    val rareEarthResource: Double,
+    val electronicsResource: Double,
+    val money: Double,
+    val politicalPower: Double,
+    val gdpGrowth: Double,
+    val inflation: Double,
+    val unemployment: Double,
+    val tradeBalance: Double,
+    val armyDivisions: Int,
+    val navyFleets: Int,
+    val airWings: Int,
+    val specialForces: Int,
+    val cyberCapacity: Int,
+    val supplyLevel: Double,
+    val stability: Double,
+    val publicOpinion: Double,
+    val policyFocus: String,
+    val oppositionStrength: Double,
+    val techTier: Int,
+    val activeProjects: List<StartingProject>,
+    val unlockedTechs: List<String>,
+    val intelligenceTier: Int,
+    val activeOperations: List<ActiveOperation>,
+    val allies: List<String>,
+    val enemies: List<String>,
+    val relations: Map<String, Double>
+)
+
+data class MacroeconomicBaseline(
+    val iso: String,
+    val gdp: Double,
+    val debt: Double,
+    val debtRatio: Double,
+    val baseGrowth: Double
+)
