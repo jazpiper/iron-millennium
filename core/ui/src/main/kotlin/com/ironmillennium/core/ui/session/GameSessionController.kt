@@ -19,9 +19,49 @@ import com.ironmillennium.core.ui.wireframe.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import kotlin.math.max
 import kotlin.math.min
+
+/**
+ * Detailed metadata of a save game slot for Situation Room persistence listings.
+ * Conforms to PROJECT.md §2 and docs/DATABASE_SCHEMA.md.
+ */
+data class SaveSlotMetadata(
+    val slotId: Int,
+    val saveName: String,
+    val savedAtTimestamp: Long,
+    val nationCode: String,
+    val turnNumber: Int,
+    val defconLevel: Int,
+    val treasuryBillions: Double,
+    val domesticStability: Double
+) {
+    val isAutosave: Boolean get() = slotId == 0
+    val currentTurn: Int get() = turnNumber
+    val dateFormatted: String get() {
+        val y = 2000 + (turnNumber - 1) / 12
+        val m = ((turnNumber - 1) % 12) + 1
+        return String.format(java.util.Locale.US, "%04d.%02d", y, m)
+    }
+    val timestampFormatted: String get() {
+        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+        return sdf.format(java.util.Date(savedAtTimestamp))
+    }
+}
+
+/**
+ * Controller API contract for slot 0..10 save/load management.
+ * Conforms to PROJECT.md §2.
+ */
+interface SaveLoadControllerApi {
+    fun listSaveSlots(): List<SaveSlotMetadata>
+    fun saveSession(slotId: Int, saveName: String): Boolean
+    fun loadSession(slotId: Int): Boolean
+    fun deleteSession(slotId: Int): Boolean
+}
 
 /**
  * Interactive Game Session Controller and Presentation Orchestrator.
@@ -34,7 +74,7 @@ class GameSessionController(
     val gameStateRepository: GameStateRepository = GameStateRepository("jdbc:sqlite::memory:"),
     val aiGameMaster: AiGameMaster = AiGameMaster(),
     val audioService: AudioEngineService = createDefaultAudioService()
-) {
+) : SaveLoadControllerApi {
 
     companion object {
         const val MAX_CONCURRENT_PROJECTS = 3
@@ -53,6 +93,9 @@ class GameSessionController(
 
     // Active War Target (if wartime combat is ongoing)
     var activeWarTarget: WarTarget? = null
+
+    // Active National Ideology
+    var activeIdeology: String = "민주주의"
 
     // Multi-year Projects
     val activeProjects: MutableList<NationalProjectState> = mutableListOf()
@@ -151,7 +194,7 @@ class GameSessionController(
                 else -> "김대중"
             }
 
-        val resolvedIdeology = nationDef?.ideology ?: nationSummary?.ideology ?: "민주주의"
+        activeIdeology = nationDef?.ideology ?: nationSummary?.ideology ?: "민주주의"
 
         // Scale strategic resource import targets according to national consumption
         val monthlyGdpB = (engine.state.gdp / 12.0) / 1e9
@@ -193,19 +236,8 @@ class GameSessionController(
             eventFlags = activeEventFlags
         )
 
-        // Initial save slot setup
-        val saveRecord = SaveGameRecord(
-            slotId = 0,
-            saveName = "$resolvedNationName-2000-Autosave",
-            currentYear = 2000,
-            currentMonth = 1,
-            currentTurn = 1,
-            playerNationId = iso,
-            playerNationName = resolvedNationName,
-            playerLeader = resolvedLeaderName,
-            ideology = resolvedIdeology
-        )
-        gameStateRepository.saveGame(saveRecord)
+        // Initial autosave slot setup
+        saveAutosave("$resolvedNationName-2000-Autosave")
 
         audioService.playLoop(AudioClipId.BUNKER_AMBIENT)
         prepareTurn()
@@ -558,21 +590,7 @@ class GameSessionController(
 
         val nextTurn = engine.state.turn
         val nextYear = 2000 + (nextTurn - 1) / 12
-        val nextMonth = ((nextTurn - 1) % 12) + 1
-
-        val updatedSaveRecord = SaveGameRecord(
-            slotId = 0,
-            saveName = "${_sessionState.value.playerNationName}-$nextYear-Autosave",
-            currentYear = nextYear.coerceIn(2000, 2009),
-            currentMonth = nextMonth.coerceIn(1, 12),
-            currentTurn = nextTurn.coerceIn(1, 120),
-            playerNationId = _sessionState.value.playerNationId,
-            playerNationName = _sessionState.value.playerNationName,
-            playerLeader = _sessionState.value.playerLeaderName,
-            ideology = "민주주의",
-            eventFlags = activeEventFlags.toList()
-        )
-        gameStateRepository.saveGame(updatedSaveRecord)
+        saveAutosave("${_sessionState.value.playerNationName}-$nextYear-Autosave")
 
         // 4. Check for campaign finish (turn > 120) or defeat (stability <= 0)
         if (completedTurn >= 120 || wasRegimeCollapsed || engine.state.stability <= 0.0 || snapshot.stability <= 0.0) {
@@ -620,7 +638,7 @@ class GameSessionController(
         return flags
     }
 
-    private fun calculateDefcon(): Int {
+    fun calculateDefcon(): Int {
         return when {
             engine.state.isAtWar -> 1
             engine.state.stability < 35.0 -> 2
@@ -718,6 +736,271 @@ class GameSessionController(
         activeProjects.removeAt(index)
         _commandState.value = _commandState.value.copy(activeProjects = activeProjects.toList())
         return true
+    }
+
+    // -------------------------------------------------------------------------
+    // Persistence & Multi-Slot Save/Load API (Slots 0..10)
+    // -------------------------------------------------------------------------
+
+    override fun listSaveSlots(): List<SaveSlotMetadata> {
+        val saves = gameStateRepository.listSaveGames()
+        return saves.map { save ->
+            val full = gameStateRepository.loadSaveGame(save.slotId)
+            val nationRecord = full?.nations?.firstOrNull { it.isPlayer }
+                ?: full?.nations?.firstOrNull { it.nationId.equals(save.playerNationId, ignoreCase = true) }
+                ?: full?.nations?.firstOrNull()
+
+            val defcon = nationRecord?.defconLevel ?: 4
+            val (money, stability) = nationRecord?.let { StateSerialization.extractTreasuryAndStability(it) }
+                ?: Pair(0.0, 0.0)
+            val treasuryB = money / 1_000_000_000.0
+
+            SaveSlotMetadata(
+                slotId = save.slotId,
+                saveName = save.saveName,
+                savedAtTimestamp = save.updatedAt,
+                nationCode = save.playerNationId,
+                turnNumber = save.currentTurn,
+                defconLevel = defcon,
+                treasuryBillions = treasuryB,
+                domesticStability = stability
+            )
+        }.sortedBy { it.slotId }
+    }
+
+    override fun saveSession(slotId: Int, saveName: String): Boolean {
+        if (slotId !in 1..10) {
+            return false
+        }
+        val resolvedName = if (saveName.isBlank()) {
+            "${_sessionState.value.playerNationName}-Turn${engine.state.turn}-Slot$slotId"
+        } else {
+            saveName.trim()
+        }
+        return saveSessionInternal(slotId, resolvedName)
+    }
+
+    override fun loadSession(slotId: Int): Boolean {
+        if (slotId !in 0..10) {
+            return false
+        }
+        val fullSave = gameStateRepository.loadSaveGame(slotId) ?: return false
+        val saveMeta = fullSave.saveGame
+        val playerNationRecord = fullSave.nations.firstOrNull { it.isPlayer }
+            ?: fullSave.nations.firstOrNull { it.nationId.equals(saveMeta.playerNationId, ignoreCase = true) }
+            ?: fullSave.nations.firstOrNull()
+
+        // 1. Restore SimulationState
+        if (playerNationRecord != null) {
+            StateSerialization.deserializeSimulationState(playerNationRecord, engine.state)
+        }
+        engine.state.turn = saveMeta.currentTurn
+
+        // 2. Restore Tech progress & active projects
+        val techRecord = fullSave.techProgress.firstOrNull { it.nationId.equals(saveMeta.playerNationId, ignoreCase = true) }
+            ?: fullSave.techProgress.firstOrNull()
+
+        if (techRecord != null) {
+            engine.state.techTier = techRecord.techTier
+            activeProjects.clear()
+            activeProjects.addAll(deserializeActiveProjects(techRecord.activeProjectsJson))
+            completedProjectIds.clear()
+            completedProjectIds.addAll(deserializeCompletedProjectIds(techRecord.unlockedTechsJson))
+        }
+
+        // 3. Restore event flags
+        activeEventFlags.clear()
+        activeEventFlags.addAll(saveMeta.eventFlags)
+
+        // 4. Update session state
+        activeIdeology = saveMeta.ideology
+        val defcon = calculateDefcon()
+        previousDefcon = defcon
+        _sessionState.value = _sessionState.value.copy(
+            currentTurn = saveMeta.currentTurn,
+            playerNationId = saveMeta.playerNationId,
+            playerNationName = saveMeta.playerNationName,
+            playerLeaderName = saveMeta.playerLeader,
+            activeView = WarRoomScreenView.DASHBOARD,
+            isGameOver = false,
+            finalScorecard = null,
+            eventFlags = activeEventFlags.toSet()
+        )
+
+        // 5. Refresh presentation flows
+        _dashboardState.value = DashboardPresenter.present(
+            state = engine.state,
+            activeCrisis = null,
+            nationId = saveMeta.playerNationId,
+            nationName = saveMeta.playerNationName,
+            leaderName = saveMeta.playerLeader
+        )
+
+        _commandState.value = CommandConsolePresenter.present(
+            state = engine.state,
+            policyControls = activePolicy,
+            selectedMinistry = _commandState.value.selectedMinistry,
+            activeProjects = activeProjects
+        )
+
+        _crisisState.value = null
+        _briefingState.value = BriefingReportPresenter.present(
+            state = engine.state,
+            report = null,
+            persona = aiGameMaster.activePersona,
+            isSigned = true
+        )
+
+        return true
+    }
+
+    override fun deleteSession(slotId: Int): Boolean {
+        if (slotId !in 0..10) {
+            return false
+        }
+        gameStateRepository.deleteSaveGame(slotId)
+        return true
+    }
+
+    fun saveAutosave(saveName: String? = null): Boolean {
+        val name = saveName?.takeIf { it.isNotBlank() }
+            ?: "${_sessionState.value.playerNationName}-${2000 + (engine.state.turn - 1) / 12}-Autosave"
+        return saveSessionInternal(0, name)
+    }
+
+    fun hasAutosave(): Boolean {
+        return gameStateRepository.loadSaveGame(0) != null
+    }
+
+    fun getSaveSlot(slotId: Int): SaveSlotMetadata? {
+        if (slotId !in 0..10) return null
+        return listSaveSlots().firstOrNull { it.slotId == slotId }
+    }
+
+    private fun saveSessionInternal(slotId: Int, saveName: String): Boolean {
+        return try {
+            val turn = engine.state.turn
+            val year = (2000 + (turn - 1) / 12).coerceIn(2000, 2009)
+            val month = (((turn - 1) % 12) + 1).coerceIn(1, 12)
+            val nationId = _sessionState.value.playerNationId
+            val nationName = _sessionState.value.playerNationName
+            val leaderName = _sessionState.value.playerLeaderName
+            val ideology = activeIdeology
+            val defcon = calculateDefcon()
+
+            val saveRecord = SaveGameRecord(
+                slotId = slotId,
+                saveName = saveName,
+                currentYear = year,
+                currentMonth = month,
+                currentTurn = turn.coerceIn(1, 120),
+                playerNationId = nationId,
+                playerNationName = nationName,
+                playerLeader = leaderName,
+                ideology = ideology,
+                eventFlags = activeEventFlags.toList(),
+                updatedAt = System.currentTimeMillis()
+            )
+
+            val nationRecord = StateSerialization.serializeSimulationState(
+                slotId = slotId,
+                state = engine.state,
+                nationId = nationId,
+                nationName = nationName,
+                leaderName = leaderName,
+                ideology = ideology,
+                defconLevel = defcon,
+                isPlayer = true
+            )
+
+            val techRecord = TechProgressRecord(
+                slotId = slotId,
+                nationId = nationId,
+                techTier = engine.state.techTier,
+                researchSlotsUnlocked = 1,
+                activeProjectsJson = serializeActiveProjects(activeProjects),
+                unlockedTechsJson = serializeCompletedProjectIds(completedProjectIds),
+                updatedAt = System.currentTimeMillis()
+            )
+
+            val cabinetRecords = CommandConsolePresenter.DEFAULT_MINISTERS.values.map { m ->
+                CabinetMinisterRecord(
+                    slotId = slotId,
+                    nationId = nationId,
+                    ministerId = m.ministryKey,
+                    name = m.ministerName,
+                    role = m.ministryTitle,
+                    loyalty = m.loyalty,
+                    personaSeed = m.personaSeed,
+                    updatedAt = System.currentTimeMillis()
+                )
+            }
+
+            gameStateRepository.saveGame(
+                save = saveRecord,
+                nations = listOf(nationRecord),
+                cabinet = cabinetRecords,
+                tech = listOf(techRecord)
+            )
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun serializeActiveProjects(projects: List<NationalProjectState>): String {
+        val arr = JSONArray()
+        for (p in projects) {
+            val obj = JSONObject()
+            obj.put("projectId", p.projectId)
+            obj.put("projectName", p.projectName)
+            obj.put("durationMonths", p.durationMonths)
+            obj.put("remainingMonths", p.remainingMonths)
+            obj.put("monthlyCost", p.monthlyCost)
+            obj.put("requiredTechTier", p.requiredTechTier)
+            obj.put("progressPercent", p.progressPercent)
+            arr.put(obj)
+        }
+        return arr.toString()
+    }
+
+    private fun deserializeActiveProjects(json: String?): List<NationalProjectState> {
+        if (json.isNullOrBlank()) return emptyList()
+        val list = mutableListOf<NationalProjectState>()
+        runCatching {
+            val arr = JSONArray(json)
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                list.add(
+                    NationalProjectState(
+                        projectId = obj.getString("projectId"),
+                        projectName = obj.optString("projectName", ""),
+                        durationMonths = obj.optInt("durationMonths", 1),
+                        remainingMonths = obj.optInt("remainingMonths", 1),
+                        monthlyCost = obj.optDouble("monthlyCost", 0.0),
+                        requiredTechTier = obj.optInt("requiredTechTier", 1),
+                        progressPercent = obj.optInt("progressPercent", 0)
+                    )
+                )
+            }
+        }
+        return list
+    }
+
+    private fun serializeCompletedProjectIds(ids: Set<String>): String {
+        return JSONArray(ids.toList()).toString()
+    }
+
+    private fun deserializeCompletedProjectIds(json: String?): Set<String> {
+        if (json.isNullOrBlank()) return emptySet()
+        val set = mutableSetOf<String>()
+        runCatching {
+            val arr = JSONArray(json)
+            for (i in 0 until arr.length()) {
+                set.add(arr.getString(i))
+            }
+        }
+        return set
     }
 }
 

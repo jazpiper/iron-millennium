@@ -3,6 +3,7 @@ package com.ironmillennium.core.ui.terminal
 import com.ironmillennium.core.engine.model.HistoryGrade
 import com.ironmillennium.core.engine.model.ScorecardResult
 import com.ironmillennium.core.ui.model.*
+import com.ironmillennium.core.ui.session.SaveSlotMetadata
 import com.ironmillennium.core.ui.wireframe.DashboardPresenter
 import java.util.Locale
 
@@ -175,8 +176,11 @@ class AnsiBunkerRenderer(
     fun renderBriefing(state: BriefingReportState): String {
         val sb = StringBuilder()
         sb.appendLine("+$BORDER_LINE+")
+        val folderPart = "  [FOLDER: ${fitWidth(state.folderCode, 26)}]"
+        val audioPart = "[AUDIO: ■ ON]"
+        val spaceHdr = maxOf(1, 65 - visibleWidth(folderPart) - visibleWidth(audioPart))
         sb.appendLine(
-            boxLine("  $BOLD[FOLDER: ${state.folderCode}]$RESET                    $RADAR_GREEN[AUDIO: ■ ON]$RESET")
+            boxLine("  $BOLD[FOLDER: ${fitWidth(state.folderCode, 26)}]$RESET${" ".repeat(spaceHdr)}$RADAR_GREEN[AUDIO: ■ ON]$RESET")
         )
         sb.appendLine("+$BORDER_LINE+")
         sb.appendLine(boxLine("  $CRIMSON$BOLD${state.classificationLabel}$RESET"))
@@ -208,9 +212,9 @@ class AnsiBunkerRenderer(
         sb.appendLine("+$BORDER_LINE+")
         sb.appendLine(
             if (state.isSigned) {
-                boxLine("  $RADAR_GREEN[ 통치권자 서명 및 결재 완료 ]$RESET                     [D] 대시보드 복귀")
+                boxLine("  $RADAR_GREEN[ 통치권자 서명 및 결재 완료 ]$RESET               [D] 대시보드 복귀")
             } else {
-                boxLine("  $BOLD$RADAR_GREEN[S] 통치권자 열람 완료 및 결재 서명$RESET                 [D] 대시보드 복귀")
+                boxLine("  $BOLD$RADAR_GREEN[S] 통치권자 열람 완료 및 결재 서명$RESET             [D] 대시보드 복귀")
             }
         )
         sb.appendLine("+$BORDER_LINE+")
@@ -229,7 +233,7 @@ class AnsiBunkerRenderer(
             sb.appendLine(boxLine("  국정 전반에 즉각적인 안보/경제 돌발 사태가 보고되지 않았습니다."))
             sb.appendLine(boxLine("  상황판([D]) 및 국정 콘솔([3])에서 정책을 점검하고 [N] 턴을 진행하십시오."))
             sb.appendLine("+$BORDER_LINE+")
-            sb.appendLine(boxLine("  [D] 대시보드 복귀                                 [N] 차기 턴 진행"))
+            sb.appendLine(boxLine("  [D] 대시보드 복귀                           [N] 차기 턴 진행"))
             sb.appendLine("+$BORDER_LINE+")
             return sb.toString()
         }
@@ -237,15 +241,22 @@ class AnsiBunkerRenderer(
         val alertColor = if (state.isBlackSwan) DEFCON_RED else AMBER_WARN
         val sb = StringBuilder()
         sb.appendLine("+$BORDER_LINE+")
+        val alertPart = fitWidth(state.alertHeader, 50)
+        val defconPart = "[DEFCON ${state.defconLevel}]"
+        val spacesAlert = maxOf(1, 65 - 2 - visibleWidth(alertPart) - visibleWidth(defconPart))
         sb.appendLine(
-            boxLine("  $alertColor$BOLD${state.alertHeader}$RESET        [DEFCON ${state.defconLevel}]")
+            boxLine("  $alertColor$BOLD$alertPart$RESET${" ".repeat(spacesAlert)}$defconPart")
         )
         sb.appendLine("+$BORDER_LINE+")
         sb.appendLine(
-            boxLine("  [RECON FOOTAGE: $CYAN● REC 00:24:11$RESET] 배너: ${state.imageFallbackKey}")
+            boxLine("  [RECON FOOTAGE: $CYAN● REC 00:24:11$RESET] 배너: ${fitWidth(state.imageFallbackKey ?: "", 26)}")
         )
+        val catStr = fitWidth(state.category, 6)
+        val prefix = "  카테고리: [$catStr] | 발생: ${state.dateFormatted} | "
+        val availTitle = maxOf(10, 65 - visibleWidth(prefix))
+        val titleStr = fitWidth(state.title, availTitle)
         sb.appendLine(
-            boxLine("  카테고리: $AMBER_WARN[${state.category}]$RESET | 발생일시: ${state.dateFormatted} | $BOLD${state.title}$RESET")
+            boxLine("  카테고리: $AMBER_WARN[$catStr]$RESET | 발생: ${state.dateFormatted} | $BOLD$titleStr$RESET")
         )
         sb.appendLine(boxLine("  내용:"))
         wrapText(state.description, 60).forEach { line ->
@@ -274,7 +285,7 @@ class AnsiBunkerRenderer(
         }
 
         sb.appendLine(
-            boxLine("  $CYAN[A/B/C/D] 선택지 번호 입력 결단$RESET                      [D] 대시보드 복귀")
+            boxLine("  $CYAN[A/B/C/D] 선택지 번호 입력 결단$RESET             [D] 대시보드 복귀")
         )
         sb.appendLine("+$BORDER_LINE+")
         return sb.toString()
@@ -461,6 +472,398 @@ class AnsiBunkerRenderer(
         return sb.toString()
     }
 
+    // -------------------------------------------------------------------------
+    // View: 10-Nation Global Diplomacy & Treaty Matrix
+    // -------------------------------------------------------------------------
+    fun renderDiplomacyMatrix(state: DiplomacyMatrixUiState): String {
+        val sb = StringBuilder()
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(boxLine("        $BOLD[10-NATION GLOBAL DIPLOMACY & TREATY MATRIX]$RESET"))
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(
+            boxLine("  [${state.playerNationId}] ${state.playerNationName} 상황실 | ${state.dateFormatted} | 외교관계 및 조약 현황")
+        )
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(boxLine("  국가  관계도    상태       주요 조약/협정     BHI위험  위협"))
+        sb.appendLine("|-------------------------------------------------------------------|")
+
+        val effectiveRelations = if (state.relations.isNotEmpty()) {
+            state.relations
+        } else {
+            listOf(
+                NationRelationItem("USA", "미국", 85.0, "ALLIANCE", listOf("상호방위조약", "한미연합사"), 15.2, "LOW"),
+                NationRelationItem("JPN", "일본", 55.0, "FRIENDLY", listOf("비공개 정보공유약정"), 28.4, "MED"),
+                NationRelationItem("CHN", "중국", 35.0, "NEUTRAL", listOf("전략적 협력 동반자"), 42.0, "MED"),
+                NationRelationItem("RUS", "러시아", 20.0, "NEUTRAL", listOf("에너지 경협 협정"), 38.5, "MED"),
+                NationRelationItem("DEU", "독일", 60.0, "FRIENDLY", listOf("기술협력 양해각서"), 10.5, "LOW"),
+                NationRelationItem("GBR", "영국", 70.0, "FRIENDLY", listOf("다자 안보공조 협정"), 12.0, "LOW"),
+                NationRelationItem("FRA", "프랑스", 55.0, "FRIENDLY", listOf("문화 및 방산 협력"), 14.0, "LOW"),
+                NationRelationItem("IND", "인도", 40.0, "NEUTRAL", listOf("포괄적 경제협정"), 22.0, "MED"),
+                NationRelationItem("BRA", "브라질", 30.0, "NEUTRAL", listOf("자원 수급 양해각서"), 18.0, "LOW"),
+                NationRelationItem("PRK", "북한", -65.0, "HOSTILE", listOf("정전협정 (비무장지대)"), 85.0, "CRIT")
+            )
+        }
+
+        for (rel in effectiveRelations) {
+            val scoreColor = when {
+                rel.relationScore >= 75.0 -> RADAR_GREEN
+                rel.relationScore >= 30.0 -> CYAN
+                rel.relationScore >= -29.0 -> TEXT_PRIMARY
+                rel.relationScore >= -69.0 -> AMBER_WARN
+                else -> DEFCON_RED
+            }
+            val threatColor = when (rel.threatLevel.uppercase()) {
+                "CRIT", "CRITICAL" -> DEFCON_RED
+                "HI", "HIGH" -> AMBER_WARN
+                "MED", "MEDIUM" -> TEXT_PRIMARY
+                else -> RADAR_GREEN
+            }
+            val bhiColor = when {
+                rel.betrayalRisk >= 70.0 -> DEFCON_RED
+                rel.betrayalRisk >= 35.0 -> AMBER_WARN
+                else -> RADAR_GREEN
+            }
+
+            val scoreStr = String.format(Locale.US, "%+5.1f", rel.relationScore.coerceIn(-100.0, 100.0))
+            val treatiesStr = if (rel.treaties.isEmpty()) "없음" else rel.treaties.joinToString(", ")
+
+            val nationPart = fitWidth(rel.nationId, 4)
+            val scorePart = fitWidth(scoreStr, 7)
+            val statusPart = fitWidth("[${rel.statusLabel}]", 10)
+            val treatyPart = fitWidth(treatiesStr, 22)
+            val bhiPart = fitWidth(String.format(Locale.US, "%4.1f%%", rel.betrayalRisk), 8)
+            val threatPart = fitWidth(rel.threatLevel, 4)
+
+            sb.appendLine(
+                boxLine("  $BOLD$nationPart$RESET  $scoreColor$scorePart$RESET  $statusPart  $treatyPart  $bhiColor$bhiPart$RESET  $threatColor$threatPart$RESET")
+            )
+        }
+
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(boxLine("  $BOLD[UN 안보리 및 국제기구 제재 결의안 현황]$RESET"))
+        if (state.unResolutions.isEmpty()) {
+            sb.appendLine(boxLine("  • (현재 대기 중인 긴급 안보리 제재 결의안 없음)"))
+        } else {
+            for (res in state.unResolutions) {
+                sb.appendLine(
+                    boxLine(
+                        String.format(
+                            Locale.US,
+                            "  • %s: %s (%s, 이행률 %.0f%%)",
+                            res.resId,
+                            fitWidth(res.title, 18),
+                            res.status,
+                            res.globalCoverage
+                        )
+                    )
+                )
+            }
+        }
+
+        val vetoStr = if (state.p5VetoCount.isEmpty()) {
+            "USA(0), RUS(0), CHN(0), GBR(0), FRA(0)"
+        } else {
+            state.p5VetoCount.entries.joinToString(", ") { "${it.key}(${it.value})" }
+        }
+        sb.appendLine(boxLine("  • P5 거부권: $vetoStr"))
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(
+            boxLine("  $CYAN[D] 대시보드 복귀$RESET | $AMBER_WARN[C] 외교 전문 발송$RESET | $RADAR_GREEN[N] 차기 턴 진행$RESET")
+        )
+        sb.appendLine("+$BORDER_LINE+")
+        return sb.toString()
+    }
+
+    // -------------------------------------------------------------------------
+    // View: National Intelligence Service: Covert Operations Status Board
+    // -------------------------------------------------------------------------
+    fun renderCovertOpsBoard(state: CovertOpsUiState): String {
+        val sb = StringBuilder()
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(boxLine("        $BOLD[NATIONAL INTELLIGENCE SERVICE: COVERT OPS]$RESET"))
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(
+            boxLine(
+                String.format(
+                    Locale.US,
+                    "  [INTEL T%d] 첩보 역량 | 방첩(CI): %.1f | 동시 공작: %d/%d",
+                    state.intelTier,
+                    state.counterIntelLevel,
+                    state.activeOps.size,
+                    state.maxConcurrentOps
+                )
+            )
+        )
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(boxLine("  $BOLD[진행 중인 대외 비밀 공작 (Active Covert Operations)]$RESET"))
+
+        if (state.activeOps.isEmpty()) {
+            sb.appendLine(boxLine("  (현재 전개 중인 비밀 대외 공작 없음 - intel <target> <tier>로 착수)"))
+        } else {
+            state.activeOps.forEachIndexed { idx, op ->
+                val pBar = renderProgressBar(op.progressPercent.toDouble(), 100.0, 10)
+                val blowbackColor = when (op.blowbackSeverity.uppercase()) {
+                    "CRIT", "CRITICAL" -> DEFCON_RED
+                    "HI", "HIGH" -> AMBER_WARN
+                    else -> RADAR_GREEN
+                }
+                sb.appendLine(boxLine("  " + fitWidth("#${idx + 1}. [${op.targetCountry}] ${op.opNameKo} (${op.opType}) [TIER ${op.tier}]", 63)))
+                sb.appendLine(
+                    boxLine(
+                        String.format(
+                            Locale.US,
+                            "      - 진척: [%s%s%s] %3d%% (잔여 %d개월, 월 $%.0fM)",
+                            RADAR_GREEN,
+                            pBar,
+                            RESET,
+                            op.progressPercent,
+                            op.remainingMonths,
+                            op.monthlyCost / 1e6
+                        )
+                    )
+                )
+                sb.appendLine(
+                    boxLine(
+                        String.format(
+                            Locale.US,
+                            "      - 성공률: %.1f%% | 피탐 위험: %.1f%% | 역풍: %s%s%s",
+                            op.successRate,
+                            op.detectionRisk,
+                            blowbackColor,
+                            op.blowbackSeverity,
+                            RESET
+                        )
+                    )
+                )
+                if (op.description.isNotBlank()) {
+                    sb.appendLine(boxLine("      - 목적: " + fitWidth(op.description, 50)))
+                }
+            }
+        }
+
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(boxLine("  $BOLD[주요 대상국 첩보망 구축 현황 (Intelligence Network N_i,j)]$RESET"))
+
+        val effectiveNetworks = if (state.networks.isNotEmpty()) {
+            state.networks
+        } else {
+            listOf(
+                IntelNetworkItem("PRK", 48, 60, "MED"),
+                IntelNetworkItem("CHN", 35, 60, "MED"),
+                IntelNetworkItem("JPN", 58, 60, "HI"),
+                IntelNetworkItem("USA", 25, 60, "LOW"),
+                IntelNetworkItem("RUS", 20, 60, "LOW")
+            )
+        }
+
+        for (chunk in effectiveNetworks.chunked(2)) {
+            val left = chunk[0]
+            val leftBar = renderProgressBar(left.networkStrength.toDouble(), left.maxStrength.toDouble().coerceAtLeast(1.0), 8)
+            val leftStr = "${left.targetCountry}: [$leftBar] ${left.networkStrength}/${left.maxStrength} (${left.statusLabel})"
+            if (chunk.size > 1) {
+                val right = chunk[1]
+                val rightBar = renderProgressBar(right.networkStrength.toDouble(), right.maxStrength.toDouble().coerceAtLeast(1.0), 8)
+                val rightStr = "${right.targetCountry}: [$rightBar] ${right.networkStrength}/${right.maxStrength} (${right.statusLabel})"
+                sb.appendLine(boxLine("  • ${fitWidth(leftStr, 28)} | ${fitWidth(rightStr, 28)}"))
+            } else {
+                val sweepText = if (state.isSweepActive) "${RADAR_GREEN}활성화 (SWEEP ACTIVE)$RESET" else "${TEXT_SEC}대기 (STANDBY)$RESET"
+                sb.appendLine(boxLine("  • ${fitWidth(leftStr, 28)} | 방첩 소탕: $sweepText"))
+            }
+        }
+
+        if (effectiveNetworks.size % 2 == 0) {
+            val sweepText = if (state.isSweepActive) "${RADAR_GREEN}활성화 (SWEEP ACTIVE)$RESET" else "${TEXT_SEC}대기 (STANDBY)$RESET"
+            sb.appendLine(boxLine("  • 방첩 소탕 작전 상태: $sweepText"))
+        }
+
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(
+            boxLine("  $CYAN[intel <tgt> <tier>] 공작 착수$RESET | [D] 대시보드 | [N] 차기 턴 진행")
+        )
+        sb.appendLine("+$BORDER_LINE+")
+        return sb.toString()
+    }
+
+    // -------------------------------------------------------------------------
+    // View: Advanced Strategic Technology Tree Browser
+    // -------------------------------------------------------------------------
+    fun renderTechTree(state: TechTreeUiState): String {
+        val sb = StringBuilder()
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(boxLine("        $BOLD[ADVANCED STRATEGIC TECHNOLOGY TREE (44 NODES)]$RESET"))
+        sb.appendLine("+$BORDER_LINE+")
+        val crashBadge = if (state.isCrashProgramActive) "$DEFCON_RED$BOLD[ON: 가속]$RESET" else "$RADAR_GREEN[OFF]$RESET"
+        sb.appendLine(
+            boxLine("  [테크 TIER ${state.currentTier}] 슬롯: ${state.activeSlotsCount}/${state.maxSlotsAvailable} 가용 | 크래시: $crashBadge")
+        )
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(boxLine("  $BOLD[진행 중인 연구 프로젝트 (Active Research Slots)]$RESET"))
+
+        if (state.activeProjects.isEmpty()) {
+            sb.appendLine(boxLine("  (현재 배정된 활성 연구 프로젝트 없음 - research <nodeId>로 배정)"))
+        } else {
+            state.activeProjects.forEachIndexed { idx, p ->
+                val pBar = renderProgressBar(p.progressPercent, 100.0, 10)
+                val crashStatus = if (p.isAccelerated) "${DEFCON_RED}크래시 가속 진행 [CRASH: ON]$RESET" else "${RADAR_GREEN}정상 연구 진행 [CRASH: OFF]$RESET"
+                sb.appendLine(boxLine("  [슬롯 ${idx + 1}] ${fitWidth(p.techId, 22)} (${fitWidth(p.techNameKo, 16)}) [${p.discipline}]"))
+                sb.appendLine(
+                    boxLine(
+                        String.format(
+                            Locale.US,
+                            "      진척: [%s%s%s] %5.1f%% (잔여 %d개월, 월 $%.0fM)",
+                            RADAR_GREEN,
+                            pBar,
+                            RESET,
+                            p.progressPercent,
+                            p.remainingMonths,
+                            p.monthlyCost / 1e6
+                        )
+                    )
+                )
+                sb.appendLine(boxLine("      상태: $crashStatus"))
+            }
+        }
+
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(boxLine("  4대 연구 분야: MIL(군사) | IT(정보) | MAT(소재) | AERO(항공우주)"))
+        sb.appendLine("|-------------------------------------------------------------------|")
+
+        val disciplines = listOf(
+            "MIL" to "MIL 군사 무기 및 작전 교리",
+            "IT" to "IT 정보통신 및 인공지능",
+            "MAT" to "MAT 첨단 소재 및 에너지",
+            "AERO" to "AERO 항공우주 및 C4ISR"
+        )
+
+        for ((discKey, discTitle) in disciplines) {
+            sb.appendLine(boxLine("  $BOLD[$discTitle]$RESET"))
+            val nodes = state.nodesByDiscipline[discKey] ?: emptyList()
+            if (nodes.isEmpty()) {
+                sb.appendLine(boxLine("    (노드 카탈로그 로드 대기 중)"))
+            } else {
+                for (node in nodes) {
+                    val (icon, statusText) = when (node.status) {
+                        TechNodeStatus.RESEARCHED -> "$RADAR_GREEN[✓]$RESET" to "완료"
+                        TechNodeStatus.IN_PROGRESS -> "$AMBER_WARN[▶]$RESET" to "연구 중"
+                        TechNodeStatus.AVAILABLE -> "$CYAN[▶]$RESET" to "연구 가능"
+                        TechNodeStatus.LOCKED -> "$DIM[🔒]$RESET" to "선행 미충족"
+                    }
+                    sb.appendLine(boxLine("    $icon ${fitWidth(node.nodeId, 22)} : ${fitWidth(node.nameKo, 16)} ($statusText)"))
+                    if (node.status != TechNodeStatus.RESEARCHED) {
+                        val rawPrereq = if (node.prerequisites.isEmpty()) "없음" else node.prerequisites.joinToString(", ")
+                        val prereqStr = fitWidth(rawPrereq, 20)
+                        sb.appendLine(
+                            boxLine(
+                                String.format(
+                                    Locale.US,
+                                    "        - 비용: $%,dM | %d개월 | 선행: %s",
+                                    node.costMoneyUsd / 1_000_000,
+                                    node.baseDurationMonths,
+                                    prereqStr
+                                )
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(
+            boxLine("  $CYAN[research <id>] 연구 착수$RESET | $AMBER_WARN[crash on|off] 가속$RESET | [D] 대시보드")
+        )
+        sb.appendLine("+$BORDER_LINE+")
+        return sb.toString()
+    }
+
+    // -------------------------------------------------------------------------
+    // View: War Room Strategic Archives & Save Slots
+    // -------------------------------------------------------------------------
+    fun renderSaveSlots(slots: List<SaveSlotMetadata>): String {
+        val sb = StringBuilder()
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(boxLine("        $BOLD[WAR ROOM STRATEGIC ARCHIVES & SAVE SLOTS]$RESET"))
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(boxLine("  슬롯  세이브 명칭     국가 Turn/연월       DEFCON     일시   "))
+        sb.appendLine("|-------------------------------------------------------------------|")
+
+        val slotsById = slots.associateBy { it.slotId }
+
+        for (i in 0..10) {
+            val slot = slotsById[i]
+            if (slot == null || slot.saveName.isBlank()) {
+                val slotBadge = if (i == 0) "[ 0]*" else String.format(Locale.US, "[%2d] ", i)
+                sb.appendLine(boxLine("  $slotBadge $TEXT_SEC[EMPTY]$RESET"))
+            } else {
+                val slotBadge = if (i == 0) "[ 0]*" else String.format(Locale.US, "[%2d] ", i)
+                val defconColor = when (slot.defconLevel) {
+                    1, 2 -> DEFCON_RED
+                    3, 4 -> AMBER_WARN
+                    else -> RADAR_GREEN
+                }
+                val y = 2000 + (slot.turnNumber - 1) / 12
+                val m = ((slot.turnNumber - 1) % 12) + 1
+                val turnStr = String.format(Locale.US, "Turn %2d(%04d.%02d)", slot.turnNumber, y, m)
+
+                val sdf = java.text.SimpleDateFormat("MM-dd HH:mm", Locale.US)
+                val timeStr = sdf.format(java.util.Date(slot.savedAtTimestamp))
+
+                val slotPart = fitWidth(slotBadge, 5)
+                val namePart = fitWidth(slot.saveName, 16)
+                val nationPart = fitWidth(slot.nationCode, 4)
+                val turnPart = fitWidth(turnStr, 14)
+                val defconPart = fitWidth("[DEFCON ${slot.defconLevel}]", 10)
+                val timePart = fitWidth(timeStr, 11)
+
+                sb.appendLine(
+                    boxLine("  $BOLD$slotPart$RESET $namePart $nationPart $turnPart $defconColor$defconPart$RESET $TEXT_SEC$timePart$RESET")
+                )
+            }
+        }
+
+        sb.appendLine("+$BORDER_LINE+")
+        sb.appendLine(
+            boxLine("  $CYAN[save <1-10> <name>] 저장$RESET | $RADAR_GREEN[load <0-10>] 불러오기$RESET | [D] 대시보드")
+        )
+        sb.appendLine("+$BORDER_LINE+")
+        return sb.toString()
+    }
+
+    fun fitWidth(text: String, targetWidth: Int, padRight: Boolean = true): String {
+        var currentW = 0
+        val sb = StringBuilder()
+        var i = 0
+        while (i < text.length) {
+            if (text[i] == '\u001B') {
+                val mIdx = text.indexOf('m', i)
+                if (mIdx != -1) {
+                    val ansiSeq = text.substring(i, mIdx + 1)
+                    if (ansiSeq.matches("\u001B\\[[;\\d]*m".toRegex())) {
+                        sb.append(ansiSeq)
+                        i = mIdx + 1
+                        continue
+                    }
+                }
+            }
+            val ch = text[i]
+            val code = ch.code
+            val chW = if (code in 0x1100..0x11FF || code in 0x2E80..0x9FFF ||
+                code in 0xAC00..0xD7AF || code in 0xF900..0xFAFF ||
+                code in 0xFE30..0xFE4F) 2 else 1
+            if (currentW + chW > targetWidth) {
+                if (text.contains("\u001B[") && !sb.endsWith(RESET)) {
+                    sb.append(RESET)
+                }
+                break
+            }
+            sb.append(ch)
+            currentW += chW
+            i++
+        }
+        val pad = maxOf(0, targetWidth - currentW)
+        return if (padRight) sb.toString() + " ".repeat(pad) else " ".repeat(pad) + sb.toString()
+    }
+
     fun renderProgressBar(value: Double, max: Double, barLength: Int): String {
         val clamped = (value / max).coerceIn(0.0, 1.0)
         val filled = (clamped * barLength).toInt()
@@ -490,10 +893,19 @@ class AnsiBunkerRenderer(
         return w
     }
 
-    fun boxLine(content: String, innerWidth: Int = 67): String {
-        val vw = visibleWidth(content)
+    fun boxLine(content: String, padRight: Boolean = true): String {
+        val safeContent = if (visibleWidth(content) > 65) fitWidth(content, 65, padRight) else content
+        val vw = visibleWidth(safeContent)
+        val pad = maxOf(0, 67 - vw)
+        return if (padRight) "|$safeContent${" ".repeat(pad)}|" else "|${" ".repeat(pad)}$safeContent|"
+    }
+
+    fun boxLine(content: String, innerWidth: Int): String {
+        val limit = minOf(65, innerWidth)
+        val safeContent = if (visibleWidth(content) > limit) fitWidth(content, limit, true) else content
+        val vw = visibleWidth(safeContent)
         val pad = maxOf(0, innerWidth - vw)
-        return "|$content${" ".repeat(pad)}|"
+        return "|$safeContent${" ".repeat(pad)}|"
     }
 
     fun wrapText(text: String, maxWidth: Int = 60): List<String> {

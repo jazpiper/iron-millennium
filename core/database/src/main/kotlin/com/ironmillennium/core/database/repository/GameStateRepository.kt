@@ -825,8 +825,10 @@ class GameStateRepository(
     }
 
     private fun readSaveGameRecord(rs: ResultSet): SaveGameRecord {
-        val flagsArr = JSONArray(rs.getString("event_flags_json"))
-        val flags = (0 until flagsArr.length()).map { flagsArr.getString(it) }
+        val flags = runCatching {
+            val flagsArr = JSONArray(rs.getString("event_flags_json"))
+            (0 until flagsArr.length()).map { flagsArr.getString(it) }.toSet()
+        }.getOrDefault(emptySet()).toList()
 
         return SaveGameRecord(
             slotId = rs.getInt("slot_id"),
@@ -885,8 +887,10 @@ class GameStateRepository(
     }
 
     private fun readTurnHistoryRecord(rs: ResultSet): TurnHistoryRecord {
-        val flagsArr = JSONArray(rs.getString("event_flags_json"))
-        val flags = (0 until flagsArr.length()).map { flagsArr.getString(it) }
+        val flags = runCatching {
+            val flagsArr = JSONArray(rs.getString("event_flags_json"))
+            (0 until flagsArr.length()).map { flagsArr.getString(it) }.toSet()
+        }.getOrDefault(emptySet()).toList()
 
         return TurnHistoryRecord(
             historyId = rs.getLong("history_id"),

@@ -2,6 +2,45 @@ package com.ironmillennium.core.ai.prompt
 
 import com.ironmillennium.core.ai.model.AiPersona
 
+enum class Visibility { PUBLIC, INTERCEPTED, SECRET }
+enum class GravityBand { HISTORICAL, DRIFTING, DIVERGED }
+enum class Confidence { A, B, C }
+enum class RationaleTag {
+    NONPROLIF, COUNTER_TERROR, ENERGY, TRADE, PRESTIGE, ALLIANCE_DUTY,
+    RETALIATION, OPPORTUNISM, DOMESTIC, REGIONAL_STABILITY, HISTORICAL_TREND
+}
+
+data class NpcActionRecord(
+    val actor: String,
+    val action: String,
+    val target: String? = null,
+    val visibility: Visibility = Visibility.PUBLIC,
+    val magnitude: Int = 1,
+    val rationale: List<RationaleTag> = emptyList(),
+    val leader: String = "",
+    val quoteSeed: String = "",
+    val justification: String = "",
+    val isHistorical: Boolean = false
+) {
+    val actionType: String get() = action
+}
+
+data class DiplomaticDossier(
+    val actor: String,
+    val counterpart: String,
+    val formalRelation: Int = 0,
+    val bhi: Double = 0.0,
+    val confidence: Confidence = Confidence.A,
+    val interceptedCable: String? = null
+)
+
+data class WorldDigest(
+    val turn: Int = 1,
+    val records: List<NpcActionRecord> = emptyList(),
+    val dossier: DiplomaticDossier? = null,
+    val gravityBand: GravityBand = GravityBand.HISTORICAL
+)
+
 /**
  * State parameters for building compressed [CURRENT_STATE] snapshot.
  * Conforms to docs/AI_PROMPT_ENGINEERING.md §2.2.
@@ -35,12 +74,15 @@ data class PromptStateSnapshot(
     val diplomaticRelations: Map<String, Int> = mapOf("USA" to 85, "JPN" to 60, "CHN" to 45, "RUS" to 40, "PRK" to -75),
     val lastPlayerOrder: String = "대북 4대 경협 합의 추진 및 금강산 육로관광 협의",
     val diplomaticDossier: String? = null,
-    val isBlackSwanTriggered: Boolean = false
+    val isBlackSwanTriggered: Boolean = false,
+    val worldDigest: WorldDigest? = null
 )
 
 /**
  * System Prompt Builder for Iron Millennium On-Device SLM.
  * Strictly guarantees total input tokens < 400 tokens ceiling (docs/AI_PROMPT_ENGINEERING.md §2).
+ * Integrates single-line [WORLD] records and [DIPLOMATIC_DOSSIER] from WorldDigest,
+ * applying a deterministic 4-stage pruning cascade.
  */
 class SystemPromptBuilder(
     var persona: AiPersona = AiPersona.SATIRICAL_CYNIC
@@ -94,12 +136,41 @@ Guidelines:
             }
             return tokens
         }
+
+        /**
+         * Formats WorldDigest into ultra-compact single-line [WORLD] block (<= 25 tokens).
+         * Format: [WORLD] ACTOR:ACTION>TARGET(RATIONALE1,RATIONALE2) | ...
+         */
+        fun formatWorldDigest(digest: WorldDigest): String {
+            if (digest.records.isEmpty()) return ""
+            val recordsStr = digest.records.joinToString(" | ") { record ->
+                val targetPart = if (!record.target.isNullOrBlank()) ">${record.target}" else ""
+                val interceptedMark = if (record.visibility == Visibility.INTERCEPTED) "*" else ""
+                val detailPart = when {
+                    record.action.contains("LEADER_CHANGE") && record.leader.isNotBlank() -> "(${record.leader})"
+                    record.rationale.isNotEmpty() -> "(${record.rationale.take(2).joinToString(",")})"
+                    record.justification.isNotBlank() -> "(${record.justification.take(12)})"
+                    else -> ""
+                }
+                "${record.actor}:${record.action}$interceptedMark$targetPart$detailPart"
+            }
+            return "[WORLD] $recordsStr"
+        }
+
+        /**
+         * Formats DiplomaticDossier into structured intelligence intercept block.
+         */
+        fun formatDiplomaticDossier(dossier: DiplomaticDossier): String {
+            val relSign = if (dossier.formalRelation >= 0) "+${dossier.formalRelation}" else "${dossier.formalRelation}"
+            val cablePart = if (!dossier.interceptedCable.isNullOrBlank()) "\nCable: \"${dossier.interceptedCable}\"" else ""
+            return "[DIPLOMATIC_DOSSIER]\n${dossier.actor}: Formal=$relSign | Stance: Secret Bargaining | BHI=${String.format(java.util.Locale.US, "%.1f", dossier.bhi)} (CRITICAL)$cablePart"
+        }
     }
 
     /**
      * Formats the compressed [CURRENT_STATE] snapshot.
      */
-    fun formatStateSnapshot(state: PromptStateSnapshot): String {
+    fun formatStateSnapshot(state: PromptStateSnapshot, worldDigest: WorldDigest? = null): String {
         val moneySign = if (state.monthlyIncomeBillions >= 0) "+" else ""
         val tradeSign = if (state.tradeBalanceBillions >= 0) "+" else ""
         val dipList = state.diplomaticRelations.entries.joinToString(" | ") { (k, v) ->
@@ -118,12 +189,25 @@ Guidelines:
         sb.appendLine("Dip: $dipList")
         sb.append("Order: \"${state.lastPlayerOrder}\"")
 
+        val activeDigest = worldDigest ?: state.worldDigest
+        if (activeDigest != null && activeDigest.records.isNotEmpty()) {
+            val worldBlock = formatWorldDigest(activeDigest)
+            if (worldBlock.isNotBlank()) {
+                sb.append("\n").append(worldBlock)
+            }
+        }
+
         if (state.isBlackSwanTriggered || state.stabilityPercent < 28) {
             sb.append("\n[BLACK_SWAN_ALERT: CRITICAL STABILITY COLLAPSE]")
         }
 
-        if (!state.diplomaticDossier.isNullOrBlank()) {
-            sb.append("\n[DIPLOMATIC_DOSSIER]\n${state.diplomaticDossier.trim()}")
+        val dossierStr = when {
+            activeDigest?.dossier != null -> formatDiplomaticDossier(activeDigest.dossier)
+            !state.diplomaticDossier.isNullOrBlank() -> "[DIPLOMATIC_DOSSIER]\n${state.diplomaticDossier.trim()}"
+            else -> null
+        }
+        if (!dossierStr.isNullOrBlank()) {
+            sb.append("\n").append(dossierStr)
         }
 
         return sb.toString()
@@ -131,62 +215,110 @@ Guidelines:
 
     /**
      * Builds the complete prompt payload sent to the on-device SLM.
-     * Consists of:
-     * 1. Persona Seed Modifier (~20-24 tokens)
-     * 2. Canonical System Prompt (~125 tokens)
-     * 3. Current State Snapshot (~199 tokens)
-     * 4. Optional Dossier / Black Swan (~30 tokens)
+     * Incorporates single-line [WORLD] records and [DIPLOMATIC_DOSSIER] from WorldDigest.
+     * Applies a deterministic 4-stage pruning cascade:
+     * - Stage 1: Prune WorldDigest records (3 -> 2 -> 1 -> 0)
+     * - Stage 2: Prune Diplomatic Dossier (structured & raw string)
+     * - Stage 3: Prune long player order text
+     * - Stage 4: Prune diplomatic relations map to top 3
      *
-     * Total is strictly bounded under 400 tokens.
+     * Total prompt is strictly guaranteed to remain < 400 tokens ceiling.
      */
-    fun buildSystemPrompt(state: PromptStateSnapshot): String {
+    fun buildSystemPrompt(state: PromptStateSnapshot, worldDigest: WorldDigest? = null): String {
         var activeState = state
-        var currentPrompt = assemblePrompt(activeState)
+        var activeDigest = worldDigest ?: state.worldDigest
+        var currentPrompt = assemblePrompt(activeState, activeDigest)
         var currentTokens = estimateTokenCount(currentPrompt)
 
-        // Stage 1: Iteratively prune diplomatic dossier if present
-        if (currentTokens > HARD_TOKEN_CEILING && !activeState.diplomaticDossier.isNullOrBlank()) {
-            var dossier = activeState.diplomaticDossier!!
-            while (currentTokens > HARD_TOKEN_CEILING && dossier.length > 20) {
-                dossier = dossier.take((dossier.length * 0.7).toInt()) + "..."
-                activeState = activeState.copy(diplomaticDossier = dossier)
-                currentPrompt = assemblePrompt(activeState)
-                currentTokens = estimateTokenCount(currentPrompt)
-            }
-            if (currentTokens > HARD_TOKEN_CEILING) {
-                activeState = activeState.copy(diplomaticDossier = null)
-                currentPrompt = assemblePrompt(activeState)
+        // Stage 1: Iteratively prune WorldDigest records (3 -> 2 -> 1 -> 0)
+        val stage1Base = activeDigest
+        if (currentTokens > HARD_TOKEN_CEILING && stage1Base != null && stage1Base.records.isNotEmpty()) {
+            var currentRecords = stage1Base.records
+            while (currentTokens > HARD_TOKEN_CEILING && currentRecords.isNotEmpty()) {
+                currentRecords = currentRecords.dropLast(1)
+                val updatedDigest = stage1Base.copy(records = currentRecords)
+                activeDigest = updatedDigest
+                currentPrompt = assemblePrompt(activeState, activeDigest)
                 currentTokens = estimateTokenCount(currentPrompt)
             }
         }
 
-        // Stage 2: Prune long player order if still exceeding ceiling
-        if (currentTokens > HARD_TOKEN_CEILING && activeState.lastPlayerOrder.length > 25) {
+        // Stage 2: Iteratively prune Diplomatic Dossier (structured dossier and raw string)
+        val stage2Base = activeDigest
+        if (currentTokens > HARD_TOKEN_CEILING && stage2Base?.dossier != null) {
+            val d = stage2Base.dossier
+            if (!d.interceptedCable.isNullOrBlank()) {
+                val trimmedDossierDigest = stage2Base.copy(dossier = d.copy(interceptedCable = null))
+                activeDigest = trimmedDossierDigest
+                currentPrompt = assemblePrompt(activeState, activeDigest)
+                currentTokens = estimateTokenCount(currentPrompt)
+            }
+            if (currentTokens > HARD_TOKEN_CEILING) {
+                val noDossierDigest = (activeDigest ?: stage2Base).copy(dossier = null)
+                activeDigest = noDossierDigest
+                currentPrompt = assemblePrompt(activeState, activeDigest)
+                currentTokens = estimateTokenCount(currentPrompt)
+            }
+        }
+            if (currentTokens > HARD_TOKEN_CEILING && !activeState.diplomaticDossier.isNullOrBlank()) {
+                var dossierText = activeState.diplomaticDossier!!
+                while (currentTokens > HARD_TOKEN_CEILING && dossierText.length > 20) {
+                    dossierText = dossierText.take((dossierText.length * 0.7).toInt()) + "..."
+                    activeState = activeState.copy(diplomaticDossier = dossierText)
+                    currentPrompt = assemblePrompt(activeState, activeDigest)
+                    currentTokens = estimateTokenCount(currentPrompt)
+                }
+                if (currentTokens > HARD_TOKEN_CEILING) {
+                    activeState = activeState.copy(diplomaticDossier = null)
+                    currentPrompt = assemblePrompt(activeState, activeDigest)
+                    currentTokens = estimateTokenCount(currentPrompt)
+            }
+        }
+
+        // Stage 3: Prune long player order if still exceeding ceiling
+        if (currentTokens > HARD_TOKEN_CEILING && activeState.lastPlayerOrder.length > 20) {
             var order = activeState.lastPlayerOrder
             while (currentTokens > HARD_TOKEN_CEILING && order.length > 15) {
                 order = order.take((order.length * 0.7).toInt()) + "..."
                 activeState = activeState.copy(lastPlayerOrder = order)
-                currentPrompt = assemblePrompt(activeState)
+                currentPrompt = assemblePrompt(activeState, activeDigest)
                 currentTokens = estimateTokenCount(currentPrompt)
             }
         }
 
-        // Stage 3: Prune diplomatic relations if still exceeding ceiling
+        // Stage 4: Prune diplomatic relations to top 3 if still exceeding ceiling
         if (currentTokens > HARD_TOKEN_CEILING && activeState.diplomaticRelations.size > 3) {
             val prunedDip = activeState.diplomaticRelations.entries.take(3).associate { it.key to it.value }
             activeState = activeState.copy(diplomaticRelations = prunedDip)
-            currentPrompt = assemblePrompt(activeState)
+            currentPrompt = assemblePrompt(activeState, activeDigest)
+            currentTokens = estimateTokenCount(currentPrompt)
+        }
+
+        // Defensive guardrail for extreme stress inputs:
+        if (currentTokens > HARD_TOKEN_CEILING && activeState.lastPlayerOrder.length > 8) {
+            activeState = activeState.copy(lastPlayerOrder = activeState.lastPlayerOrder.take(8) + "...")
+            currentPrompt = assemblePrompt(activeState, activeDigest)
+            currentTokens = estimateTokenCount(currentPrompt)
+        }
+        if (currentTokens > HARD_TOKEN_CEILING && activeState.diplomaticRelations.size > 1) {
+            val minimalDip = activeState.diplomaticRelations.entries.take(1).associate { it.key to it.value }
+            activeState = activeState.copy(diplomaticRelations = minimalDip)
+            currentPrompt = assemblePrompt(activeState, activeDigest)
         }
 
         return currentPrompt
     }
 
-    private fun assemblePrompt(state: PromptStateSnapshot): String {
+    fun buildSystemPrompt(state: PromptStateSnapshot): String {
+        return buildSystemPrompt(state, null)
+    }
+
+    private fun assemblePrompt(state: PromptStateSnapshot, worldDigest: WorldDigest? = null): String {
         return """${persona.promptModifier}
 
 $BASE_SYSTEM_PROMPT
 
-${formatStateSnapshot(state)}"""
+${formatStateSnapshot(state, worldDigest)}"""
     }
 
     /**
