@@ -1342,7 +1342,9 @@ def run_militarist_archetype() -> ArchetypeRunResult:
             rd_share=0.10,
             social_share=0.18,
             target_doctrine=TacticalDoctrine.MANEUVER,
-            oil_import_target=150.0,   # High oil import to sustain mechanized forces & air wings
+            # Fixed on purpose: stocks up before the war, then under-imports (resource-depletion check). The demand-based
+            # default plan (BALANCE_PLAN T1) is a session policy, not an engine rule, so it is not modelled here.
+            oil_import_target=150.0,
             steel_import_target=35.0,
             recruit_units=recruit_map
         )

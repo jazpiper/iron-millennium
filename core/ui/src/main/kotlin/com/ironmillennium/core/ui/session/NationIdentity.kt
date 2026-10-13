@@ -2,7 +2,9 @@ package com.ironmillennium.core.ui.session
 
 import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.PolicyControls
+import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.model.TacticalDoctrine
+import com.ironmillennium.core.engine.model.UnitArchetype
 import com.ironmillennium.core.engine.model.UnitRegistry
 import com.ironmillennium.core.engine.nation.NationDefinition
 import com.ironmillennium.core.engine.nation.NationStateFactory
@@ -54,8 +56,14 @@ data class NationIdentity(
     }
 }
 
-/** Opening budget policy; import targets scale with the nation's consumption net of domestic production. */
+/** Default budget policy; import targets follow this month's consumption net of domestic production. */
 object DefaultPolicy {
+
+    /** Oil reserve the default plan holds, in months of demand; a larger stock is drawn down (BALANCE_PLAN T1). */
+    const val OIL_COVER_MONTHS = 0.5
+
+    /** The plan closes the reserve gap over this many months, so shock-month import cuts drain the reserve first. */
+    const val OIL_REFILL_MONTHS = 12.0
 
     val BASE = PolicyControls(
         defenseShare = 0.25,
@@ -67,21 +75,26 @@ object DefaultPolicy {
         steelImportTarget = 35.0
     )
 
-    fun forEngine(engine: IronMillenniumEngine): PolicyControls {
-        val s = engine.state
+    fun forEngine(engine: IronMillenniumEngine): PolicyControls = withDemandImports(BASE, engine.state)
+
+    /** Monthly oil demand as the engine bills it (civilian 0.12/B$ of monthly GDP plus unit upkeep, ×1.8 at war). */
+    fun oilDemand(s: SimulationState): Double = 0.12 * s.gdp / 12.0 / 1e9 + militaryUpkeep(s) { it.oilUpkeep }
+
+    /** [policy] with oil and steel imports re-planned from the current demand, stock and production. */
+    fun withDemandImports(policy: PolicyControls, s: SimulationState): PolicyControls {
         val monthlyGdpB = (s.gdp / 12.0) / 1e9
-        var milOil = 0.0
-        var milSteel = 0.0
-        for ((code, count) in s.forces) {
+        val demand = oilDemand(s)
+        val reserveGap = OIL_COVER_MONTHS * demand - s.stockpiles.getOrDefault("oil", 0.0)
+        val neededOil = max(0.0, demand - s.baseProduction.getOrDefault("oil", 0.0) + reserveGap / OIL_REFILL_MONTHS)
+        val steelNet = 0.08 * s.industrialTier * monthlyGdpB + militaryUpkeep(s) { it.steelUpkeep } - s.baseProduction.getOrDefault("steel", 0.0)
+        return policy.copy(oilImportTarget = neededOil, steelImportTarget = max(35.0, steelNet * 1.1))
+    }
+
+    private fun militaryUpkeep(s: SimulationState, upkeep: (UnitArchetype) -> Double): Double {
+        val wartimeMult = if (s.isAtWar) 1.8 else 1.0
+        return s.forces.entries.sumOf { (code, count) ->
             val u = UnitRegistry.REGISTRY[code]
-            if (u != null && count > 0) {
-                milOil += u.oilUpkeep * count
-                milSteel += u.steelUpkeep * count
-            }
+            if (u != null && count > 0) upkeep(u) * count * wartimeMult else 0.0
         }
-        // Oil at 1.0× net T1 demand (no floor), so the stock drains through shock cuts instead of growing (BALANCE_PLAN B4).
-        val neededOil = max(0.0, 0.12 * monthlyGdpB + milOil - s.baseProduction.getOrDefault("oil", 0.0))
-        val neededSteel = max(35.0, (0.08 * s.industrialTier * monthlyGdpB + milSteel - s.baseProduction.getOrDefault("steel", 0.0)) * 1.1)
-        return BASE.copy(oilImportTarget = neededOil, steelImportTarget = neededSteel)
     }
 }

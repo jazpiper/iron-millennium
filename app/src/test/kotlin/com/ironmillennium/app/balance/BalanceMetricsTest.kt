@@ -9,13 +9,13 @@ import org.junit.jupiter.api.Test
 class BalanceMetricsTest {
 
     private fun row(turn: Int, stability: Double = 60.0, unemployment: Double = 5.0, g: Double = 0.0, defcon: Int = 5, unclamped: Double = 50.0,
-        terms: Map<String, Double> = mapOf("po_growth" to 0.0, "fiscalPush" to 0.0)) =
+        terms: Map<String, Double> = mapOf("po_growth" to 0.0, "fiscalPush" to 0.0), oilDeficit: Double = 0.0) =
         TurnRow(
             turn = turn, stabilityOpen = stability, opinionOpen = 50.0, crisisId = "", choiceId = "", dStabilityCrisis = 0.0,
             dOpinionCrisis = 0.0, stability = stability, opinion = 50.0,
             breakdown = StepBreakdown(terms, unclamped),
             gMonthly = g, gdp = 1e12, unemployment = unemployment, naturalUnemployment = 5.0, inflation = 0.02, techTier = 1,
-            defcon = defcon, coercion = "", oilDeficit = 0.0, electronicsShortage = 0.0, moneyBillions = 1.0, debtRatio = 0.5,
+            defcon = defcon, coercion = "", oilDeficit = oilDeficit, electronicsShortage = 0.0, moneyBillions = 1.0, debtRatio = 0.5,
             politicalPower = 50.0, deterrence = 1.0, atWar = false
         )
 
@@ -72,6 +72,27 @@ class BalanceMetricsTest {
         assertEquals(false, collapse(listOf(collapsed) + healthy, AutoPlayerMode.AUTO))
         assertEquals(true, collapse(listOf(collapsed) + healthy, AutoPlayerMode.WORST_STABILITY))
         assertEquals(false, collapse(listOf(collapsed, collapsed) + healthy, AutoPlayerMode.WORST_STABILITY))
+    }
+
+    @Test
+    fun oilShortageMetricsSplitShockWindowsFromCalmMonthsAndSkipSelfSufficientNations() {
+        fun oilRun(nation: String, importShare: Double, shortTurns: Set<Int>) = RunResult(
+            nation, 1L, (1..120).map { row(it, oilDeficit = if (it in shortTurns) 0.05 else 0.0) }, "B", 700.0,
+            mapOf("economy" to 100.0), importShare
+        )
+        val runs = listOf(
+            oilRun("KOR", 1.0, setOf(50, 80)),
+            oilRun("JPN", 1.0, setOf(84) + (90..96)),
+            oilRun("DEU", 0.9, setOf(55)),
+            oilRun("RUS", 0.2, setOf(40))
+        )
+        val byName = BalanceMetrics.evaluate(runs).associateBy { it.name }
+        val inShock = byName.getValue("Import-dependent nations with oil shortage in shock windows")
+        assertEquals("3 of 3 (KOR,JPN,DEU)", inShock.value)
+        assertEquals(true, inShock.pass)
+        val calm = byName.getValue("Max oil-shortage turns outside shock windows per run")
+        assertEquals("7 (JPN seed 1)", calm.value)
+        assertEquals(false, calm.pass)
     }
 
     @Test
