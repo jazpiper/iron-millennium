@@ -370,6 +370,16 @@ $$Stability_t = \text{clamp}(Stability_{t-1} + \Delta Stability_t, 0, 100)$$
 - 유입은 위기 선택지의 `opposition_delta`(+5~+15, 어려운 선택의 비용)와 KOR 6·15 남북정상회담(턴 6, +15, `OPPOSITION_KOR_SUMMIT`)이다. 안정도 계수 0.05(`OPPOSITION_STABILITY_COEF`)에서 야당 +15는 안정도 평형점을 −3 낮추고 약 20개월에 걸쳐 사라진다.
 - 사회 결속 항 0.35(`STABILITY_SOCIAL_COEF`)는 기본 비중 20%에서 0이다.
 - 안정도 25 미만인 턴은 폭동 1회로 센다(`riotsCount`). 안정도가 0에 닿으면 정권 붕괴로 게임이 끝난다.
+- **체제 배율** (POLITICS_PLAN P1, `Government`, `SimulationState.government`): 체제는 위 식의 두 항에만 곱해진다. 여론 반영 항은 $0.25 \times m_{gov} \times (PO_t - Stability_{t-1})$, 야당 감쇠는 $1 - d_{gov}$다. 민주주의는 $m = 1.0$, $d = 0.05$라 위 식과 비트 단위로 같다.
+
+  | 체제 | $m_{gov}$ (여론 반영) | $d_{gov}$ (야당 감쇠/월) | 권력 투쟁 플래그 |
+  |---|---|---|---|
+  | 민주주의 `DEMOCRACY` | 1.0 | 0.05 | 없음 |
+  | 권위주의 `AUTHORITARIAN` | 0.6 | 0.08 | 안정도 < 30 |
+  | 일당제 `ONE_PARTY` | 0.5 | 0.10 | 안정도 < 30 |
+  | 군정 `MILITARY` | 0.4 | 0.12 | 안정도 < 35 (역쿠데타) |
+
+  여론 반영이 약하면 안정도가 여론을 천천히 따라가고, 야당 압력의 안정도 평형점 효과는 $0.05 \cdot Opp / (0.25 m)$로 커진다. 감쇠가 빠르면 같은 유입의 누적값은 작아진다. 권력 투쟁 플래그(`SimulationState.powerStruggleRisk`)는 이벤트 트리거 `state_power_struggle`로 노출만 하고, 이벤트 자체는 P4에서 붙인다.
 
 ---
 
@@ -388,7 +398,7 @@ $$\alpha = 1.0 - e^{-\frac{1}{\tau_{lag}}}$$
 ### 6.1 양자 관계도 ($R_{i, j, t} \in [-100, 100]$) 변동 함수
 $$\Delta R_{i, j, t} = \Delta R_{ideology} + \Delta R_{trade} - \Delta R_{border} - \Delta R_{action} - 0.02 \times (R_{i, j, t-1} - R_{eq})$$
 
-1. **이념 거리 항 ($\Delta R_{ideology}$)**: 동질 체제 $+0.4$, 이질 체제 $-0.2 \sim -0.4$.
+1. **이념 친화도 항 ($\Delta R_{ideology}$)**: 플레이어 국가의 체제와 상대 주요국의 시작 체제로 정한다(`Government.affinityWith`, 양방향, 월 ±0.1). 2% 평균 회귀와 맞물려 평형 관계도를 ±5 옮긴다. 민주주의끼리의 친화도는 2000년 시작 관계도에 이미 들어 있으므로 민주주의 플레이어의 항은 0이다. 권위주의는 권위주의·일당제 국가와 +0.1, 일당제는 일당제 국가와 +0.1, 군정은 모든 주요국과 −0.1이다. 소국은 체제 데이터가 없어 대상에서 빠진다. 구현은 `TurnEngine.applyGovernmentAffinity`(세계 단계 직후)다.
 2. **무역 의존도 항 ($\Delta R_{trade}$)**:
    $$\Delta R_{trade} = 1.5 \times \frac{\text{TradeVolume}_{i, j, t}}{\min(\text{MonthlyGDP}_i, \text{MonthlyGDP}_j)} \quad (\text{최대 } +1.2/\text{월})$$
 3. **국경 배치 긴장도 ($\Delta R_{border}$)**:
