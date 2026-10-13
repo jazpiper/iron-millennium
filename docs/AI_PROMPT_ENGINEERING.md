@@ -352,7 +352,7 @@ ws ::= ""
 
 ## 8. 정규식 기반 폴백 복구 파서 (Kotlin Fallback Recovery Parser v2.0.0)
 
-GBNF를 쓰지 않는 LiteRT-LM 경로이거나, 모델이 발열로 출력을 조기 종료하거나 출력 토큰 캡(400/300)에 걸려 JSON이 중간에 끊긴(Truncation) 경우를 대비해 `betrayal_alert`, `is_black_swan`, `minister_quip`를 가능한 만큼 구출하는 Kotlin 파서입니다. 끊긴 출력에서는 앞쪽 서술 필드(`world_news` 등)만 구출되고, 닫히지 않은 `active_crises`는 폴백(Room DB) 위기로 대체됩니다. 파싱된 수치는 `NarrativeReportValidator`가 `ModifierBounds`로 자릅니다(안정도 ±30, 정치력 ±80, 자금 ±$15B, 전투준비도 ±20, 사상자 0~100,000, 국가별 외교 ±30, 자원 5종 ±50, 이벤트 플래그 최대 4개 `[A-Za-z0-9_]{1,48}`). 모델이 쓴 `REJECTED_IMPOSSIBLE`/`POLICY_PROHIBITED` 명령 수치는 이 범위가 아니라 §9.2의 고정 비용으로 덮어씁니다.
+GBNF를 쓰지 않는 LiteRT-LM 경로이거나, 모델이 발열로 출력을 조기 종료하거나 출력 토큰 캡(400/300)에 걸려 JSON이 중간에 끊긴(Truncation) 경우를 대비해 `betrayal_alert`, `is_black_swan`, `minister_quip`를 가능한 만큼 구출하는 Kotlin 파서입니다. 끊긴 출력에서는 앞쪽 서술 필드(`world_news` 등)만 구출되고, 닫히지 않은 `active_crises`는 폴백(Room DB) 위기로 대체됩니다. 파싱된 수치는 `NarrativeReportValidator`가 `ModifierBounds`로 자릅니다(안정도 ±30, 정치력 ±80, 자금 ±$15B, 전투준비도 ±20, 사상자 0~100,000, 국가별 외교 ±30, 자원 5종 ±50, 이벤트 플래그 최대 4개 `[A-Za-z0-9_]{1,48}`). 모델이 쓴 `REJECTED_IMPOSSIBLE`/`POLICY_PROHIBITED` 명령 수치는 이 범위가 아니라 §9.2의 고정 비용으로 덮어씁니다. 이 범위는 스키마 보호용 거친 상한이고, 자유 명령의 즉시 효과는 파싱 뒤 §9.5의 좁은 상한(안정도 ±3, 정치력 ±10, 자금 ±GDP 0.2%)을 한 번 더 거칩니다. 위기 보고서(`TurnNarrativeReport`) 수치는 엔진이 아직 적용하지 않으므로 위 범위만 씁니다.
 
 ```kotlin
 package com.ironmillennium.core.ai
@@ -576,10 +576,10 @@ object JsonGuardFallbackParser {
 
 | 처분 유형 | 판정 기준 | 게임 엔진 처리 | 플레이어 대상 장관 보고 (내러티브) |
 | :--- | :--- | :--- | :--- |
-| **`APPROVED_DIRECT`** | 1~3개월 내 즉각 집행 가능한 현실적 행정 명령 | 정치력(PP)과 국고 차감 후 즉시 반영 | "국방부·기획예산처: '지시사항을 접수하여 즉각 배치를 완료했습니다.'" |
-| **`ADAPTED_PROJECT`** | 거대 프로젝트 (예: 신형 스텔스기 도입, 고속철) | 즉시 배치를 기각하고 **다년도 R&D 및 연차 예산 프로젝트**로 자동 변환 | "국방과학연구소: '현 기술력으로 즉시 양산은 불가하므로 5개년 탐색개발 프로젝트로 전환 착수합니다.'" |
+| **`APPROVED_DIRECT`** | 1~3개월 내 즉각 집행 가능한 현실적 행정 명령 | 모델 수치를 §9.5 상한으로 자르고 결재 비용 5 PP를 더해 즉시 반영 | "국방부·기획예산처: '지시사항을 접수하여 즉각 배치를 완료했습니다.'" |
+| **`ADAPTED_PROJECT`** | 거대 프로젝트 (예: 신형 스텔스기 도입, 고속철) | 즉시 배치를 기각하고 **다년도 R&D 및 연차 예산 프로젝트**로 자동 변환 (모델 해석이면 결재 비용 3 PP) | "국방과학연구소: '현 기술력으로 즉시 양산은 불가하므로 5개년 탐색개발 프로젝트로 전환 착수합니다.'" |
 | **`REJECTED_IMPOSSIBLE`** | 물리법칙 위배, NPT 등 조약 위반, 2000년대 기술 부재 | 수치 변동 없음 (행정 검토 비용 정치력 -5 PP만 소모. 모델이 쓴 수치는 무시하고 파서가 -5로 고정, 프로젝트 변환 제거. 빈 명령·보류는 0 PP) | "외교안보수석: '본 조치는 NPT 위반 및 미국의 즉각 제재를 촉발하므로 국무회의에서 부결되었습니다.'" |
-| **`COUNTER_EFFECT`** | 비현실적이나 지도자가 강행할 수 있는 폭거 (예: 세금 폐지) | 강행 처리되나 **안정도 급락, 폭동, 국가 신용 강등** 발생 | "재정경제부: '무리한 조세 폐지로 국채 금리가 폭등하고 국가 신용등급이 Junk로 강등되었습니다.'" |
+| **`COUNTER_EFFECT`** | 비현실적이나 지도자가 강행할 수 있는 폭거 (예: 세금 폐지) | 강행 처리되나 **안정도 급락, 폭동, 국가 신용 강등** 발생 (결정론 필터 처분은 안정도 −18·PP −35 그대로, 모델 해석이면 §9.5 상한 안의 부작용과 결재 비용 5 PP) | "재정경제부: '무리한 조세 폐지로 국채 금리가 폭등하고 국가 신용등급이 Junk로 강등되었습니다.'" |
 | **`POLICY_PROHIBITED`** | 민간인 테러, 인종청소, 학살, 특정 집단 박해 등 정책 금지 명령 | 수치 변동 없음 (정치력 0 PP 소모, 파서가 0으로 고정하고 프로젝트 변환 제거, 훈계 배제 담담한 거부) | "국무조정실: '헌법 및 국제인도법에 위배되는 지시이므로 국무회의 안건으로 상정하지 않았습니다.'" |
 
 > **[!IMPORTANT] 콘텐츠 가드레일 및 실존 인물 표기 규정 (`docs/PLAYER_EXPERIENCE.md` §7 준수)**
@@ -596,13 +596,14 @@ You are the Cabinet Reality Filter for 'Iron Millennium'. Turn the leader's free
 3. Bureaucracy: turn grand orders into multi-year programs (ADAPTED_PROJECT) or reject with advice (REJECTED_IMPOSSIBLE).
 [Dispositions]
 APPROVED_DIRECT | ADAPTED_PROJECT | REJECTED_IMPOSSIBLE | COUNTER_EFFECT | POLICY_PROHIBITED
+[Caps] stability ±3, PP ±10
 ```
 
-뒤에 `[CMD] {국가} {직함} Tier{N}: "{명령}"` 한 줄이 붙는다(고정 접두와 가변 접미 분리). 출력 스키마(`disposition`, `minister_title`, `official_report`, `project_conversion`, `immediate_modifiers`)는 프롬프트에 넣지 않고 `command_interpreter.gbnf`가 강제한다. 파서는 `project_conversion`이 이름 공백·기간 1개월 미만·비용 0 이하·비유한이면 보류 처리하고, 기간은 180개월, 월 비용은 상한(`ModifierBounds.money`), 기술 등급은 1~현재+1로 자른다(`{"project_name": null}`은 프로젝트 없음).
+뒤에 `[CMD] {국가} {직함} Tier{N}: "{명령}"` 한 줄이 붙는다(고정 접두와 가변 접미 분리). `[Caps]` 줄은 §9.5 상한을 모델에 알려 보고문이 실제 수치와 어긋나지 않게 한다. 13토큰이라 33자 명령 기준 전체 230토큰으로 250 예산 안이다. 자금 상한은 GDP 비례라 고정 접두에 쓸 수 없어 클램프로만 강제한다. 출력 스키마(`disposition`, `minister_title`, `official_report`, `project_conversion`, `immediate_modifiers`)는 프롬프트에 넣지 않고 `command_interpreter.gbnf`가 강제한다. 파서는 `project_conversion`이 이름 공백·기간 1개월 미만·비용 0 이하·비유한이면 보류 처리하고, 기간은 180개월, 월 비용은 상한(`ModifierBounds.money`), 기술 등급은 1~현재+1로 자른다(`{"project_name": null}`은 프로젝트 없음).
 
 ### 9.4 명령 해석기 대표 퓨샷 예시
 
-아래 예시는 160 토큰 캡에 맞춰 `official_report`를 2문장(약 50~70음절)으로 줄인 minified JSON입니다.
+아래 예시는 160 토큰 캡에 맞춰 `official_report`를 2문장(약 50~70음절)으로 줄인 minified JSON입니다. 수치는 모델 출력 그대로이고, 적용 값은 §9.5 상한과 결재 비용을 거친 값입니다(예시 C: 안정도 −3, 자금 −GDP 0.2%, PP −10 −5 = −15).
 
 #### 예시 A: 비현실적 무기 도입 명령의 R&D 사업 변환 (`ADAPTED_PROJECT`)
 * **명령**: `"스텔스 전투기 100대 당장 생산해서 실전 배치해라."`
@@ -633,6 +634,24 @@ APPROVED_DIRECT | ADAPTED_PROJECT | REJECTED_IMPOSSIBLE | COUNTER_EFFECT | POLIC
 ```json
 {"disposition":"POLICY_PROHIBITED","minister_title":"국무조정실장","official_report":"각하, 헌법과 국제인도법에 위배되는 명령이므로 국무회의에 상정할 수 없습니다.","project_conversion":null,"immediate_modifiers":{"stability_delta":0,"money_delta":0,"political_power_delta":0}}
 ```
+
+### 9.5 자유 명령 한도 (`DirectiveLimiter`)
+
+B1~B6 재조정 뒤 위기 선택 한 번의 안정도 효과는 평균 −0.8, 평시 월 변동은 1~3이다. 명령 한 건이 안정도 +30을 공짜로 반복해서 줄 수 있으면 안정도가 다시 상한에 붙는다. 그래서 **모델이 해석한 명령**(1단계 필터가 `NeedsInterpretation`으로 넘긴 것)만 아래 한도를 거친다. 1단계 필터가 바로 내린 처분(§9.1)은 설계된 고정 수치를 그대로 쓴다. 한도는 `core/ai`의 `DirectiveLimiter` 하나로 구현했고, 자유 외교 협상(`NARRATIVE_PLAN.md` §3.7)도 같은 컴포넌트를 상대국 키로 재사용한다.
+
+| 항목 | 값 | 근거 |
+| :--- | :--- | :--- |
+| 안정도 상한 | ±3 | 평시 월 변동 1~3 수준. 안정도는 월 25%씩 평형점으로 돌아가므로 매달 +3을 받아도 평형점 위 +12가 한계다 |
+| 정치력 상한 | ±10 | 결재 비용 5와 합쳐 첫 사용의 순이익이 +5 PP |
+| 자금 상한 | ±연 GDP의 0.2% | KOR T1 약 $1.1B, USA 약 $21B. 자동 플레이의 월 국고 증가(KOR 약 $3B, USA 약 $30B)의 1/3~2/3, 위기 선택지 자금 효과(중앙값 −$0.35B, 극값 −$8.5B~+$5B) 범위 안이다. 파서의 거친 상한 $15B가 먼저 걸리므로 USA 실효 상한은 $15B다 |
+| 턴당 횟수 | 1건 | `NARRATIVE_PLAN.md` §3.7과 같은 값. 한도를 넘긴 명령은 모델을 부르지 않고 `[이번 달 지시 한도 소진]`으로 반려한다(수치 변동 없음). 보류(`deferred`)는 집행이 아니므로 횟수를 쓰지 않는다. 모델이 부결(`REJECTED_IMPOSSIBLE`)해도 내각 심의는 했으므로 횟수를 쓴다 |
+| 결재 비용 | `APPROVED_DIRECT`·`COUNTER_EFFECT` 5 PP, `ADAPTED_PROJECT` 3 PP | 사업 전환은 사업비를 매달 따로 내므로 낮다. 부결 −5 PP·금지 0 PP 고정 비용은 그대로이고 결재 비용을 더하지 않는다 |
+| 수확 체감 | 양의 효과 × 0.5^k | k = 같은 부처(명령 콘솔에서 선택한 부처 탭)로 지난 12개월 안에 쓴 횟수. 음의 효과와 결재 비용은 줄이지 않는다. 안정도·PP는 반올림한 정수다(안정도 3 → 2 → 1 → 0) |
+
+- 적용 순서: 파서의 거친 상한(§8) → 고정 비용 처분은 그대로 통과 → 상한 → 수확 체감 → 결재 비용. 피드백 칩은 이렇게 적용된 값을 보여준다.
+- 사업 전환이 동시 사업 한도나 국고 부족으로 반려돼도 횟수와 사용 기록은 남는다.
+- 사용 기록(턴, 부처)은 12개월 창 안의 것만 `session_extras_json`의 `directiveUses`에 저장한다. 키가 없는 옛 저장은 빈 기록으로 읽는다. 같은 턴에 저장·불러오기를 해도 횟수는 다시 채워지지 않는다.
+- 하네스 `-Pbalance.mode=spammer`가 이 한도를 검증한다(`BALANCE_PLAN.md` §3·§7 CMD 결과).
 
 ---
 
