@@ -623,7 +623,8 @@ class IronMillenniumEngine(
             victories = state.victories,
             defeats = state.defeats,
             techTier = state.techTier,
-            techsResearched = (research.completedTechs - startingTechs).size
+            techsResearched = (research.completedTechs - startingTechs).size,
+            repeatableLevels = research.repeatableLevels.values.sum()
         )
         history.add(snapshot)
         if (history.size > HISTORY_WINDOW) history.removeAt(0)
@@ -688,8 +689,7 @@ class IronMillenniumEngine(
                 tiersGained = state.techTier - base.techTier,
                 techsResearched = (research.completedTechs - startingTechs).size - base.techsResearched,
                 startTrendRatio = SimulationFormulas.trendRatio(base.gdp, base.potentialGdp),
-                // A5 integration point: repeatable research levels gained since the baseline.
-                repeatableLevels = 0
+                repeatableLevels = research.repeatableLevels.values.sum() - base.repeatableLevels
             )
         }
         return SimulationFormulas.calculateEndingScorecard(

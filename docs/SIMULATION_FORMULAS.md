@@ -760,8 +760,8 @@ $$S_{tech} = \text{clamp}(50 \cdot (Tier_T - Tier_{start}) + 1 \cdot researched,
 
 $$S_{tech} = \text{clamp}\left(50 \cdot \Delta Tier + 1 \cdot \Delta researched + \min(100,\ 5 \cdot \Delta level_{rep}),\ 0,\ 150\right)$$
 
-- $\Delta level_{rep}$는 반복 연구(A5)로 창 안에서 올린 레벨 수다. A5가 아직 없어 엔진은 0을 넘긴다(`IronMillenniumEngine.getEndingScorecard`의 `repeatableLevels`). 상한 100은 반복 연구만으로 기술 만점에 닿지 않게 하려는 값이다.
-- 창 기준값은 스냅숏마다 저장한다(`TurnSnapshot.potentialGdp`·`victories`·`defeats`·`techTier`·`techsResearched`). A6 이전 저장에서 불러온 스냅숏은 이 값이 −1이라 기준으로 쓰지 않는다. 기준은 값이 있는 가장 오래된 스냅숏이므로 그런 세이브는 불러온 뒤 플레이한 턴만 평가하다가 120턴이 지나면 정상 창이 된다.
+- $\Delta level_{rep}$는 반복 연구(A5)로 창 안에서 올린 레벨 수, 곧 네 트랙 레벨 합의 $level_T - level_b$다. 상한 100은 반복 연구만으로 기술 만점에 닿지 않게 하려는 값이다. 레벨마다 기간이 약 20개월로 고정이라 한 창에서 오를 수 있는 레벨은 네 트랙 합쳐 24 안팎이고, 자동 연구는 16~18레벨을 올린다(80~90점). A5가 제안한 30점 상한은 6레벨(창의 4분의 1)에서 차서, 노드를 다 끝낸 T264 이후 기술 영역이 거의 움직이지 않는다.
+- 창 기준값은 스냅숏마다 저장한다(`TurnSnapshot.potentialGdp`·`victories`·`defeats`·`techTier`·`techsResearched`·`repeatableLevels`). A6 이전 저장에서 불러온 스냅숏은 앞의 다섯 값이 −1이라 기준으로 쓰지 않는다. `repeatableLevels`가 없는 스냅숏은 반복 연구 이전에 쓴 것이므로 0으로 읽는다. 기준은 값이 있는 가장 오래된 스냅숏이므로 그런 세이브는 불러온 뒤 플레이한 턴만 평가하다가 120턴이 지나면 정상 창이 된다.
 - 창 평균(안정도·억지·보급)은 120턴, 변화량(GDP 추세·승패·기술)은 119개월 간격이다. 창에서 빠진 턴의 스냅숏은 저장하지 않기 때문이다.
 
 ### 10.6 심각 취약성(Severe Vulnerability) 판정 기준

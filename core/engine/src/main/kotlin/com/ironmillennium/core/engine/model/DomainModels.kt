@@ -283,7 +283,9 @@ data class TurnSnapshot(
     val victories: Int,
     val defeats: Int,
     val techTier: Int,
-    val techsResearched: Int
+    val techsResearched: Int,
+    /** Repeatable research levels summed over all tracks (EXTENDED_RULE_PLAN A5); 0 in saves written before them. */
+    val repeatableLevels: Int = 0
 ) {
     val hasWindowBaseline: Boolean get() = techTier >= 0
 }

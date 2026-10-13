@@ -120,6 +120,10 @@ class ExtendedScorecardTest {
         assertEquals(listOf(snapshot), TurnStateCodec.decodeHistory(encoded))
         assertTrue(snapshot.hasWindowBaseline)
 
+        val beforeRepeatables = TurnStateCodec.encodeHistory(listOf(snapshot.copy(repeatableLevels = 3)))
+        beforeRepeatables.getJSONObject(0).remove("repeatableLevels")
+        assertEquals(0, TurnStateCodec.decodeHistory(beforeRepeatables).single().repeatableLevels)
+
         listOf("potentialGdp", "victories", "defeats", "techTier", "techsResearched").forEach { encoded.getJSONObject(0).remove(it) }
         assertFalse(TurnStateCodec.decodeHistory(encoded).single().hasWindowBaseline)
     }

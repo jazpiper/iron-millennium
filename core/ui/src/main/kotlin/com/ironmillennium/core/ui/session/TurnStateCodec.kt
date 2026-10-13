@@ -39,6 +39,7 @@ internal object TurnStateCodec {
                     .put("coercionProbability", finite(s.coercionProbability)).put("coercionEvent", s.coercionEvent)
                     .put("potentialGdp", finite(s.potentialGdp)).put("victories", s.victories).put("defeats", s.defeats)
                     .put("techTier", s.techTier).put("techsResearched", s.techsResearched)
+                    .put("repeatableLevels", s.repeatableLevels)
             )
         }
     }
@@ -66,7 +67,9 @@ internal object TurnStateCodec {
                 // Pre-A6 snapshots have no window baselines (-1, see TurnSnapshot.hasWindowBaseline).
                 potentialGdp = o.optDouble("potentialGdp", -1.0), victories = o.optInt("victories", -1),
                 defeats = o.optInt("defeats", -1), techTier = o.optInt("techTier", -1),
-                techsResearched = o.optInt("techsResearched", -1)
+                techsResearched = o.optInt("techsResearched", -1),
+                // Snapshots written before repeatable research existed had no levels to count.
+                repeatableLevels = o.optInt("repeatableLevels", 0)
             )
         }
     }

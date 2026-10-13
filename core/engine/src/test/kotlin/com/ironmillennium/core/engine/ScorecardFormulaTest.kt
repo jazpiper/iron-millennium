@@ -164,10 +164,26 @@ class ScorecardFormulaTest {
             alliesCount = s.alliesCount, avgRelations = s.bilateralRelations,
             tiersGained = s.techTier - base.techTier,
             techsResearched = engine.history.last().techsResearched - base.techsResearched,
-            startTrendRatio = SimulationFormulas.trendRatio(base.gdp, base.potentialGdp)
+            startTrendRatio = SimulationFormulas.trendRatio(base.gdp, base.potentialGdp),
+            repeatableLevels = engine.history.last().repeatableLevels - base.repeatableLevels
         )
         assertEquals(expected, engine.getEndingScorecard())
         assertTrue(engine.getEndingScorecard().subScores.getValue("tech") < 150.0, "campaign tiers are not re-credited")
+    }
+
+    @Test
+    fun `repeatable research levels gained inside the window lift the window tech score`() {
+        val engine = engineAt(360)
+        val base = engine.history.first()
+        val total = engine.research.repeatableLevels.values.sum()
+        assertEquals(total, engine.history.last().repeatableLevels, "snapshots carry the running total")
+        val gained = total - base.repeatableLevels
+        assertTrue(gained > 0, "auto-research reaches repeatable tracks by T360")
+        val tiers = engine.state.techTier - base.techTier
+        val techs = engine.history.last().techsResearched - base.techsResearched
+        val tech = engine.getEndingScorecard().subScores.getValue("tech")
+        assertEquals(SimulationFormulas.techScore(tiers, techs, repeatableLevels = gained), tech, 1e-9)
+        assertTrue(tech > SimulationFormulas.techScore(tiers, techs), "levels from before the window are not re-credited, new ones are")
     }
 
     @Test
