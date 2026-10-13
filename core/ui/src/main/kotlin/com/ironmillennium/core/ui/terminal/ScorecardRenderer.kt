@@ -10,7 +10,8 @@ import java.util.Locale
 /** Renders the Scorecard screen using the shared [AnsiPalette]. */
 internal class ScorecardRenderer(private val palette: AnsiPalette) {
 
-    fun render(result: ScorecardResult, turn: Int): String = with(palette) {
+    /** [turn] = turns completed; past T120 the official (T120-frozen) grade is shown with the extended reign length. */
+    fun render(result: ScorecardResult, turn: Int, phase: SessionPhase): String = with(palette) {
         val gradeColor = when (result.grade) {
             HistoryGrade.S -> RADAR_GREEN
             HistoryGrade.A -> CYAN
@@ -22,8 +23,13 @@ internal class ScorecardRenderer(private val palette: AnsiPalette) {
         val sb = StringBuilder()
         sb.appendLine("+$BORDER_LINE+")
         sb.appendLine(boxLine("           $BOLD[10-YEAR HISTORICAL GOVERNANCE SCORECARD]$RESET"))
+        val reign = if (turn > TurnClock.CAMPAIGN_TURNS) {
+            "공식 평가 T${TurnClock.CAMPAIGN_TURNS} 확정 · 연장 통치 ${turn - TurnClock.CAMPAIGN_TURNS}턴"
+        } else {
+            "세션 완주: $turn/${TurnClock.CAMPAIGN_TURNS} 턴"
+        }
         sb.appendLine(
-            boxLine("  세션 완주: $turn/120 턴 | 최종 통치 평가: $gradeColor$BOLD${result.grade} 등급$RESET ($BOLD${result.title}$RESET)")
+            boxLine("  $reign | 최종 통치 평가: $gradeColor$BOLD${result.grade} 등급$RESET ($BOLD${result.title}$RESET)")
         )
         sb.appendLine(boxLine("  ${gradeMeaning(result.grade)}"))
         sb.appendLine("+$BORDER_LINE+")
@@ -48,7 +54,11 @@ internal class ScorecardRenderer(private val palette: AnsiPalette) {
             )
         }
         sb.appendLine("+$BORDER_LINE+")
-        sb.appendLine(boxLine("  $RADAR_GREEN[ENTER] 세션 종료 및 기록 보관$RESET"))
+        if (phase == SessionPhase.CAMPAIGN_COMPLETE) {
+            sb.appendLine(boxLine("  $RADAR_GREEN[continue] 계속 통치 (2010년~, 대체 역사)  [retire] 은퇴하고 기록 보관$RESET"))
+        } else {
+            sb.appendLine(boxLine("  $RADAR_GREEN[ENTER] 세션 종료 및 기록 보관$RESET"))
+        }
         sb.appendLine("+$BORDER_LINE+")
         sb.toString()
     }

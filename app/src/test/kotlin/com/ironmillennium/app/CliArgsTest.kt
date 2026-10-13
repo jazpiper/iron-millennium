@@ -47,6 +47,9 @@ class CliArgsTest {
         val playthrough = ok("--playthrough")
         assertTrue(playthrough.headless)
         assertEquals(120, playthrough.headlessTurns)
+        // Past 120 the headless run continues into the extended reign, up to T600.
+        assertEquals(360, ok("--playthrough", "--turns=360").headlessTurns)
+        assertEquals(600, ok("--turns=600").headlessTurns)
         assertTrue(ok("--help").help)
     }
 
@@ -62,7 +65,7 @@ class CliArgsTest {
     fun invalidValuesAndUnknownFlagsAreRejected() {
         error("--turns=abc")
         error("--turns=0")
-        error("--turns=121")
+        error("--turns=601")
         error("--db=")
         error("--frobnicate")
     }

@@ -20,7 +20,7 @@ import kotlin.system.exitProcess
 
 /**
  * Iron Millennium — Interactive Presentation Layer & Situation Room Terminal Harness.
- * Connects :core:ui, :core:engine, :core:ai, :core:database in a playable 120-turn loop.
+ * Connects :core:ui, :core:engine, :core:ai, :core:database in a playable 120-turn campaign (plus the extended reign).
  */
 fun main(args: Array<String>) {
     val validNations = NationStateFactory.listPlayableNations().map { it.id.uppercase() }
@@ -73,18 +73,20 @@ private fun openRepository(dbPath: String?): GameStateRepository = runCatching {
 
 /**
  * `--resume` loads the autosave; an interactive start without it offers to continue an existing autosave.
- * A finished campaign is never offered: `--resume` opens its scorecard, otherwise a new game starts.
+ * An ended session is never offered: `--resume` opens its scorecard, otherwise a new game starts. A completed
+ * campaign (T120 scorecard) resumes on its scorecard with the continue/retire choice.
  */
 fun startOrResume(controller: GameSessionController, cli: CliArgs, scanner: Scanner) {
     val autosave = controller.getSaveSlot(SaveGameRecord.AUTOSAVE_SLOT)
-    if (autosave?.campaignFinished == true) println("[*] 자동 저장된 캠페인은 이미 종료되었습니다 (턴 ${autosave.turnNumber}).")
+    val ended = autosave?.phase == SessionPhase.ENDED
+    if (ended) println("[*] 자동 저장된 캠페인은 이미 종료되었습니다 (턴 ${autosave?.turnNumber}).")
     val resume = when {
         autosave == null -> {
             if (cli.resume) println("[*] 자동 저장이 없어 새 게임을 시작합니다.")
             false
         }
         cli.resume -> true
-        cli.headless || autosave.campaignFinished -> false
+        cli.headless || ended -> false
         else -> {
             print("이전 자동 저장(턴 ${autosave.turnNumber})을 이어서 할까요? (y/n) ")
             System.out.flush()
@@ -94,10 +96,13 @@ fun startOrResume(controller: GameSessionController, cli: CliArgs, scanner: Scan
     if (resume && controller.loadSession(SaveGameRecord.AUTOSAVE_SLOT)) {
         val session = controller.sessionState.value
         controller.lastLoadNotice?.let { println("[*] $it") }
-        if (session.isGameOver) {
-            println("[*] 종료된 캠페인의 결과 보고서를 엽니다: ${session.playerNationName} (${session.playerNationId}), 턴 ${session.currentTurn}")
-        } else {
-            println("[+] 자동 저장을 불러왔습니다: ${session.playerNationName} (${session.playerNationId}), 턴 ${controller.engine.state.turn}")
+        when (session.phase) {
+            SessionPhase.ENDED ->
+                println("[*] 종료된 캠페인의 결과 보고서를 엽니다: ${session.playerNationName} (${session.playerNationId}), 턴 ${session.currentTurn}")
+            SessionPhase.CAMPAIGN_COMPLETE ->
+                println("[*] 120턴 결과 보고서를 엽니다: ${session.playerNationName} (${session.playerNationId}). 'continue'로 계속 통치, 'retire'로 은퇴합니다.")
+            else ->
+                println("[+] 자동 저장을 불러왔습니다: ${session.playerNationName} (${session.playerNationId}), ${TurnClock.turnLabel(controller.engine.state.turn)}")
         }
         return
     }
@@ -117,7 +122,8 @@ fun runInteractive(controller: GameSessionController, renderer: AnsiBunkerRender
     println("           IRON MILLENNIUM: UNDERGROUND BUNKER SITUATION ROOM      ")
     println("===================================================================")
 
-    while (!controller.sessionState.value.isGameOver) {
+    // CAMPAIGN_COMPLETE stays in the loop: the scorecard waits for continue / retire.
+    while (controller.sessionState.value.phase != SessionPhase.ENDED) {
         renderCurrentScreen(controller, renderer)
         print("\n[BUNKER-CMD] >>> ")
         System.out.flush()
@@ -134,7 +140,7 @@ fun runInteractive(controller: GameSessionController, renderer: AnsiBunkerRender
         executeCommand(controller, renderer, driver, command)
     }
 
-    if (controller.sessionState.value.isGameOver) {
+    if (controller.sessionState.value.phase == SessionPhase.ENDED) {
         controller.sessionState.value.finalScorecard?.let { println(renderer.renderScorecard(it, controller.sessionState.value.turnsCompleted)) }
     }
 }
@@ -168,6 +174,8 @@ fun executeCommand(controller: GameSessionController, renderer: AnsiBunkerRender
         is CliCommand.Load -> handleLoadCommand(controller, command.args)
         CliCommand.Next -> reportingTurnFailure { handleNextCommand(controller, driver) }
         is CliCommand.Auto -> reportingTurnFailure { handleAutoCommand(controller, driver, command.turns) }
+        CliCommand.Continue -> handleContinueCommand(controller)
+        CliCommand.Retire -> handleRetireCommand(controller)
         is CliCommand.Report -> handleReportCommand(controller, command)
         CliCommand.ReportCount -> println("[*] 접수된 AI 콘텐츠 신고: ${controller.gameStateRepository.aiContentReports.count()}건")
         is CliCommand.ReportExport -> handleReportsExport(controller, command.path)
@@ -186,8 +194,8 @@ fun renderCurrentScreen(controller: GameSessionController, renderer: AnsiBunkerR
         WarRoomScreenView.COVERT_OPS -> println(renderer.renderCovertOpsBoard(controller.covertOpsState()))
         WarRoomScreenView.TECH_TREE -> println(renderer.renderTechTree(controller.techTreeState()))
         WarRoomScreenView.SAVE_SLOTS -> println(renderer.renderSaveSlots(controller.listSaveSlots()))
-        WarRoomScreenView.SCORECARD -> controller.sessionState.value.finalScorecard?.let {
-            println(renderer.renderScorecard(it, controller.sessionState.value.turnsCompleted))
+        WarRoomScreenView.SCORECARD -> controller.sessionState.value.let { session ->
+            session.finalScorecard?.let { println(renderer.renderScorecard(it, session.turnsCompleted, session.phase)) }
         }
     }
 }
@@ -239,12 +247,40 @@ fun reportingTurnFailure(block: () -> Unit) {
 fun handleNextCommand(controller: GameSessionController, driver: TurnDriver) {
     when (driver.next()) {
         NextResult.BlockedByCrisis -> println("[-] 위기 결단 필요 (opt A-D)")
-        NextResult.GameOver -> println("[-] 캠페인이 종료되었습니다.")
+        NextResult.GameOver -> println(haltedMessage(controller))
         is NextResult.Advanced -> {
             val turn = controller.engine.state.turn
-            println(String.format(Locale.US, "[+] Advanced to Turn %d (Year %s)", turn, TurnClock.dotted(turn)))
+            println(String.format(Locale.US, "[+] Advanced to %s (Year %s)", TurnClock.turnLabel(turn), TurnClock.dotted(turn)))
         }
     }
+}
+
+private fun haltedMessage(controller: GameSessionController): String =
+    if (controller.sessionState.value.phase == SessionPhase.CAMPAIGN_COMPLETE) {
+        "[-] 120턴 캠페인이 끝났습니다. 'continue'로 계속 통치하거나 'retire'로 은퇴하세요."
+    } else {
+        "[-] 캠페인이 종료되었습니다."
+    }
+
+fun handleContinueCommand(controller: GameSessionController): Boolean {
+    val ok = controller.continueCampaign()
+    if (ok) {
+        val turn = controller.engine.state.turn
+        println("[+] 연장 통치를 시작합니다: ${TurnClock.dotted(turn)} (${TurnClock.turnLabel(turn)}). 공식 평가는 120턴 결과로 확정되었습니다.")
+    } else {
+        println("[-] 'continue'는 120턴 결과 보고서에서만 선택할 수 있습니다.")
+    }
+    return ok
+}
+
+fun handleRetireCommand(controller: GameSessionController): Boolean {
+    val ok = controller.retire()
+    if (ok) {
+        println("[+] 은퇴했습니다. 통치 기록을 보관합니다 (공식 평가는 120턴 결과).")
+    } else {
+        println("[-] 'retire'는 120턴 결과 보고서나 연장 통치 중에만 선택할 수 있습니다.")
+    }
+    return ok
 }
 
 fun handleAutoCommand(controller: GameSessionController, driver: TurnDriver, requested: Int) {
@@ -255,7 +291,8 @@ fun handleAutoCommand(controller: GameSessionController, driver: TurnDriver, req
         AutoStopReason.PENDING_CRISIS -> "위기 결단 필요 (opt A-D)"
         AutoStopReason.RESOURCE_DEFICIT -> "전략 자원 부족 발생"
         AutoStopReason.DEFCON_CHANGED -> "DEFCON 변동 (${result.defconBefore} → ${result.defconAfter})"
-        AutoStopReason.GAME_OVER -> "캠페인 종료"
+        AutoStopReason.GAME_OVER ->
+            if (controller.sessionState.value.phase == SessionPhase.CAMPAIGN_COMPLETE) "120턴 결과 보고서 (continue / retire)" else "캠페인 종료"
     }
     println("[+] ${result.turnsAdvanced}턴 진행, 현재 턴 ${controller.engine.state.turn} — 정지 사유: $reason")
 }
@@ -336,13 +373,21 @@ fun runHeadlessPlaythrough(
     val session = controller.sessionState.value
     println("[*] Launching Automated Grand Strategy Playthrough for ${session.playerNationName} (${session.playerNationId}) (Turns 1..$maxTurns)...")
     driver.playthrough(maxTurns) { t, snap ->
-        if (t % 12 == 0 || t == maxTurns || controller.sessionState.value.isGameOver) {
+        val session = controller.sessionState.value
+        if (t % 12 == 0 || t == maxTurns || session.isGameOver) {
             val curTurn = controller.engine.state.turn
-            println(String.format(Locale.US, "  Turn %3d/120: Year %s | GDP $%.1fB | Stab %.1f%% | Defcon %d | CP %.0f",
-                snap.turn, TurnClock.dotted(curTurn), snap.gdp / 1e9, snap.stability, controller.calculateDefcon(), snap.combatPower))
+            println(String.format(Locale.US, "  %s: Year %s | GDP $%.1fB | Stab %.1f%% | Defcon %d | CP %.0f",
+                TurnClock.turnLabel(snap.turn), TurnClock.dotted(curTurn), snap.gdp / 1e9, snap.stability, controller.calculateDefcon(), snap.combatPower))
+        }
+        // The official scorecard is shown once at T120; the run then continues into the extended reign.
+        if (session.phase == SessionPhase.CAMPAIGN_COMPLETE && t < maxTurns && maxTurns > GameSessionController.CAMPAIGN_TURNS) {
+            session.finalScorecard?.let { println(renderer.renderScorecard(it, session.turnsCompleted, session.phase)) }
+            println("[*] 남은 ${maxTurns - t}턴은 연장 통치로 계속 진행합니다.")
         }
     }
-    controller.sessionState.value.finalScorecard?.let { println(renderer.renderScorecard(it, controller.sessionState.value.turnsCompleted)) }
+    controller.sessionState.value.let { s ->
+        s.finalScorecard?.let { println(renderer.renderScorecard(it, s.turnsCompleted, s.phase)) }
+    }
 }
 
 fun handleProjectCommand(controller: GameSessionController, args: String) {
@@ -411,7 +456,7 @@ fun printUsage() {
     println("Options:")
     println("  --nation=<code>     Playable nation ($codes; default: KOR)")
     println("  --playthrough       Run an automated 120-turn playthrough")
-    println("  --turns=N           Run an automated N-turn playthrough (1..120)")
+    println("  --turns=N           Run an automated N-turn playthrough (1..${CliArgs.MAX_TURNS}; past 120 continues into the extended reign)")
     println("  --resume            Continue from the autosave (slot 0) if one exists")
     println("  --db=<path>         Save database file (default: ~/.iron-millennium/iron_millennium.db)")
     println("  --mock-llm          Use the development mock AI engine (English canned text)")
@@ -442,6 +487,8 @@ fun printHelp() {
         proj [cmd]        - Manage multi-year megaprojects (list|start <id>|cancel <id>)
         n, next           - Advance to next monthly turn (blocked while a crisis awaits a decision)
         auto <N>          - Advance up to N turns (max 3); stops on crisis, resource deficit or DEFCON change
+        continue          - After the Turn 120 scorecard: keep ruling into the extended reign (2010+)
+        retire            - From the Turn 120 scorecard or the extended reign: end the session
         report <사유> [메모]- Report the last AI-generated text (offensive|hateful|sexual|violent|
                             misinformation|real_person|other / 불쾌|혐오|선정|폭력|허위|실존인물|기타)
         reports           - Show the number of submitted AI content reports
@@ -538,7 +585,9 @@ fun handleLoadCommand(controller: GameSessionController, args: String): Boolean 
     if (ok) {
         controller.lastLoadNotice?.let { println("[*] $it") }
         val session = controller.sessionState.value
-        if (session.isGameOver) {
+        if (session.phase == SessionPhase.CAMPAIGN_COMPLETE) {
+            println("[*] Slot $slot holds a completed campaign; showing its scorecard ('continue' or 'retire').")
+        } else if (session.isGameOver) {
             println("[*] Slot $slot holds a finished campaign (Turn ${session.currentTurn}); showing its scorecard.")
         } else {
             val turn = controller.engine.state.turn

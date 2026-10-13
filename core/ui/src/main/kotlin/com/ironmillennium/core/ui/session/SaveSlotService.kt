@@ -8,7 +8,9 @@ import com.ironmillennium.core.database.model.TechProgressRecord
 import com.ironmillennium.core.database.model.TurnHistoryRecord
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.model.HistoryGrade
 import com.ironmillennium.core.engine.model.PolicyControls
+import com.ironmillennium.core.engine.model.ScorecardResult
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.model.TurnSnapshot
@@ -24,6 +26,7 @@ import com.ironmillennium.core.ui.model.ActiveCovertOpItem
 import com.ironmillennium.core.ui.model.DefconCalculator
 import com.ironmillennium.core.ui.model.MinisterProfileState
 import com.ironmillennium.core.ui.model.NationalProjectState
+import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.model.TurnClock
 import org.json.JSONArray
 import org.json.JSONObject
@@ -46,8 +49,10 @@ data class SessionExtras(
     val commandProjectSequence: Int,
     /** [StateSerialization.serializeResearch] output; research lives here rather than in tech_progress rows. */
     val researchJson: String?,
-    /** Campaign finished (turn 120 done or regime collapse): loading opens the scorecard instead of replaying. */
-    val gameOver: Boolean = false,
+    /** A halted phase (CAMPAIGN_COMPLETE / ENDED) opens the scorecard on load instead of replaying. */
+    val phase: SessionPhase = SessionPhase.CAMPAIGN,
+    /** Official scorecard frozen at campaign completion or collapse; never recomputed afterwards. */
+    val officialScorecard: ScorecardResult? = null,
     /** Engine turn snapshots (scorecard averages, last-step metrics). */
     val engineHistory: List<TurnSnapshot> = emptyList(),
     val turnCrisis: TurnCrisis? = null,
@@ -131,14 +136,14 @@ class SaveSlotService(private val repository: GameStateRepository) {
 
     /**
      * A freshly built engine (correct scorecard baselines) carrying [loaded]'s state, research and turn history;
-     * null if corrupt. A finished campaign keeps its stored engine turn (121 after the final turn).
+     * null if corrupt. A halted session keeps its stored engine turn (v3 saves clamped save_games.current_turn to 120).
      */
     fun restoreEngine(loaded: LoadedSession): IronMillenniumEngine? = runCatching {
         val research = StateSerialization.deserializeResearch(loaded.extras?.researchJson)
         val base = NationStateFactory.createSimulationState(loaded.save.playerNationId.uppercase())
         val engine = if (research != null) IronMillenniumEngine(base, research) else IronMillenniumEngine(base)
         loaded.nationRecord?.let { StateSerialization.deserializeSimulationState(it, engine.state) }
-        engine.state.turn = if (loaded.extras?.gameOver == true) {
+        engine.state.turn = if (loaded.extras?.phase?.acceptsTurns == false) {
             engine.state.turn.coerceAtLeast(loaded.save.currentTurn)
         } else {
             loaded.save.currentTurn
@@ -205,7 +210,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
             defconLevel = nation?.defconLevel ?: 4,
             treasuryBillions = money / 1_000_000_000.0,
             domesticStability = stability,
-            campaignFinished = decodeExtras(save.sessionExtrasJson)?.gameOver == true
+            phase = decodeExtras(save.sessionExtrasJson)?.phase ?: SessionPhase.CAMPAIGN
         )
     }
 
@@ -226,9 +231,9 @@ class SaveSlotService(private val repository: GameStateRepository) {
         val save = SaveGameRecord(
             slotId = slotId,
             saveName = saveName,
-            currentYear = TurnClock.year(turn).coerceIn(2000, 2009),
-            currentMonth = TurnClock.month(turn).coerceIn(1, 12),
-            currentTurn = turn.coerceIn(1, 120),
+            currentYear = TurnClock.year(turn),
+            currentMonth = TurnClock.month(turn),
+            currentTurn = turn,
             playerNationId = s.nationId,
             playerNationName = s.nationName,
             playerLeader = s.leaderName,
@@ -318,9 +323,18 @@ class SaveSlotService(private val repository: GameStateRepository) {
                     .put("eventId", c.eventId ?: JSONObject.NULL)
                     .put("resolvedChoiceId", c.resolvedChoiceId ?: JSONObject.NULL)
             }
+            val scorecard = e.officialScorecard?.let { s ->
+                JSONObject()
+                    .put("totalScore", s.totalScore)
+                    .put("grade", s.grade.name)
+                    .put("title", s.title)
+                    // Pairs keep the sub-score display order (JSONObject keys are unordered).
+                    .put("subScores", JSONArray(s.subScores.map { (name, score) -> JSONArray().put(name).put(score) }))
+            }
             return JSONObject()
-                .put("version", 2)
-                .put("gameOver", e.gameOver)
+                .put("version", 3)
+                .put("phase", e.phase.name)
+                .put("officialScorecard", scorecard ?: JSONObject.NULL)
                 .put("engineHistory", TurnStateCodec.encodeHistory(e.engineHistory))
                 .put("turnCrisis", crisis ?: JSONObject.NULL)
                 .put("pendingOrders", TurnStateCodec.encodeOrders(e.pendingOrders))
@@ -404,7 +418,18 @@ class SaveSlotService(private val repository: GameStateRepository) {
                     crashProgramActive = o.getBoolean("crashProgramActive"),
                     commandProjectSequence = o.optInt("commandProjectSequence", 0),
                     researchJson = o.optJSONObject("research")?.toString(),
-                    gameOver = o.optBoolean("gameOver", false),
+                    phase = decodePhase(o, st.getInt("turnsCompleted")),
+                    officialScorecard = o.optJSONObject("officialScorecard")?.let { s ->
+                        val subs = s.getJSONArray("subScores")
+                        ScorecardResult(
+                            totalScore = s.getDouble("totalScore"),
+                            grade = HistoryGrade.valueOf(s.getString("grade")),
+                            title = s.getString("title"),
+                            subScores = (0 until subs.length()).associate { i ->
+                                subs.getJSONArray(i).let { it.getString(0) to it.getDouble(1) }
+                            }
+                        )
+                    },
                     engineHistory = TurnStateCodec.decodeHistory(o.optJSONArray("engineHistory")),
                     turnCrisis = o.optJSONObject("turnCrisis")?.let { c ->
                         TurnCrisis(
@@ -419,6 +444,14 @@ class SaveSlotService(private val repository: GameStateRepository) {
                     warNotice = if (o.isNull("warNotice")) null else o.getString("warNotice")
                 )
             }.getOrNull()
+        }
+
+        /** Pre-phase saves (extras v2) only stored `gameOver`: a finished 120th turn is CAMPAIGN_COMPLETE, earlier is ENDED. */
+        private fun decodePhase(o: JSONObject, turnsCompleted: Int): SessionPhase = when {
+            o.has("phase") -> SessionPhase.valueOf(o.getString("phase"))
+            !o.optBoolean("gameOver", false) -> SessionPhase.CAMPAIGN
+            turnsCompleted >= TurnClock.CAMPAIGN_TURNS -> SessionPhase.CAMPAIGN_COMPLETE
+            else -> SessionPhase.ENDED
         }
 
         /** Null when absent, malformed or written by an unsupported codec version. */

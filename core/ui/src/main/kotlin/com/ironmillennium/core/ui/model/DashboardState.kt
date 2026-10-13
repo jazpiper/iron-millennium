@@ -9,7 +9,6 @@ data class DashboardHeaderState(
     val year: Int,
     val month: Int,
     val turn: Int,
-    val maxTurns: Int = 120,
     val dateFormatted: String,
     val defcon: Int,
     val treasuryDisplay: String,

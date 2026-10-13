@@ -1,6 +1,7 @@
 package com.ironmillennium.core.ui.session
 
 import com.ironmillennium.core.database.model.SaveGameRecord
+import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.model.TurnClock
 
 /**
@@ -16,8 +17,8 @@ data class SaveSlotMetadata(
     val defconLevel: Int,
     val treasuryBillions: Double,
     val domesticStability: Double,
-    /** The saved campaign already ended; resuming it opens the scorecard. Only set by single-slot lookups. */
-    val campaignFinished: Boolean = false
+    /** Saved session phase; a halted phase opens the scorecard on load. Only set by single-slot lookups. */
+    val phase: SessionPhase = SessionPhase.CAMPAIGN
 ) {
     val isAutosave: Boolean get() = slotId == SaveGameRecord.AUTOSAVE_SLOT
     val isReadOnly: Boolean get() = isReadOnlySlot(slotId)

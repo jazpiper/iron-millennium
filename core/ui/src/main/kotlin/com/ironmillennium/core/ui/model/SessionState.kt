@@ -18,21 +18,35 @@ enum class WarRoomScreenView {
     SAVE_SLOTS
 }
 
+/**
+ * Campaign lifecycle (docs/plans/EXTENDED_RULE_PLAN.md §3.1): CAMPAIGN (T1..120) → CAMPAIGN_COMPLETE (scorecard,
+ * official score frozen) → EXTENDED (T121+) via continue, or ENDED via retire / regime collapse.
+ */
+enum class SessionPhase(val acceptsTurns: Boolean) {
+    CAMPAIGN(true),
+    CAMPAIGN_COMPLETE(false),
+    EXTENDED(true),
+    ENDED(false)
+}
+
 data class SessionState(
     val activeView: WarRoomScreenView = WarRoomScreenView.BRIEFING,
     val currentTurn: Int = 1,
-    val maxTurns: Int = 120,
     val playerNationId: String = "KOR",
     val playerNationName: String = "대한민국",
     val playerLeaderName: String = "김대중",
-    val isGameOver: Boolean = false,
+    val phase: SessionPhase = SessionPhase.CAMPAIGN,
+    /** Official scorecard, frozen when the campaign completes (or the regime collapses); null while in CAMPAIGN. */
     val finalScorecard: ScorecardResult? = null,
     val turnsCompleted: Int = 0,
     val totalDirectivesIssued: Int = 0,
     val totalCrisesResolved: Int = 0,
     val totalBlackSwansEncountered: Int = 0,
     val eventFlags: Set<String> = emptySet()
-)
+) {
+    /** No turn can be advanced: the scorecard awaits continue/retire, or the session has ended. */
+    val isGameOver: Boolean get() = !phase.acceptsTurns
+}
 
 // -----------------------------------------------------------------------------
 // Milestone M4 Terminal UI Models (Diplomacy, Covert Ops, Tech Tree, Save Slots)

@@ -1,5 +1,7 @@
 package com.ironmillennium.app
 
+import com.ironmillennium.core.ui.session.GameSessionController
+
 /** Validated command-line options. [turns] or [playthrough] selects the headless run. */
 data class CliArgs(
     val nation: String = "KOR",
@@ -13,8 +15,8 @@ data class CliArgs(
 ) {
     val headless: Boolean get() = playthrough || turns != null
 
-    /** Turns to run headless: `--turns=N`, else the full campaign. */
-    val headlessTurns: Int get() = turns ?: MAX_TURNS
+    /** Turns to run headless: `--turns=N` (past 120 it continues into the extended reign), else the full campaign. */
+    val headlessTurns: Int get() = turns ?: GameSessionController.CAMPAIGN_TURNS
 
     sealed interface ParseResult {
         data class Ok(val args: CliArgs) : ParseResult
@@ -25,7 +27,8 @@ data class CliArgs(
 
     companion object {
         const val EXIT_USAGE = 2
-        const val MAX_TURNS = 120
+        /** Headless cap: performance and save size are verified up to T600 (50 years). */
+        const val MAX_TURNS = 600
 
         /** [validNations]: playable nation codes (upper case); `--nation` must be one of them. */
         fun parse(args: List<String>, validNations: Collection<String>): ParseResult {

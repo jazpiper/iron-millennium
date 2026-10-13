@@ -19,6 +19,7 @@ import com.ironmillennium.core.engine.world.Visibility
 import com.ironmillennium.core.engine.world.WorldPhaseResult
 import com.ironmillennium.core.engine.world.state.WorldState
 import com.ironmillennium.core.ui.model.BriefingReportState
+import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.model.SessionState
 import com.ironmillennium.core.ui.model.TurnClock
 import com.ironmillennium.core.ui.wireframe.BriefingReportPresenter
@@ -104,11 +105,11 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
 
     /**
      * Queues the next-turn briefing for [choice] of [event] only (ONDEVICE_RUNTIME_SPEC §4.1: one most likely
-     * branch); nothing after the final turn. Another resolved choice falls back to the template briefing.
+     * branch); nothing after the campaign's final turn, which may end at the scorecard. Another resolved choice
+     * falls back to the template briefing.
      */
     fun speculate(
         turn: Int,
-        maxTurns: Int,
         event: HistoricalEvent?,
         choice: EventChoice?,
         engine: IronMillenniumEngine,
@@ -116,7 +117,8 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         world: WorldState,
         lastWorldPhase: WorldPhaseResult?
     ) {
-        if (event == null || choice == null || turn >= maxTurns) return
+        val campaignFinalTurn = session.phase == SessionPhase.CAMPAIGN && turn >= TurnClock.CAMPAIGN_TURNS
+        if (event == null || choice == null || campaignFinalTurn) return
         val nextTurn = turn + 1
         val snapshot = promptSnapshot(nextTurn, choice.label, event.isBlackSwan, engine, session, world)
         val candidate = Candidate(choice.choiceId, aiGameMaster.buildTurnPrompt(snapshot, lastWorldPhase?.worldDigest).parts)

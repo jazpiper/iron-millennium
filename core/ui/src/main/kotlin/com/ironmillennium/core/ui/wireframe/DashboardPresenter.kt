@@ -55,7 +55,6 @@ object DashboardPresenter {
             year = year,
             month = month,
             turn = state.turn,
-            maxTurns = 120,
             dateFormatted = dateFormatted,
             defcon = defcon,
             treasuryDisplay = treasuryFormatted,
