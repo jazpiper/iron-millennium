@@ -110,7 +110,7 @@ erDiagram
         TEXT selected_choice_id "플레이어가 선택한 결정 ID"
         TEXT selected_choice_label "선택지 텍스트"
         TEXT applied_modifiers_json "실제 반영된 state_modifiers JSON"
-        TEXT event_flags_json "해당 턴 추가/활성화된 플래그 JSON 배열"
+        TEXT event_flags_json "누적 플래그 JSON 배열 또는 그 턴 추가분(added) JSON 객체"
         TEXT active_crises_json "해당 턴 활성 위기 목록 (JSON 배열)"
         TEXT custom_player_command "플레이어 직접 입력 지시문 (자유 텍스트)"
         INTEGER recorded_at "기록 시각 (Unix epoch ms)"
@@ -244,7 +244,7 @@ CREATE TABLE IF NOT EXISTS turn_histories (
     selected_choice_id TEXT,
     selected_choice_label TEXT,
     applied_modifiers_json TEXT,
-    event_flags_json TEXT NOT NULL DEFAULT '[]',
+    event_flags_json TEXT NOT NULL DEFAULT '[]', -- 전체 배열 또는 {"added":[...]} 증분 (아래 JVM 구현 절)
     active_crises_json TEXT NOT NULL DEFAULT '[]',
     custom_player_command TEXT,
     recorded_at INTEGER NOT NULL,
@@ -1700,6 +1700,8 @@ JVM/CLI 빌드는 `GameStateRepository`(sqlite-jdbc)가 같은 스키마를 구�
 - **`saveGame`**: `save_games`를 `ON CONFLICT DO UPDATE`로 갱신한 뒤(INSERT OR REPLACE 금지, CASCADE로 `turn_histories`가 지워진다) 슬롯의 `nation_states`/`cabinet_ministers`/`tech_progress`를 삭제 후 재삽입한다. 자식 레코드의 `slotId`는 `save.slotId`와 같아야 한다.
 - **`saveGameWithHistories(save, nations, cabinet, tech, historiesFromSlot)`**: 스냅샷 쓰기와 다른 슬롯의 턴 히스토리 복사(null이면 비움)를 한 트랜잭션으로 처리한다. 같은 슬롯으로의 복사는 거부한다.
 - **`commitTurn(save, nations, cabinet, tech, history)`**: 위 스냅샷 쓰기 + `turn_number >= history.turnNumber` 히스토리 삭제 + 히스토리 삽입을 한 트랜잭션으로 처리하고 `history_id`를 반환한다. 재진행 시 미래 히스토리가 남지 않는다.
+- **히스토리 상한**: 슬롯당 최근 `MAX_TURN_HISTORIES = 240`행만 남긴다. `commitTurn`·`recordTurnHistory`·`saveGameWithHistories`·`copyTurnHistories`가 같은 트랜잭션 안에서 오래된 행을 지운다.
+- **`turn_histories.event_flags_json` 형식**: JSON 배열은 그 턴의 누적 플래그 전체이고(v4 이전 행, 상한 정리 뒤 가장 오래된 행), `{"added":[...]}`는 같은 슬롯의 이전 행 대비 추가된 플래그만 담는다. 증분은 기록할 목록이 정렬돼 있고 이전 행의 집합을 모두 포함할 때만 쓰고, 그 밖에는 배열로 쓴다. 읽을 때는 턴 순서로 누적해 `TurnHistoryRecord.eventFlags`에 전체 목록을 돌려준다. 가장 오래된 행이 지워지거나 중간 턴이 바뀌면 다음 행을 배열로 다시 쓴다. 형식은 첫 글자(`[` 또는 `{`)로 구분하므로 스키마 버전은 바뀌지 않는다.
 - **`HistoricalEventDao.query(year, month, targetCountry)`**: `targetCountry`가 null이면 국가 조건 없이 모든 이벤트를, 값이 있으면 전 지구 공통(`target_country IS NULL`)과 해당 국가(대소문자 무시) 이벤트를 돌려준다.
 - **`play_time_seconds`**: 저장 값은 `save.playTimeSeconds + additionalPlayTimeSeconds`다.
 - **PRAGMA**(트랜잭션 밖): `foreign_keys=ON`. 파일 DB는 추가로 `journal_mode=WAL`, `synchronous=NORMAL`, `busy_timeout=5000`.
@@ -1716,7 +1718,7 @@ JDBC 저장소는 `PRAGMA user_version`(`SCHEMA_VERSION = 4`)으로 마이그레
 | < 3 | `save_games`를 SQLite 테이블 재생성 절차(`save_games_v3` 생성 → 복사 → `DROP` → `RENAME` → `PRAGMA foreign_key_check`)로 다시 만들어 `check_slot_id`를 0..13으로 넓힌다(막 체크포인트 슬롯 11~13). 자식 행 CASCADE 삭제를 막으려고 트랜잭션 밖에서 `foreign_keys`를 잠시 끈다 |
 | < 4 | 같은 재생성 절차(`save_games_v4`)로 `check_year`를 `current_year >= 2000`으로 바꿔 2009년 상한을 없앤다(연장 통치 T121~, [EXTENDED_RULE_PLAN.md](plans/EXTENDED_RULE_PLAN.md) §4). 모든 컬럼·자식 행·FK를 그대로 두고, `turn_histories`는 연도 CHECK가 없어 다시 만들지 않는다. 마지막에 `user_version = 4` |
 
-v4부터 `SaveGameRecord`는 `currentYear >= 2000`, `currentTurn >= 1`만 검사한다(상한 없음). 세션 단계는 스키마가 아니라 `session_extras_json`의 `phase`(`CAMPAIGN`·`CAMPAIGN_COMPLETE`·`EXTENDED`·`ENDED`)와 `officialScorecard`(120턴에 고정한 공식 점수)에 들어간다(extras `version` 3). `phase`가 없는 옛 extras는 `gameOver=true`이고 완료 턴이 120 이상이면 `CAMPAIGN_COMPLETE`, 그보다 이르면 `ENDED`로 읽는다. v3까지는 `current_turn`을 120으로 잘라 저장했으므로, 멈춘 단계를 불러올 때는 국가 상태 행의 엔진 턴(121)을 쓴다.
+v4부터 `SaveGameRecord`는 `currentYear >= 2000`, `currentTurn >= 1`만 검사한다(상한 없음). 세션 단계는 스키마가 아니라 `session_extras_json`의 `phase`(`CAMPAIGN`·`CAMPAIGN_COMPLETE`·`EXTENDED`·`ENDED`)와 `officialScorecard`(120턴에 고정한 공식 점수)에 들어간다(extras `version` 3). extras의 `engineHistory`는 최근 120턴(`IronMillenniumEngine.HISTORY_WINDOW`)만 담고, 더 긴 옛 저장은 불러올 때 마지막 120개만 남긴다. `phase`가 없는 옛 extras는 `gameOver=true`이고 완료 턴이 120 이상이면 `CAMPAIGN_COMPLETE`, 그보다 이르면 `ENDED`로 읽는다. v3까지는 `current_turn`을 120으로 잘라 저장했으므로, 멈춘 단계를 불러올 때는 국가 상태 행의 엔진 턴(121)을 쓴다.
 
 Room 빌드는 v2 변경(위 `< 2` 행)을 Room 버전 2 -> 3 마이그레이션으로 옮긴다. `< 3`·`< 4`의 `save_games` 재생성(슬롯 CHECK 0..13, 연도 상한 제거)은 아래 샘플에 포함되어 있지 않으며 Room 쪽에 같은 재생성 마이그레이션이 필요하다.
 
