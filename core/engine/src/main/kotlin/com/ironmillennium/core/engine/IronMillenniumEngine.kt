@@ -130,7 +130,10 @@ class IronMillenniumEngine(
                 state.publicOpinion = max(0.0, state.publicOpinion - 0.4)
             }
         }
-        val rivalThreat = SimulationFormulas.calculateRivalThreatIndex(turn, state.rivalThreatBase, state.regionalWar)
+        val rivalWeight = SimulationFormulas.rivalEconomicWeight(
+            turn, state.rivalNationIso?.let { NationMacroeconomicTable.getBaseline(it).baseGrowth }, state.baseGrowth, state.gdp, state.potentialGdp
+        )
+        val rivalThreat = SimulationFormulas.calculateRivalThreatIndex(turn, state.rivalThreatBase, state.regionalWar, rivalWeight)
         if (turn in 36..48) {
             if (calculateCombatPower(policy.targetDoctrine) < rivalThreat) {
                 state.stability = max(0.0, state.stability - 0.5)
@@ -703,7 +706,9 @@ class IronMillenniumEngine(
                 avgRelations = state.bilateralRelations,
                 tiersGained = state.techTier - base.techTier,
                 techsResearched = (research.completedTechs - startingTechs).size - base.techsResearched,
-                startTrendRatio = SimulationFormulas.trendRatio(base.gdp, base.potentialGdp),
+                // T121 resets potential to GDP, so a pre-reset baseline compares against the post-reset start ratio 1.
+                startTrendRatio = if (base.turn < SimulationConstants.EXTENDED_START_TURN) 1.0
+                else SimulationFormulas.trendRatio(base.gdp, base.potentialGdp),
                 repeatableLevels = research.repeatableLevels.values.sum() - base.repeatableLevels
             )
         }

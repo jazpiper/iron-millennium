@@ -172,6 +172,20 @@ class ScorecardFormulaTest {
     }
 
     @Test
+    fun `a window starting before the T121 potential reset compares against the post-reset ratio 1`() {
+        val engine = engineAt(200)
+        val s = engine.state
+        val base = engine.history.first()
+        assertEquals(81, base.turn)
+        assertNotEquals(1.0, SimulationFormulas.trendRatio(base.gdp, base.potentialGdp), "the campaign baseline sits off its trend")
+        val economy = { start: Double ->
+            SimulationFormulas.economyScore(s.gdp, s.potentialGdp, s.money, base.debt / base.gdp, s.debt / s.gdp, startTrendRatio = start)
+        }
+        assertEquals(economy(1.0), engine.getEndingScorecard().subScores.getValue("economy"), 1e-9)
+        assertNotEquals(economy(1.0), economy(SimulationFormulas.trendRatio(base.gdp, base.potentialGdp)), "the fix changes this window")
+    }
+
+    @Test
     fun `repeatable research levels gained inside the window lift the window tech score`() {
         val engine = engineAt(360)
         val base = engine.history.first()

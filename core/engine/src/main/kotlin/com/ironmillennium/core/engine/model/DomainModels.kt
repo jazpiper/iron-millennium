@@ -196,6 +196,8 @@ data class SimulationState(
     var deterrenceRatio: Double = 1.0,
     var rivalRelation: Double = 0.0,
     var regionalWar: Boolean = false,
+    // The world coupling's current rival (null: none, or an engine-only run); its trend drives the extended threat.
+    var rivalNationIso: String? = null,
     val forces: MutableMap<String, Int> = mutableMapOf(
         "INFANTRY_DIV" to 18,
         "MECHANIZED_DIV" to 6,

@@ -119,6 +119,30 @@ class ExtendedEraBriefingTest {
     }
 
     @Test
+    fun turn121BriefingAlreadyHasFictionalSuccessorsAndDeniesEvery2009NpcLeader() {
+        val ai = AiGameMaster(MockLlmEngine())
+        val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
+        val controller = GameSessionController(eventRepository = EventRepository(), gameStateRepository = repo, aiGameMaster = ai)
+        opened += controller
+        opened += repo
+        controller.startSession("KOR", gameSeed = 7L)
+        repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
+        val npcAt120 = controller.worldState.leaders.filterKeys { it != NationId.KOR }
+        assertTrue(controller.continueCampaign())
+        assertEquals(121, controller.engine.state.turn)
+
+        val terms = controller.worldState.leaderTerms
+        assertEquals(npcAt120.keys, terms.keys, "every NPC major is handed over before the T121 briefing")
+        val briefing = controller.briefingState.value.toString()
+        for ((nation, historical) in npcAt120) {
+            assertNotEquals(historical, controller.worldState.leaders.getValue(nation), "$nation")
+            val forms = listOf(historical.substringBefore('(').trim(), historical.substringAfter('(').substringBefore(')').trim())
+            assertTrue(forms.all { it in ai.deniedNames }, "both forms of $historical denied at T121: ${ai.deniedNames}")
+            assertFalse(forms.any { briefing.contains(it) }, "$historical appears in the T121 briefing")
+        }
+    }
+
+    @Test
     fun historicalLeaderReplacedByA3SuccessionIsDeniedAtTurn130() {
         val ai = AiGameMaster(MockLlmEngine())
         val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)

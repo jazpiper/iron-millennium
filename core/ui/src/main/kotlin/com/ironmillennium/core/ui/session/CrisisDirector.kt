@@ -76,7 +76,7 @@ class CrisisDirector(
      * In the campaign every event fires once and extended-only templates are skipped. In the [extended] reign
      * generic events recur once their cooldown has passed since they were last resolved, [PHASE_EXTENDED_FLAG]
      * is active, a month passes quietly with 1 − [EXTENDED_CRISIS_CHANCE], and the draw is weighted toward events
-     * whose state flags match ([selectionWeight]).
+     * whose state flags match ([selectionWeight]); extended-only templates start after [EXTENDED_GRACE_TURNS].
      */
     fun selectEvent(turn: Int, nationId: String, triggerFlags: Set<String>, gameSeed: Long, extended: Boolean = false): HistoricalEvent? {
         val (year, month) = TurnClock.yearMonth(turn)
@@ -109,6 +109,7 @@ class CrisisDirector(
     }
 
     private fun isEligibleExtended(event: HistoricalEvent, turn: Int): Boolean {
+        if (event.recurrence?.extendedOnly == true && turn <= TurnClock.CAMPAIGN_TURNS + EXTENDED_GRACE_TURNS) return false
         val recurs = event.trigger.year == null && event.trigger.targetCountry == null
         if (!recurs) return event.id !in resolved
         // No record (saves written before recurrence) means the event is due.
@@ -217,6 +218,8 @@ class CrisisDirector(
         const val PHASE_EXTENDED_FLAG = "phase_extended"
         /** Extended-reign monthly crisis odds, the campaign's measured crisis-turn share (~64%); without it every month has one. */
         const val EXTENDED_CRISIS_CHANCE = 0.65
+        /** T121-126: the new government's honeymoon has no procedural crises, so the T120 trough can recover first. */
+        const val EXTENDED_GRACE_TURNS = 6
         private const val MONEY_GDP_SHARE = "money_gdp_share"
         private const val PP_OFFSET_LIMIT = 100.0
         // Distinct from the engine's pressure/cycle/shock stream keys on the same game seed.

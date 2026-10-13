@@ -22,13 +22,21 @@ class ExtendedDriftTest {
                 assertTrue(r.debtRatio < 1.2, "$nation T${r.turn} debt ${r.debtRatio}")
                 assertTrue(r.inflation in -0.01..0.06, "$nation T${r.turn} inflation ${r.inflation}")
                 assertTrue(abs(r.unemployment - r.naturalUnemployment) < 3.0, "$nation T${r.turn} unemployment ${r.unemployment}")
-                assertTrue((r.breakdown.terms["opposition"] ?: 0.0) < 40.0, "$nation T${r.turn} opposition")
+                assertTrue(opposition(r) <= OPPOSITION_CAP, "$nation T${r.turn} opposition ${opposition(r)}")
                 assertTrue(r.moneyBillions * 1e9 / r.gdp < MONEY_TO_GDP_CAP, "$nation T${r.turn} money/GDP ${r.moneyBillions * 1e9 / r.gdp}")
             }
+            // A4 crises keep opposition at a bounded 35-40 level, so "no drift" means no upward trend, not a fixed ceiling.
+            val mid = run.rows.filter { it.turn in 241..360 }.map(::opposition).average()
+            val last = run.rows.takeLast(120).map(::opposition).average()
+            assertTrue(last <= mid + OPPOSITION_TREND_TOLERANCE, "$nation opposition trend: T241-360 mean $mid, last-120 mean $last")
         }
     }
 
+    private fun opposition(r: TurnRow): Double = r.breakdown.terms["opposition"] ?: 0.0
+
     private companion object {
         const val MONEY_TO_GDP_CAP = 3.0
+        const val OPPOSITION_CAP = 60.0
+        const val OPPOSITION_TREND_TOLERANCE = 5.0
     }
 }

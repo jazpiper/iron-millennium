@@ -75,7 +75,22 @@ object DefaultPolicy {
         steelImportTarget = 35.0
     )
 
+    /** Extended-reign treasury target (share of annual GDP): the T120 auto-play median (USA·CHN 28%), about 1.5 years of revenue. */
+    const val TREASURY_TARGET_GDP_SHARE = 0.30
+
+    /** Infrastructure share added per unit of treasury/GDP above the target (negative below it). */
+    const val FISCAL_TARGET_GAIN = 4.0
+
+    val INFRA_SHARE_RANGE = 0.05..0.60
+
     fun forEngine(engine: IronMillenniumEngine): PolicyControls = withDemandImports(BASE, engine.state)
+
+    /** Extended reign only: the infrastructure line (a pure spending line) absorbs a surplus or deficit against the treasury target. */
+    fun withFiscalTarget(policy: PolicyControls, s: SimulationState): PolicyControls {
+        val gap = s.money / max(1.0, s.gdp) - TREASURY_TARGET_GDP_SHARE
+        val infra = (BASE.infraShare + FISCAL_TARGET_GAIN * gap).coerceIn(INFRA_SHARE_RANGE)
+        return policy.copy(infraShare = infra)
+    }
 
     /** Monthly oil demand as the engine bills it (civilian 0.12/B$ of monthly GDP plus unit upkeep, ×1.8 at war). */
     fun oilDemand(s: SimulationState): Double = 0.12 * s.gdp / 12.0 / 1e9 + militaryUpkeep(s) { it.oilUpkeep }

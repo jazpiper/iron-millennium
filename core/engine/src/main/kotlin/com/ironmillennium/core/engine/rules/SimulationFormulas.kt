@@ -96,9 +96,12 @@ object SimulationConstants {
 
     // Extended phase T121+ (EXTENDED_RULE_PLAN.md §3.2 and the extended-macro result block).
     const val EXTENDED_START_TURN = 121
-    // The rival threat's turn term stops here; afterwards only a regional world war lifts the threat (like the act windows).
+    // The rival threat's turn term stops here; afterwards it follows the rival's economy relative to the player's.
     const val RIVAL_THREAT_GROWTH_LAST_TURN = 120
     const val RIVAL_THREAT_REGIONAL_WAR_MULT = 1.15
+    // Extended threat weight = clamp((rival trend index / player GDP index since T120)^elasticity, 1, cap).
+    const val EXT_RIVAL_WEIGHT_ELASTICITY = 3.0
+    const val EXT_RIVAL_WEIGHT_CAP = 2.2
     // Trend growth decays from baseGrowth toward min(baseGrowth, steady) with this e-folding time (catch-up convergence).
     const val EXT_TREND_STEADY_ANNUAL = 0.015
     const val EXT_TREND_CONVERGENCE_TURNS = 240.0
@@ -270,8 +273,11 @@ object SimulationFormulas {
         return Pair(newAps, deltaAps)
     }
 
-    /** [base] is the nation's T1 threat (`SimulationState.rivalThreatBase`); past T120 the threat no longer grows with the turn. */
-    fun calculateRivalThreatIndex(turn: Int, base: Double, regionalWar: Boolean = false): Double {
+    /**
+     * [base] is the nation's T1 threat (`SimulationState.rivalThreatBase`); past T120 the turn term is frozen and
+     * [economicWeight] ([rivalEconomicWeight]) scales it instead.
+     */
+    fun calculateRivalThreatIndex(turn: Int, base: Double, regionalWar: Boolean = false, economicWeight: Double = 1.0): Double {
         val growthTurns = min(turn, SimulationConstants.RIVAL_THREAT_GROWTH_LAST_TURN) - 1
         var rti = base * (1.0 + SimulationConstants.RIVAL_THREAT_GROWTH * growthTurns)
         if (turn in 36..48) {
@@ -280,10 +286,29 @@ object SimulationFormulas {
         if (turn in 108..115) {
             rti *= 1.20
         }
-        if (turn > SimulationConstants.RIVAL_THREAT_GROWTH_LAST_TURN && regionalWar) {
-            rti *= SimulationConstants.RIVAL_THREAT_REGIONAL_WAR_MULT
+        if (turn > SimulationConstants.RIVAL_THREAT_GROWTH_LAST_TURN) {
+            rti *= economicWeight
+            if (regionalWar) rti *= SimulationConstants.RIVAL_THREAT_REGIONAL_WAR_MULT
         }
         return rti
+    }
+
+    /** Growth factor of the extended trend path ([extendedTrendGrowth]) over the months T121 .. [turn] − 1. */
+    fun extendedTrendIndex(baseGrowth: Double, turn: Int): Double {
+        var index = 1.0
+        for (t in SimulationConstants.EXTENDED_START_TURN until turn) index *= 1.0 + extendedTrendGrowth(baseGrowth, t) / 12.0
+        return index
+    }
+
+    /**
+     * Extended threat weight at the start of [turn]: the rival's trend growth since T120 over the player's actual GDP growth
+     * (player trend index × potential/gdp, since potential was reset to GDP at T121), to the elasticity, within [1, cap].
+     * 1 without a rival or before T122 (the T121 potential reset has not happened yet when the threat is read).
+     */
+    fun rivalEconomicWeight(turn: Int, rivalBaseGrowth: Double?, playerBaseGrowth: Double, gdp: Double, potentialGdp: Double): Double {
+        if (rivalBaseGrowth == null || turn <= SimulationConstants.EXTENDED_START_TURN) return 1.0
+        val relative = extendedTrendIndex(rivalBaseGrowth, turn) / extendedTrendIndex(playerBaseGrowth, turn) * potentialGdp / gdp
+        return relative.pow(SimulationConstants.EXT_RIVAL_WEIGHT_ELASTICITY).coerceIn(1.0, SimulationConstants.EXT_RIVAL_WEIGHT_CAP)
     }
 
     /** Extended-phase trend growth: baseGrowth converging toward min(baseGrowth, the steady rate) from T121 on. */

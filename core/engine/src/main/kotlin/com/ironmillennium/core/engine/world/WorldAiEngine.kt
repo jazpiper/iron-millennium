@@ -719,6 +719,17 @@ object WorldAiEngine {
     }
 
     /**
+     * The T121 handover applied ahead of the world phase ("continue"), so the first extended briefing already has the
+     * fictional successors. Same terms the world phase would install; [worldState] is returned as is outside the
+     * extended reign or when terms already exist.
+     */
+    fun installSuccessors(worldState: WorldState, playerNation: NationId, gameSeed: Long): WorldState {
+        if (worldState.turn <= LeaderSuccession.CAMPAIGN_TURNS || worldState.leaderTerms.isNotEmpty()) return worldState
+        val outcome = advanceLeaders(worldState, worldState.turn, playerNation, gameSeed)
+        return worldState.copy(leaders = outcome.leaders, leaderTerms = outcome.terms)
+    }
+
+    /**
      * Carries ruling leaders forward. In the campaign, scheduled successions apply for authoritarian regimes and for
      * democracies while G_r >= 0.5 (§3.5); below that the incumbent stays. From T121 [LeaderSuccession] rolls
      * seeded elections with fictional successors.

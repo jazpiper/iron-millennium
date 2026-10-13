@@ -68,6 +68,8 @@ data class SessionExtras(
     val difficulty: Difficulty = Difficulty.NORMAL,
     /** Default-plan imports are re-planned each step; saves without the key predate player-set imports, so true. */
     val importsFollowDemand: Boolean = true,
+    /** Extended-reign treasury targeting of the default budget; written only once the player sets a share. */
+    val budgetFollowsTarget: Boolean = true,
     /** Event id → turn it was last resolved (extended-reign recurrence cooldowns); empty in saves before A4. */
     val eventLastResolved: Map<String, Int> = emptyMap(),
     /** Null in saves written before the records existed; the session rebuilds them from [engineHistory]. */
@@ -368,6 +370,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .put("gameSeed", e.gameSeed)
                 .put("policy", policy)
                 .put("importsFollowDemand", e.importsFollowDemand)
+                .apply { if (!e.budgetFollowsTarget) put("budgetFollowsTarget", false) }
                 .put("warTarget", war ?: JSONObject.NULL)
                 .put(
                     "stats",
@@ -471,6 +474,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                     warNotice = if (o.isNull("warNotice")) null else o.getString("warNotice"),
                     difficulty = Difficulty.parse(o.optString("difficulty")) ?: Difficulty.NORMAL,
                     importsFollowDemand = o.optBoolean("importsFollowDemand", true),
+                    budgetFollowsTarget = o.optBoolean("budgetFollowsTarget", true),
                     eventLastResolved = intMap(o.optJSONObject("eventLastResolved")),
                     reignRecords = o.optJSONObject("reignRecords")?.let { r ->
                         ReignRecords(
