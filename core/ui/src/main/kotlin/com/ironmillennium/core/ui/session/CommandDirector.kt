@@ -1,5 +1,6 @@
 package com.ironmillennium.core.ui.session
 
+import com.ironmillennium.core.ai.command.DirectiveLimiter
 import com.ironmillennium.core.ai.command.FilterVerdict
 import com.ironmillennium.core.ai.command.RealismFilter
 import com.ironmillennium.core.ai.model.CommandDisposition
@@ -9,6 +10,7 @@ import com.ironmillennium.core.ai.service.CommandContext
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.ui.model.CommandFeedbackState
 import com.ironmillennium.core.ui.wireframe.CommandConsolePresenter
+import com.ironmillennium.core.ui.wireframe.UiCommandDisposition
 import kotlinx.coroutines.runBlocking
 import kotlin.math.max
 import kotlin.math.min
@@ -18,15 +20,24 @@ data class DirectiveOutcome(val feedback: CommandFeedbackState, val modelWritten
 
 /**
  * Free-text presidential directives: interpretation (deterministic filter, then the model), conversion into a
- * national project under the shared cap/funds rules, and the immediate stability/money/PP modifiers.
+ * national project under the shared cap/funds rules, and the immediate stability/money/PP modifiers
+ * (model output limited by [DirectiveLimiter]).
  */
 class CommandDirector(private val aiGameMaster: AiGameMaster, private val projects: NationalProjectManager) {
 
-    /** Blocks via runBlocking for the model's deadline: call off the UI thread. */
-    fun execute(commandText: String, state: SimulationState, nationId: String): DirectiveOutcome {
+    /** Budget, caps and diminishing returns of model-interpreted directives; its window is saved with the session. */
+    val limiter = DirectiveLimiter()
+
+    /** Blocks via runBlocking for the model's deadline: call off the UI thread. [category] is the selected ministry. */
+    fun execute(commandText: String, state: SimulationState, nationId: String, category: String): DirectiveOutcome {
         val context = CommandContext(techTier = state.techTier, nationId = nationId)
         val modelInterpreted = RealismFilter.screen(commandText, context.techTier, context.nationId) is FilterVerdict.NeedsInterpretation
-        val result = runBlocking { aiGameMaster.interpretCommand(commandText, context) }
+        if (modelInterpreted && limiter.remaining(state.turn) == 0) return DirectiveOutcome(budgetExhausted(commandText), modelWritten = false)
+        val interpreted = runBlocking { aiGameMaster.interpretCommand(commandText, context) }
+        // Deterministic filter results keep their designed values; only model output passes the limiter.
+        val result = if (!modelInterpreted || interpreted.deferred) interpreted else interpreted.copy(
+            immediateModifiers = limiter.admit(interpreted.immediateModifiers, interpreted.disposition, category, state.turn, state.gdp)
+        )
 
         var feedback = CommandConsolePresenter.feedbackFor(commandText, result, projects.nextCommandProjectId(state.turn))
         if (!result.deferred) {
@@ -52,6 +63,16 @@ class CommandDirector(private val aiGameMaster: AiGameMaster, private val projec
         }
         return DirectiveOutcome(feedback, modelWritten = modelInterpreted && !result.deferred)
     }
+
+    private fun budgetExhausted(commandText: String) = CommandFeedbackState(
+        rawCommand = commandText,
+        disposition = UiCommandDisposition.DEFERRED.name,
+        dispositionBadge = "[이번 달 지시 한도 소진]",
+        ministerTitle = "대통령 비서실장",
+        officialReport = "각하, 이번 달 내각 심의 안건 ${DirectiveLimiter.PER_TURN}건을 이미 처리했습니다. " +
+            "이 지시는 다음 달에 다시 하달해 주십시오. 국정 지표 변동은 없습니다.",
+        isSuccess = false
+    )
 
     private fun applyImmediateModifiers(result: CommandInterpretationResult, state: SimulationState) {
         val im = result.immediateModifiers

@@ -213,6 +213,7 @@ class GameSessionController(
         projects.clear()
         crisis.restore(emptySet(), emptySet())
         covert.clear()
+        directives.limiter.restore(emptyList())
         resetTransientTurnState()
         newCampaignPending = true
         lastCommitSucceeded = null
@@ -377,7 +378,7 @@ class GameSessionController(
      */
     fun submitPlayerCommand(commandText: String): CommandFeedbackState {
         audio.stamp()
-        val outcome = directives.execute(commandText, engine.state, _sessionState.value.playerNationId)
+        val outcome = directives.execute(commandText, engine.state, _sessionState.value.playerNationId, _commandState.value.selectedMinistry)
         val feedback = outcome.feedback
         if (outcome.modelWritten) briefings.commandFeedbackShown("${feedback.ministerTitle}: ${feedback.officialReport}")
 
@@ -797,6 +798,7 @@ class GameSessionController(
         reignRecords = extras?.reignRecords ?: ReignRecords.fromHistory(restored.history)
         research.restore(extras?.crashProgramActive ?: false)
         covert.restore(extras?.covertOps.orEmpty())
+        directives.limiter.restore(extras?.directiveUses.orEmpty())
         pendingOrders = extras?.pendingOrders ?: PlayerOrders()
         lastWorldPhase = loaded.lastWorldPhase
     }
@@ -862,7 +864,8 @@ class GameSessionController(
                 warNotice = warNotice,
                 difficulty = engine.difficulty,
                 eventLastResolved = crisis.lastResolvedTurns,
-                reignRecords = reignRecords
+                reignRecords = reignRecords,
+                directiveUses = directives.limiter.uses
             ),
             cabinet = if (identity.persistCabinet) identity.ministers.values else null
         )

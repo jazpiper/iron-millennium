@@ -5,7 +5,7 @@ import com.ironmillennium.core.ai.engine.TokenCounter
 
 /**
  * Builds the specialized system and user prompt for player free-text command interpretation.
- * Conforms to docs/AI_PROMPT_ENGINEERING.md §9.3 (< 250 tokens).
+ * Conforms to docs/AI_PROMPT_ENGINEERING.md §9.3 (< 250 tokens). The money cap is GDP-relative, so only clamping enforces it.
  */
 object CommandInterpreterPromptBuilder {
 
@@ -17,7 +17,8 @@ object CommandInterpreterPromptBuilder {
 2. Treaties: rogue acts (nuclear breakout, attacking allies) bring sanctions and isolation.
 3. Bureaucracy: turn grand orders into multi-year programs (ADAPTED_PROJECT) or reject with advice (REJECTED_IMPOSSIBLE).
 [Dispositions]
-APPROVED_DIRECT | ADAPTED_PROJECT | REJECTED_IMPOSSIBLE | COUNTER_EFFECT | POLICY_PROHIBITED"""
+APPROVED_DIRECT | ADAPTED_PROJECT | REJECTED_IMPOSSIBLE | COUNTER_EFFECT | POLICY_PROHIBITED
+[Caps] stability ±${DirectiveLimiter.STABILITY_CAP}, PP ±${DirectiveLimiter.POLITICAL_POWER_CAP}"""
 
     fun buildPrompt(
         playerDirective: String,
