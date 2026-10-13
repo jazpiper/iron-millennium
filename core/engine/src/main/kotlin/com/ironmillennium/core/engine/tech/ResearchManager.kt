@@ -1,5 +1,6 @@
 package com.ironmillennium.core.engine.tech
 
+import java.util.EnumMap
 import java.util.Random
 
 /**
@@ -31,7 +32,9 @@ data class ResearchTickResult(
     val circuitBreakerTriggered: Boolean,
     val burnoutFailures: List<String>,
     val activeSlotsCount: Int,
-    val maxSlotsAvailable: Int
+    val maxSlotsAvailable: Int,
+    /** Repeatable research levels finished this month (not part of [completedTechIds]). */
+    val completedRepeatables: List<Discipline> = emptyList()
 )
 
 /**
@@ -51,16 +54,33 @@ class ResearchManager(
 
     private val completed: MutableSet<String> = initialCompletedTechs.toMutableSet()
     private val projects: MutableMap<String, ActiveResearchProject> = mutableMapOf()
+    private val repeatLevels: MutableMap<Discipline, Int> = EnumMap(Discipline::class.java)
     private var cachedModifiers: AggregatedTechModifiers? = null
 
     val completedTechs: Set<String> get() = completed
     val activeProjects: Map<String, ActiveResearchProject> get() = projects
 
-    /** Aggregated modifiers of all completed techs, recomputed only when a tech completes. */
+    /** Completed repeatable research levels per discipline (absent = 0). */
+    val repeatableLevels: Map<Discipline, Int> get() = repeatLevels
+
+    /** Aggregated modifiers of all completed techs and repeatable levels, recomputed only when one completes. */
     fun aggregatedModifiers(): AggregatedTechModifiers =
-        cachedModifiers ?: TechModifierPipeline.aggregateModifiers(completed, tree.nodes).also { cachedModifiers = it }
+        cachedModifiers ?: TechModifierPipeline.aggregateModifiers(completed, tree.nodes, repeatLevels).also { cachedModifiers = it }
 
     val highestTier: TechTier get() = aggregatedModifiers().highestTier
+
+    fun repeatableLevel(discipline: Discipline): Int = repeatLevels[discipline] ?: 0
+
+    /** The node a repeatable track would research next (its current level + 1). */
+    fun nextRepeatableNode(discipline: Discipline): TechNode =
+        RepeatableResearch.nodeFor(discipline, repeatableLevel(discipline) + 1, tree.nodes)
+
+    fun isRepeatableUnlocked(discipline: Discipline, turn: Int): Boolean =
+        RepeatableResearch.isUnlocked(discipline, completed, turn, tree.nodes)
+
+    /** Catalog node, or the next-level node of a repeatable track for its synthetic id. */
+    fun projectNode(techId: String): TechNode? =
+        tree.getNode(techId) ?: RepeatableResearch.disciplineOf(techId)?.let { nextRepeatableNode(it) }
 
     /**
      * Attempts to start researching a technology node.
@@ -73,11 +93,16 @@ class ResearchManager(
         globalGdpRank: Int = 1,
         isAccelerated: Boolean = false
     ): Boolean {
-        val node = tree.nodes[techId] ?: return false
-        if (turn < node.tier.turnsRange.first) return false
-        if (completed.contains(techId)) return false
         if (projects.containsKey(techId)) return false
-        if (!tree.canResearch(techId, completed)) return false
+        val repeatable = RepeatableResearch.disciplineOf(techId)
+        if (repeatable != null) {
+            if (!isRepeatableUnlocked(repeatable, turn)) return false
+        } else {
+            val node = tree.nodes[techId] ?: return false
+            if (turn < node.tier.turnsRange.first) return false
+            if (completed.contains(techId)) return false
+            if (!tree.canResearch(techId, completed)) return false
+        }
 
         val maxSlots = getMaxSlots(turn, globalGdpRank)
         if (projects.size >= maxSlots) return false
@@ -120,13 +145,14 @@ class ResearchManager(
 
     fun getProgressPercent(techId: String): Double {
         val p = projects[techId] ?: return 0.0
-        val node = tree.getNode(techId) ?: return 0.0
+        val node = projectNode(techId) ?: return 0.0
         return (p.progressMonths / node.baseDurationMonths * 100.0).coerceIn(0.0, 100.0)
     }
 
-    /** Independent deep copy (completed set + in-flight projects), e.g. for save/load round-trips. */
+    /** Independent deep copy (completed set, repeatable levels, in-flight projects), e.g. for save/load round-trips. */
     fun deepCopy(): ResearchManager {
         val copy = ResearchManager(tree, completed)
+        copy.repeatLevels.putAll(repeatLevels)
         for ((id, p) in projects) {
             copy.projects[id] = ActiveResearchProject(id, p.progressMonths, p.isAccelerated, p.consecutiveAcceleratedMonths)
         }
@@ -157,7 +183,7 @@ class ResearchManager(
         var totalAcceleratedMonthlyCost = 0.0
         for (project in projects.values) {
             if (project.isAccelerated) {
-                val node = tree.getNode(project.techId)
+                val node = projectNode(project.techId)
                 if (node != null) {
                     val baseCost = node.costMoneyUsd.toDouble() / node.baseDurationMonths
                     totalAcceleratedMonthlyCost += baseCost * CrashProgram.TREASURY_COST_SURGE_MULTIPLIER
@@ -182,7 +208,7 @@ class ResearchManager(
         var steelSpent = 0.0
 
         for (project in projects.values) {
-            val node = tree.getNode(project.techId) ?: continue
+            val node = projectNode(project.techId) ?: continue
             val moneyMult = if (project.isAccelerated) CrashProgram.TREASURY_COST_SURGE_MULTIPLIER else 1.0
             val resMult = if (project.isAccelerated) CrashProgram.RESOURCE_COST_SURGE_MULTIPLIER else 1.0
 
@@ -199,6 +225,7 @@ class ResearchManager(
 
         // 3. Advance progress and handle burnout failure
         val completedThisMonth = mutableListOf<String>()
+        val repeatablesThisMonth = mutableListOf<Discipline>()
         val burnoutFailures = mutableListOf<String>()
 
         val generalSpeedBonus = aggregatedModifiers().techResearchSpeedBonus
@@ -206,7 +233,7 @@ class ResearchManager(
         val iterator = projects.values.iterator()
         while (iterator.hasNext()) {
             val project = iterator.next()
-            val node = tree.getNode(project.techId) ?: continue
+            val node = projectNode(project.techId) ?: continue
 
             var speedBonus = 0.0
             if (project.isAccelerated) {
@@ -231,8 +258,14 @@ class ResearchManager(
             project.progressMonths += progressDelta
 
             if (project.progressMonths >= node.baseDurationMonths) {
-                completedThisMonth.add(project.techId)
-                completed.add(project.techId)
+                val repeatable = RepeatableResearch.disciplineOf(project.techId)
+                if (repeatable != null) {
+                    repeatLevels[repeatable] = repeatableLevel(repeatable) + 1
+                    repeatablesThisMonth.add(repeatable)
+                } else {
+                    completedThisMonth.add(project.techId)
+                    completed.add(project.techId)
+                }
                 cachedModifiers = null
                 iterator.remove()
             }
@@ -249,7 +282,8 @@ class ResearchManager(
             circuitBreakerTriggered = circuitBreakerFired,
             burnoutFailures = burnoutFailures,
             activeSlotsCount = projects.size,
-            maxSlotsAvailable = maxSlots
+            maxSlotsAvailable = maxSlots,
+            completedRepeatables = repeatablesThisMonth
         )
     }
 
@@ -260,9 +294,11 @@ class ResearchManager(
         fun restore(
             completedTechs: Set<String>,
             activeProjects: List<ActiveResearchProject>,
-            tree: TechTree = TechTree()
+            tree: TechTree = TechTree(),
+            repeatableLevels: Map<Discipline, Int> = emptyMap()
         ): ResearchManager = ResearchManager(tree, completedTechs).also { manager ->
             activeProjects.forEach { manager.projects[it.techId] = it }
+            repeatableLevels.filterValues { it > 0 }.forEach { (d, level) -> manager.repeatLevels[d] = level }
         }
     }
 }

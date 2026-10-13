@@ -35,13 +35,15 @@ data class AggregatedTechModifiers(
 object TechModifierPipeline {
 
     /**
-     * Aggregates modifiers across all completed technologies.
+     * Aggregates modifiers across all completed technologies plus repeatable research levels
+     * (which leave [AggregatedTechModifiers.highestTier] and [AggregatedTechModifiers.completedCount] untouched).
      */
     fun aggregateModifiers(
         completedTechs: Set<String>,
-        catalog: Map<String, TechNode> = TechCatalog.ALL_NODES
+        catalog: Map<String, TechNode> = TechCatalog.ALL_NODES,
+        repeatLevels: Map<Discipline, Int> = emptyMap()
     ): AggregatedTechModifiers {
-        if (completedTechs.isEmpty()) return AggregatedTechModifiers()
+        if (completedTechs.isEmpty() && repeatLevels.isEmpty()) return AggregatedTechModifiers()
 
         var gdpGrowth = 0.0
         var tradeBalance = 0L
@@ -83,6 +85,15 @@ object TechModifierPipeline {
             supply += m.supplyLevelBonus
             researchSpeed += m.techResearchSpeedBonus
             flags.addAll(m.specialActionFlags)
+        }
+        for ((discipline, level) in repeatLevels) {
+            if (level <= 0) continue
+            val f = RepeatableResearch.cumulativeFactor(level)
+            val m = RepeatableResearch.LEVEL_ONE_EFFECT.getValue(discipline)
+            gdpGrowth += m.gdpGrowthBonus * f
+            combatEff += m.combatEfficiencyBonus * f
+            armorDef += m.armorDefenseBonus * f
+            airSup += m.airSuperiorityBonus * f
         }
 
         return AggregatedTechModifiers(

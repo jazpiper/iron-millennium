@@ -8,7 +8,10 @@ import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.tech.ActiveResearchProject
+import com.ironmillennium.core.engine.tech.Discipline
+import com.ironmillennium.core.engine.tech.RepeatableResearch
 import com.ironmillennium.core.engine.tech.ResearchManager
+import com.ironmillennium.core.engine.tech.TechCatalog
 import org.junit.jupiter.api.Assertions.*
 import org.json.JSONObject
 import org.junit.jupiter.api.Test
@@ -263,6 +266,24 @@ class StateSerializationTest {
         assertEquals(project.consecutiveAcceleratedMonths, restoredProject.consecutiveAcceleratedMonths)
         assertNull(StateSerialization.deserializeResearch("{broken"))
         assertNull(StateSerialization.deserializeResearch(null))
+    }
+
+    @Test
+    fun repeatableResearchLevelsRoundTripAndOldSavesStartAtZero() {
+        val all = TechCatalog.ALL_NODES.keys
+        val manager = ResearchManager.restore(all, emptyList(), repeatableLevels = mapOf(Discipline.IT to 3, Discipline.AERO to 1))
+        val repeatId = RepeatableResearch.idOf(Discipline.IT)
+        assertTrue(manager.startResearch(repeatId, turn = 121))
+        manager.tickMonth(turn = 121, treasuryMoney = 1e15)
+
+        val restored = StateSerialization.deserializeResearch(StateSerialization.serializeResearch(manager))!!
+        assertEquals(mapOf(Discipline.IT to 3, Discipline.AERO to 1), restored.repeatableLevels)
+        assertEquals(manager.activeProjects.getValue(repeatId).progressMonths, restored.activeProjects.getValue(repeatId).progressMonths, 1e-9)
+        assertEquals(manager.aggregatedModifiers(), restored.aggregatedModifiers())
+
+        val legacy = """{"completed":["tech_it_t1_gigabit_fiber"],"active":[]}"""
+        assertTrue(StateSerialization.deserializeResearch(legacy)!!.repeatableLevels.isEmpty())
+        assertFalse(StateSerialization.serializeResearch(ResearchManager()).contains("repeatLevels"))
     }
 
     @Test

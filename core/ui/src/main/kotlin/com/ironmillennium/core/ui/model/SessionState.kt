@@ -166,6 +166,18 @@ data class ActiveResearchDisplayItem(
 )
 
 /**
+ * Display item for a discipline's post-Tier-4 repeatable research track ("연구 반복 Lv.N").
+ */
+data class RepeatableResearchDisplayItem(
+    val techId: String,
+    val discipline: String,
+    val level: Int,
+    val isInProgress: Boolean,
+    val nextCostMoneyUsd: Long,
+    val nextDurationMonths: Int
+)
+
+/**
  * Presentation state for Advanced Strategic Technology Tree terminal view.
  */
 data class TechTreeUiState(
@@ -176,6 +188,8 @@ data class TechTreeUiState(
     val activeProjects: List<ActiveResearchDisplayItem> = emptyList(),
     val nodesByDiscipline: Map<String, List<TechNodeDisplayItem>> = emptyMap(),
     val totalResearchedCount: Int = 0,
-    val totalNodeCount: Int = 36
+    val totalNodeCount: Int = 36,
+    /** Tracks that are open or already levelled; empty throughout the 120-turn campaign. */
+    val repeatables: List<RepeatableResearchDisplayItem> = emptyList()
 )
 

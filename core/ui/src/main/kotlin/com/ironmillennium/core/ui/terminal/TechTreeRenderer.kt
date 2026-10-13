@@ -89,6 +89,21 @@ internal class TechTreeRenderer(private val palette: AnsiPalette) {
                     }
                 }
             }
+            state.repeatables.firstOrNull { it.discipline == discKey }?.let { r ->
+                val (icon, statusText) = if (r.isInProgress) "$AMBER_WARN[↻]$RESET" to "연구 중" else "$CYAN[↻]$RESET" to "연구 가능"
+                sb.appendLine(boxLine("    $icon ${fitWidth(r.techId, 22)} : 연구 반복 Lv.${r.level} ($statusText)"))
+                sb.appendLine(
+                    boxLine(
+                        String.format(
+                            Locale.US,
+                            "        - 다음 Lv.%d 비용: $%,dM | %d개월",
+                            r.level + 1,
+                            r.nextCostMoneyUsd / 1_000_000,
+                            r.nextDurationMonths
+                        )
+                    )
+                )
+            }
         }
 
         sb.appendLine("+$BORDER_LINE+")

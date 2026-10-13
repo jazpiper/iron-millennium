@@ -1,5 +1,9 @@
 package com.ironmillennium.core.ui.terminal
 
+import com.ironmillennium.core.engine.tech.Discipline
+import com.ironmillennium.core.engine.tech.RepeatableResearch
+import com.ironmillennium.core.engine.tech.ResearchManager
+import com.ironmillennium.core.engine.tech.TechCatalog
 import com.ironmillennium.core.ui.model.ActiveCovertOpItem
 import com.ironmillennium.core.ui.model.ActiveResearchDisplayItem
 import com.ironmillennium.core.ui.model.CovertOpsUiState
@@ -11,6 +15,7 @@ import com.ironmillennium.core.ui.model.TechNodeStatus
 import com.ironmillennium.core.ui.model.TechTreeUiState
 import com.ironmillennium.core.ui.model.UnResolutionItem
 import com.ironmillennium.core.ui.session.SaveSlotMetadata
+import com.ironmillennium.core.ui.wireframe.WorldScreensPresenter
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -231,6 +236,27 @@ class AnsiBunkerRendererM4Test {
         assertTrue(clean.contains("(선행 미충족)"))
         assertTrue(clean.contains("노드 카탈로그 로드 대기 중"))
 
+        clean.lines().filter { it.isNotBlank() }.forEach { line ->
+            val w = calculateVisualWidth(line)
+            assertTrue(w <= 69, "Tech tree line width $w exceeds 69: '$line'")
+        }
+    }
+
+    @Test
+    fun testRenderTechTreeRepeatableResearchLevels() {
+        val all = TechCatalog.ALL_NODES.keys
+        val research = ResearchManager.restore(all, emptyList(), repeatableLevels = mapOf(Discipline.IT to 2))
+        assertTrue(research.startResearch(RepeatableResearch.idOf(Discipline.MAT), 121))
+
+        assertTrue(WorldScreensPresenter.presentTechTree(research, 120, 4, false).repeatables.size == 1)
+        val state = WorldScreensPresenter.presentTechTree(research, 121, 4, false)
+        assertEquals(listOf("MIL", "IT", "MAT", "AERO"), state.repeatables.map { it.discipline })
+        assertEquals("MAT 연구 반복 Lv.1", state.activeProjects.single().techNameKo)
+
+        val clean = stripAnsi(AnsiBunkerRenderer(enableAnsiColor = true).renderTechTree(state))
+        assertTrue(clean.contains("tech_repeat_it") && clean.contains("연구 반복 Lv.2 (연구 가능)"))
+        assertTrue(clean.contains("연구 반복 Lv.0 (연구 중)"))
+        assertTrue(clean.contains("다음 Lv.3 비용"))
         clean.lines().filter { it.isNotBlank() }.forEach { line ->
             val w = calculateVisualWidth(line)
             assertTrue(w <= 69, "Tech tree line width $w exceeds 69: '$line'")
