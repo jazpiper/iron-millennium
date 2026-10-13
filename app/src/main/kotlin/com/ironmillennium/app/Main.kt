@@ -1,8 +1,5 @@
 package com.ironmillennium.app
 
-import com.ironmillennium.core.ai.engine.LlmEngine
-import com.ironmillennium.core.ai.engine.MockLlmEngine
-import com.ironmillennium.core.ai.engine.UnavailableLlmEngine
 import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.database.model.SaveGameRecord
 import com.ironmillennium.core.database.repository.GameStateRepository
@@ -38,10 +35,17 @@ fun main(args: Array<String>) {
 
     val repository = openRepository(cli.dbPath)
     try {
-        val llmEngine: LlmEngine = if (cli.mockLlm) MockLlmEngine() else UnavailableLlmEngine()
+        val dataDir = (cli.dbPath?.let { Paths.get(it) } ?: GameStateRepository.defaultDbPath()).toAbsolutePath().parent
+        val narration = NarrationSettings(
+            NarrationSettingsStore(dataDir.resolve(NarrationSettingsStore.FILE_NAME)),
+            DeviceProbe.detect(dataDir, cli)
+        )
+        val wiring = NarrationEngines.wire(narration.effective.model, cli.mockLlm)
+        println("[*] AI 서술: ${wiring.label}")
+        narration.effective.notice?.let { println("[*] $it") }
         val controller = GameSessionController(
             gameStateRepository = repository,
-            aiGameMaster = AiGameMaster(llmEngine),
+            aiGameMaster = AiGameMaster(wiring.engine),
             audioService = createDefaultAudioService()
         )
         try {
@@ -52,7 +56,7 @@ fun main(args: Array<String>) {
             if (cli.headless) {
                 runHeadlessPlaythrough(controller, renderer, cli.headlessTurns, driver)
             } else {
-                runInteractive(controller, renderer, driver, scanner)
+                runInteractive(controller, renderer, driver, scanner, narration)
             }
             println(saveStatusMessage(controller))
         } finally {
@@ -120,7 +124,13 @@ fun saveStatusMessage(controller: GameSessionController): String = when (control
     null -> "[*] 이번 세션에서 저장된 턴이 없습니다."
 }
 
-fun runInteractive(controller: GameSessionController, renderer: AnsiBunkerRenderer, driver: TurnDriver, scanner: Scanner) {
+fun runInteractive(
+    controller: GameSessionController,
+    renderer: AnsiBunkerRenderer,
+    driver: TurnDriver,
+    scanner: Scanner,
+    narration: NarrationSettings? = null
+) {
     println("===================================================================")
     println("           IRON MILLENNIUM: UNDERGROUND BUNKER SITUATION ROOM      ")
     println("===================================================================")
@@ -140,7 +150,7 @@ fun runInteractive(controller: GameSessionController, renderer: AnsiBunkerRender
             println("Bunker console shutting down.")
             break
         }
-        executeCommand(controller, renderer, driver, command)
+        executeCommand(controller, renderer, driver, command, narration)
     }
 
     if (controller.sessionState.value.phase == SessionPhase.ENDED) {
@@ -148,7 +158,13 @@ fun runInteractive(controller: GameSessionController, renderer: AnsiBunkerRender
     }
 }
 
-fun executeCommand(controller: GameSessionController, renderer: AnsiBunkerRenderer, driver: TurnDriver, command: CliCommand) {
+fun executeCommand(
+    controller: GameSessionController,
+    renderer: AnsiBunkerRenderer,
+    driver: TurnDriver,
+    command: CliCommand,
+    narration: NarrationSettings? = null
+) {
     when (command) {
         CliCommand.Quit -> Unit
         CliCommand.Help -> printHelp()
@@ -175,6 +191,9 @@ fun executeCommand(controller: GameSessionController, renderer: AnsiBunkerRender
         is CliCommand.Crash -> handleCrashCommand(controller, command.arg)
         is CliCommand.Save -> handleSaveCommand(controller, command.args)
         is CliCommand.Load -> handleLoadCommand(controller, command.args)
+        is CliCommand.Settings -> println(
+            narration?.let { if (command.arg.isEmpty()) it.render() else it.choose(command.arg) } ?: "[-] 설정을 사용할 수 없습니다."
+        )
         CliCommand.Next -> reportingTurnFailure { handleNextCommand(controller, driver) }
         is CliCommand.Auto -> reportingTurnFailure { handleAutoCommand(controller, driver, command.turns) }
         CliCommand.Continue -> handleContinueCommand(controller)
@@ -481,6 +500,9 @@ fun printUsage() {
     println("  --resume            Continue from the autosave (slot 0) if one exists")
     println("  --db=<path>         Save database file (default: ~/.iron-millennium/iron_millennium.db)")
     println("  --mock-llm          Use the development mock AI engine (English canned text)")
+    println("  --device-ram-mb=N   Override detected total RAM (MB) for the narration model options")
+    println("  --device-gpu[=bool] Override GPU compatibility (default: false, unknown on JVM)")
+    println("  --device-free-mb=N  Override free storage (MB) at the data directory")
     println("  --debug             Lift the 3-turn cap of 'auto N'")
     println("  --help              Display this help message")
 }
@@ -500,6 +522,7 @@ fun printHelp() {
         save <1-10> <name>- Save game state to manual slot 1..10
         load <0-13>       - Restore game state from save slot (0: autosave, 11-13: act checkpoints)
         saves             - List all save slots and metadata
+        settings [N]      - AI narration model options (default: off, templates); choose by number (모델 / 설정)
         score             - View the official T120 scorecard (+ recent 10-year grade and records past T120)
         s, sign           - Sign & approve monthly briefing
         opt <A|B|C|D>     - Select crisis resolution choice (1-4 also work in the crisis view)

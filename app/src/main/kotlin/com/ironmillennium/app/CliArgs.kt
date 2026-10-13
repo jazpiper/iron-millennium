@@ -13,6 +13,10 @@ data class CliArgs(
     val resume: Boolean = false,
     val mockLlm: Boolean = false,
     val help: Boolean = false,
+    /** Device-spec overrides for testing the narration model options; null = measure on this JVM. */
+    val deviceRamMb: Int? = null,
+    val deviceGpu: Boolean? = null,
+    val deviceFreeMb: Long? = null,
     /** Applies to a new campaign only; a resumed save keeps the difficulty it was started with. */
     val difficulty: Difficulty = Difficulty.NORMAL
 ) {
@@ -44,6 +48,26 @@ data class CliArgs(
                     arg == "--debug" -> result.copy(debug = true)
                     arg == "--resume" -> result.copy(resume = true)
                     arg == "--mock-llm" -> result.copy(mockLlm = true)
+                    arg == "--device-gpu" -> result.copy(deviceGpu = true)
+                    arg.startsWith("--device-gpu=") -> {
+                        val text = arg.removePrefix("--device-gpu=").trim().lowercase()
+                        val gpu = when (text) {
+                            "true", "on" -> true
+                            "false", "off" -> false
+                            else -> return ParseResult.Error("--device-gpu 값은 true 또는 false 여야 합니다: '$text'")
+                        }
+                        result.copy(deviceGpu = gpu)
+                    }
+                    arg.startsWith("--device-ram-mb=") -> {
+                        val n = arg.removePrefix("--device-ram-mb=").trim().toIntOrNull()
+                        if (n == null || n < 0) return ParseResult.Error("--device-ram-mb 값은 0 이상의 정수(MB)여야 합니다: '${arg.removePrefix("--device-ram-mb=")}'")
+                        result.copy(deviceRamMb = n)
+                    }
+                    arg.startsWith("--device-free-mb=") -> {
+                        val n = arg.removePrefix("--device-free-mb=").trim().toLongOrNull()
+                        if (n == null || n < 0) return ParseResult.Error("--device-free-mb 값은 0 이상의 정수(MB)여야 합니다: '${arg.removePrefix("--device-free-mb=")}'")
+                        result.copy(deviceFreeMb = n)
+                    }
                     arg.startsWith("--nation=") -> {
                         val code = arg.removePrefix("--nation=").trim().uppercase()
                         if (code !in validNations) {

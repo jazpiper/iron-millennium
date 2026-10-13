@@ -34,6 +34,19 @@ class CliArgsTest {
     }
 
     @Test
+    fun parsesDeviceOverrides() {
+        val args = ok("--device-ram-mb=6144", "--device-gpu", "--device-free-mb=9000")
+        assertEquals(6144, args.deviceRamMb)
+        assertEquals(true, args.deviceGpu)
+        assertEquals(9000L, args.deviceFreeMb)
+        assertEquals(false, ok("--device-gpu=false").deviceGpu)
+        assertNull(ok().deviceGpu)
+        assertTrue(error("--device-ram-mb=lots").contains("--device-ram-mb"))
+        assertTrue(error("--device-free-mb=-1").contains("--device-free-mb"))
+        assertTrue(error("--device-gpu=maybe").contains("--device-gpu"))
+    }
+
+    @Test
     fun parsesEveryOption() {
         val args = ok("--nation=usa", "--turns=36", "--debug", "--db=/tmp/x.db", "--resume", "--mock-llm")
         assertEquals("USA", args.nation)

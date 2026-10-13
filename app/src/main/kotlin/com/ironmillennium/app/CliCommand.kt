@@ -24,6 +24,9 @@ sealed class CliCommand {
     data class Load(val args: String) : CliCommand()
     data object Next : CliCommand()
 
+    /** [arg] is empty (list the narration model options) or the option number to choose. */
+    data class Settings(val arg: String) : CliCommand()
+
     /** Scorecard choices after T120: keep ruling into the extended reign, or end the session. */
     data object Continue : CliCommand()
     data object Retire : CliCommand()
@@ -100,6 +103,7 @@ object CliCommandParser {
             "crash" -> if (arg.isNotEmpty()) CliCommand.Crash(arg) else CliCommand.Usage("[-] Usage: crash <on|off>")
             "save" -> if (arg.isNotEmpty()) CliCommand.Save(arg) else CliCommand.Usage("[-] Usage: save <slot: 1..10> <name>")
             "load" -> if (arg.isNotEmpty()) CliCommand.Load(arg) else CliCommand.Usage("[-] Usage: load <slot: 0..13>")
+            "settings", "모델", "설정" -> CliCommand.Settings(arg)
             "n", "next" -> CliCommand.Next
             "continue" -> CliCommand.Continue
             "retire" -> CliCommand.Retire
