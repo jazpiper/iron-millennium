@@ -52,7 +52,7 @@
 | 9:00–10:00 | **턴 3 종료: 나비효과 회수** | 턴 1 선택의 첫 효과가 "전월 나비효과" 패널에 등장. 보좌관: "이제부터는 각하 혼자입니다. 필요하면 `?` 버튼을 누르십시오." | 턴 종료 | 인과율 체감, 튜토리얼 종료 |
 
 > [!IMPORTANT]
-> 턴 1의 위기는 **스크립트 고정 + 사전 생성 텍스트**(Room DB)로 제공한다. 첫 SLM 추론(모델 로드 포함 최대 수 초)이 첫인상을 망치지 않도록, SLM 모델 워밍업은 콜드 오픈~국가 선택 구간(약 2분) 동안 백그라운드에서 수행한다. ([ONDEVICE_RUNTIME_SPEC §2.2](./ONDEVICE_RUNTIME_SPEC.md))
+> 턴 1의 위기는 **스크립트 고정 + 사전 생성 텍스트**(Room DB)로 제공한다. 첫 SLM 추론(모델 로드 포함 최대 수 초)이 첫인상을 망치지 않도록, SLM 모델 워밍업은 콜드 오픈~국가 선택 구간(약 2분) 동안 백그라운드에서 수행한다. 모델 파일은 Play fast-follow 팩으로 받으므로(Gemma 4 E2B 2.59GB, Qwen 0.5B 약 0.4GB) 최초 실행 시 다운로드가 끝나지 않았을 수 있다. 스크립트 고정 턴 1~3이 다운로드 시간을 덮고, 완료 전까지는 Tier 3 템플릿으로 진행한다. ([ONDEVICE_RUNTIME_SPEC §2.2, §9](./ONDEVICE_RUNTIME_SPEC.md))
 
 ### 1.3 6대 시스템 점진 공개 스케줄 (Progressive Disclosure)
 
@@ -209,7 +209,7 @@ enum class FogLevel { NONE, LOW, MEDIUM, HIGH }
 
 ### 3.2 자동 저장 주기 (Autosave Cadence)
 
-[DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md)의 `save_games.slot_id = 0`(자동 저장), `1~10`(수동)을 그대로 사용한다.
+[DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md)의 `save_games.slot_id = 0`(자동 저장), `1~10`(수동), `11~13`(막 체크포인트, 턴 37/73/105 도달 시 기록, 읽기 전용)을 그대로 사용한다.
 
 | 트리거 | 저장 대상 | 방식 |
 | :--- | :--- | :--- |
@@ -229,7 +229,8 @@ enum class FogLevel { NONE, LOW, MEDIUM, HIGH }
 | 30초 이내 복귀 | 그대로 이어서 진행 |
 | 30초~30분 복귀 | 현재 턴 상단에 "진행 중이던 결정" 요약 칩 표시 |
 | 30분 이상 또는 프로세스 사망 후 재실행 | 메인 메뉴 `작전 재개` 버튼 → **"지난 이야기" 리캡(§3.4)** → 턴 복원 |
-| OS의 SLM 언로드 (`TRIM_MEMORY_RUNNING_CRITICAL`) | Tier 3 폴백 전환 사실을 상단 배너로 1회 고지(§4.6), 플레이 중단 없음 |
+| 백그라운드 전환 (`onTrimMemory`의 `TRIM_MEMORY_UI_HIDDEN` / `TRIM_MEMORY_BACKGROUND`) | SLM 언로드, 복귀 시 지연 재로드. 재로드 완료 전 턴은 Tier 3 템플릿 |
+| 모델 로드 전 `availMem` 부족 / `lowMemory` | Tier 3 폴백 전환 사실을 상단 배너로 1회 고지(§4.6), 플레이 중단 없음 |
 
 ### 3.4 "지난 이야기" 리캡 (Previously On…)
 
@@ -263,7 +264,8 @@ enum class FogLevel { NONE, LOW, MEDIUM, HIGH }
 
 - 수동 슬롯 10개. 슬롯 카드: 국가 깃발, `YYYY.MM (Turn n/120)`, 난이도, 안정도 미니 게이지, 마지막 저장 시각.
 - 세이브 이름 기본값: `"{국가} {YYYY}년 {M}월 — {가장 최근 historical flag}"`.
-- 슬롯 삭제는 2단계 확인(롱프레스 → 확인 다이얼로그). Ironman 슬롯은 수동 삭제만 가능.
+- 슬롯 삭제는 2단계 확인(롱프레스 → 확인 다이얼로그). Ironman 슬롯은 수동 삭제만 가능. 막 체크포인트(11~13)는 삭제와 수동 저장이 모두 막혀 있고 자동저장 슬롯 0은 삭제할 수 있다.
+- 종료된 캠페인(120턴 완료 또는 정권 붕괴)을 불러오면 결산 화면이 열리고, 세계 상태가 손상됐거나 턴이 맞지 않으면 불러오기를 거부하며 안내 문구를 남긴다. 세계 상태가 없는 옛 세이브는 새 세계로 시작하고 안내한다.
 
 ---
 
@@ -350,8 +352,9 @@ enum class FogLevel { NONE, LOW, MEDIUM, HIGH }
 | 경과 | 표시 |
 | :--- | :--- |
 | 0~0.3초 | 스탬프 대기 애니메이션 없음 (사전 검토로 이미 체감 응답) |
-| 0.3~3초 | "비서실이 관계 부처와 협의 중…" 타자기 + 서류 넘기는 효과음 |
-| 3초 초과 | [AI_PROMPT_ENGINEERING §10.2](./AI_PROMPT_ENGINEERING.md) 규정대로 Room DB 폴백 처분으로 전환. 플레이어에게는 차이를 표시하지 않음 (처분 카드 동일) |
+| 0.3~3초 | "비서실이 관계 부처와 협의 중…" 타자기 + 서류 넘기는 효과음 (첫 토큰 대기) |
+| 첫 토큰 도착 (TTFT ≤ 3초) | 처분 카드 헤더(`disposition`, `minister_title`) 후 `official_report`를 타자기로 토큰 단위 스트리밍. 출력 상한 160토큰, 전체 생성 소프트 캡 12초 ([ONDEVICE_RUNTIME_SPEC §4.3](./ONDEVICE_RUNTIME_SPEC.md)) |
+| 첫 토큰 3초 내 미도착 | 3초는 전체 응답이 아니라 첫 토큰(TTFT) 데드라인이다. 초과 시 Room DB 폴백 처분으로 전환. 플레이어에게는 차이를 표시하지 않음 (처분 카드 동일) |
 
 ### 4.6 SLM 불가 시 폴백 — "표준 결재 양식" 모드
 
@@ -428,7 +431,7 @@ enum class FogLevel { NONE, LOW, MEDIUM, HIGH }
 | 분기 장 | 일탈 지수 + 주요 분기 3개 | §5.2 |
 | 후기 | "역사가의 평" 1문단 | SLM (`[SEED:P1_CYNIC]` 고정) |
 
-- 생성 시간 예산: 결산 화면 표시(엔진, 즉시) 동안 백그라운드로 4개 장 순차 생성. Gemma 2 2B 기준 장당 약 15~25초 → 플레이어가 결산을 읽는 동안 완료. 미완료 장은 템플릿 원문으로 표시 후 생성 완료 시 교체.
+- 생성 시간 예산: 결산 화면 표시(엔진, 즉시) 동안 백그라운드로 4개 장 순차 생성. 장당 출력은 400토큰 캡 기준 Qwen 0.5B CPU 약 9~17초, 2B급 CPU 약 28~54초, Gemma 4 E2B GPU 약 8초(벤더 참고치, 플래그십 한정). 모두 추정치이며 실기기 벤치마크로 확정 필요. 느린 기기에서는 4장을 읽는 시간 안에 끝나지 않을 수 있으므로 아래 템플릿 대체 규칙이 기본 동작이다. 미완료 장은 템플릿 원문으로 표시 후 생성 완료 시 교체.
 - 역사책은 세이브 슬롯과 별도로 `history_books` 테이블에 영구 보관(최대 50권, 초과 시 오래된 것부터 사용자 확인 후 삭제).
 
 **공유 카드 (`ShareCardRenderer`)**
@@ -601,7 +604,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **입력 정책 필터** | 자유 명령 | 민간인 대상 테러·학살·인종청소·특정 민족/종교 집단 박해·고문 지시 → SLM 미호출, 고정 문구로 부결: "그러한 지시는 어떤 정부도 집행하지 않습니다. 국무회의는 본 안건을 상정하지 않았습니다." PP 비용 0, 반복 시에도 페널티 없음(훈계 금지, 담담한 거절). 한/영 키워드 + 정규화(띄어쓰기·자모 분리 우회 대응) |
 | **출력 콘텐츠 필터** | 모든 SLM 텍스트 필드 | ① 혐오 표현 사전(한/영 비속어·민족·종교·성별·장애 비하어) ② 테러 미화 패턴(테러 조직·행위자에 대한 찬양 어휘 공기 검출) ③ 실명 사전 ④ 성적 표현 ⑤ 실제 참사 수치 변경 감지. 위반 시 해당 필드만 템플릿 교체 |
-| **신고 (Report)** | 플레이어 | 모든 SLM 출력 카드에 `⋯ > 부적절한 내용 신고`. 로컬 `content_reports` 테이블 저장 → 온라인 시 옵트인 익명 전송 또는 이메일 첨부. Google Play 생성형 AI 앱 정책(사용자 신고 기능) 충족 |
+| **신고 (Report)** | 플레이어 | AI 생성 텍스트(브리핑·자유 명령 응답)에 `⋯ > 부적절한 내용 신고`. 현재 CLI는 마지막으로 표시된 AI 텍스트만 신고한다. 로컬 `ai_content_reports` 테이블 저장 → 온라인 시 옵트인 익명 전송 또는 이메일 첨부. Google Play 생성형 AI 앱 정책(사용자 신고 기능) 충족, 상세는 §7.8 |
 
 > [!NOTE]
 > 입력 정책 필터의 부결은 AI_PROMPT_ENGINEERING §9.2의 4대 처분 체계에 없는 신규 사유다. UI는 `REJECTED_IMPOSSIBLE` 스탬프를 재사용하되, 엔진 `reasonCodes`에 `POLICY_PROHIBITED`를 추가하는 것을 제안한다(§9).
@@ -618,10 +621,22 @@ flowchart LR
 | 언어 | 비속어 필터 적용, 장관 대사 수준의 거친 표현만 | 영향 미미 |
 | 성적 콘텐츠 / 약물 / 도박 | 없음 (가챠·확률형 아이템·현금 거래 없음) | 없음 |
 | 사용자 생성 콘텐츠·상호작용 | 온라인 상호작용 없음. 자유 명령은 로컬 전용, 공유 카드에 원문 미포함 | 영향 없음 |
-| 생성형 AI | 온디바이스 생성, 필터·신고 기능 탑재 | Play 정책 별도 준수 |
+| 생성형 AI | 온디바이스 생성, 필터·신고 기능 탑재 | Play 정책 별도 준수 (§7.8) |
 
 - **예비 등급**: 핵 사용 서술 또는 실제 테러 묘사로 인해 IARC가 PEGI 16 / 15세 이용가를 산정할 가능성이 있다. 그 경우에도 콘텐츠 수정보다 등급 수용을 우선한다(역사적 정확성이 핵심 가치). 단 §7.3·§7.4의 표현 규칙은 등급과 무관하게 유지한다.
 - 스토어 설명에 "실제 역사 사건(테러·전쟁·재난)을 다룸" 명시.
+
+### 7.8 Google Play 배포 정책 준수 (Play Policy Compliance)
+
+Play의 AI 생성 콘텐츠 정책, 민감 사건 정책, 등급 설문을 기준으로 한 대응이다. [ARCHITECTURE.md §4.4](./ARCHITECTURE.md)가 이 절을 참조한다.
+
+| 항목 | 요구 | 대응 |
+| :--- | :--- | :--- |
+| 앱 내 신고 | 부적절한 AI 출력을 앱을 떠나지 않고 신고·플래그 | AI 생성 브리핑·자유 명령 응답에 `신고` 액션. CLI는 `report <사유> [메모]`(사유 7종 `AiReportReason`: 불쾌·혐오·선정·폭력·허위·실존인물·기타)로 마지막 AI 텍스트를 신고하고, `reports`로 건수를 보고, `reports export <경로>`로 JSONL을 내보낸다. 신고는 로컬 `ai_content_reports` 테이블에 저장하므로 오프라인에서도 동작한다(메모는 500 코드포인트, 발췌는 2,000 코드포인트로 자른다) |
+| 신고 전송 | 전송 시 사용자 데이터 처리 고지 | 온라인일 때 사용자 동의를 받은 경우에만 전송한다. 전송 기능을 넣으면 Play Console Data safety 양식에 수집 항목으로 선언한다. 전송하지 않는 빌드는 로컬 저장만 하며 선언할 항목이 없다 |
+| 실존 인물·민감 사건 | 9·11, 테러, 실존 지도자 등을 다룰 때 명예훼손·경시 방지 | AI의 자유 생성 서술은 생존 실존 인물의 실명을 쓰지 않는다. 실명은 엔진 템플릿(연표·국가 선택·`WorldDigest` 템플릿)으로만 나온다. 출력 콘텐츠 필터(§7.6)가 명예훼손·사건 희화화·참사 경시 출력을 차단하고 템플릿으로 교체한다 |
+| 연령 등급 | IARC 설문 | 전쟁·테러 주제 때문에 설문 결과가 §7.7 목표(12+)보다 높게 나올 것으로 예상한다. 결과 등급은 그대로 수용한다 |
+| 네트워크 | 데이터 수집·전송 선언 | 모델 다운로드는 Google Play 에셋 전달이며 앱 자체 서버 통신은 없다([ONDEVICE_RUNTIME_SPEC §9](./ONDEVICE_RUNTIME_SPEC.md)). 신고 전송·텔레메트리는 옵트인일 때만 네트워크를 쓴다 |
 
 ---
 
@@ -655,11 +670,11 @@ flowchart LR
 | 크래시 없는 사용자 비율 | Crash-free users | ≥ 99.0% | < 98.0% |
 | 사용자 체감 ANR 비율 | Play Console Android vitals | < 0.47% | ≥ 0.47% (Play 불량 동작 임계) |
 | 사용자 체감 크래시 비율 | Play Console Android vitals | < 1.09% | ≥ 1.09% (Play 불량 동작 임계) |
-| SLM 폴백 비율 | Tier 1/2 기기에서 3초 타임아웃·필터 교체로 템플릿 사용된 출력 비율 | ≤ 10% | > 20% |
+| SLM 폴백 비율 | Tier 1/2 기기에서 TTFT 3초 데드라인 초과(첫 토큰 미도착)·필터 교체로 템플릿 사용된 출력 비율 | ≤ 10% | > 20% |
 | 콘텐츠 필터 위반률 | 출력 필터가 교체한 SLM 필드 비율 | ≤ 1% | > 3% |
 | 콘텐츠 신고율 | 신고 / 1,000 SLM 출력 | ≤ 0.5 | > 2 |
 | 리캡 열람률 | 리캡 표시 중 스킵 없이 3초 이상 열람 | ≥ 50% | < 25% |
-| 배터리 소모 | 120턴 완주 시 배터리 % (Tier 1, Gemma 2B) | ≤ 15% | > 20% |
+| 배터리 소모 | 120턴 완주 시 배터리 % (2B급 모델 CPU 기준; 0.5B CPU는 추정 8~15%) | ≤ 35% (추정치 20~40%, 실기기 측정으로 확정) | > 45% |
 | 2회차 시작률 | 첫 캠페인 엔딩 도달자 중 7일 내 새 캠페인 시작 | ≥ 35% | < 20% |
 | 난이도 하향률 | 캠페인 중 난이도 하향 비율 | ≤ 15% | > 25% |
 
@@ -675,7 +690,7 @@ flowchart LR
 | `free_text_disposition` | turn, disposition, reasonCodes, lengthChars, latencyMs, fallbackUsed, preflightWarned |
 | `disposition_dispute` | turn, disposition, chosenIntentId |
 | `counter_effect_confirm` | turn, confirmed (bool) |
-| `slm_fallback` | slot, cause (`TIMEOUT` / `FILTER` / `TIER3` / `PARSE_FAIL`) |
+| `slm_fallback` | slot, cause (`TTFT_TIMEOUT` / `FILTER` / `TIER3` / `PARSE_FAIL`) |
 | `recap_shown` | gapMinutes, viewedMs, skipped |
 | `campaign_end` | turn, outcome (`COMPLETED` / `COLLAPSE` / `DEFAULT` / `CAPITAL_FALLEN` / `ABANDONED`), rawScore, grade, totalMinutes |
 | `achievement_unlocked` | achievementId, turn |
@@ -699,9 +714,9 @@ flowchart LR
 | :---: | :--- | :--- | :--- |
 | 1 | [UI_UX_SPEC.md](./UI_UX_SPEC.md) §6.1 | 막 경계(30/70/100)가 GDD(36/72/104)와 불일치 | **[반영 완료]** GDD 4막 정본(36/72/104/120)으로 전면 동기화 완료 |
 | 2 | [UI_UX_SPEC.md](./UI_UX_SPEC.md) §3.2 | DEFCON 1 주기: 표 600ms vs 코드 `tween(350)` 불일치, 전체 화면 적색 점멸 | **[반영 완료]** 600ms 단일 통일 및 감쇄 비네트 플래시(Reduced Flash Mode) 명시 |
-| 3 | [AI_PROMPT_ENGINEERING.md](./AI_PROMPT_ENGINEERING.md) §9.2 | `REJECTED_IMPOSSIBLE` 비용 표기 "정치력 5만 소모"(오기 추정) vs 예시 B의 −50 PP | **[반영 완료]** 행정 검토 비용 −5 PP 및 난이도별 클램프 정합화 완료 |
+| 3 | [AI_PROMPT_ENGINEERING.md](./AI_PROMPT_ENGINEERING.md) §9.2 | `REJECTED_IMPOSSIBLE` 비용 표기 "정치력 5만 소모"(오기 추정) vs 예시 B의 −50 PP | **[반영 완료]** 행정 검토 비용 −5 PP 고정(규칙·모델 경로 모두 파서가 강제, 모델이 쓴 수치는 무시), 예시 B도 −5로 수정 |
 | 4 | [AI_PROMPT_ENGINEERING.md](./AI_PROMPT_ENGINEERING.md) §9.2 | `COUNTER_EFFECT` 즉시 강행 | **[반영 완료]** UI 2단계 확인 팝업 후 집행 프로세스 반영 |
 | 5 | [AI_PROMPT_ENGINEERING.md](./AI_PROMPT_ENGINEERING.md) §3 | 참사 이벤트용 중립 톤 시드 부재 | **[반영 완료]** `[SEED:NEUTRAL_RECORD]`(엄숙한 역사적 기록관) 신설 및 퓨샷 반영 |
 | 6 | [AI_PROMPT_ENGINEERING.md](./AI_PROMPT_ENGINEERING.md) §9 | 정책 금지 의도 처분 사유 부재 | **[반영 완료]** `disposition`에 `POLICY_PROHIBITED` 및 GBNF 문법 공식 반영 |
-| 7 | [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) | 신규 테이블 필요: `achievements`, `history_books`, `content_reports`, `telemetry_events` | **[스키마 확장 과제]** v1.1.0 마이그레이션 DDL 명세에 포함 |
+| 7 | [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) | 신규 테이블 필요: `achievements`, `history_books`, `ai_content_reports`, `telemetry_events` | **[부분 반영]** `ai_content_reports`는 스키마 v3에 구현 완료. 나머지는 v1.1.0 마이그레이션 DDL 명세에 포함 |
 | 8 | [GDD.md](./GDD.md) §8.2 | 난이도 점수 승수와 등급 판정 관계 미정의 | **[반영 완료]** 원점수로 역사 등급 산출, 랭킹 리더보드는 난이도 보정 점수 적용 |

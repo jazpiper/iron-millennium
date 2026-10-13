@@ -363,19 +363,20 @@ enum class RationaleTag {
 
 ### 4.3 토큰 예산 통합
 
-[AI_PROMPT_ENGINEERING.md §2.3](AI_PROMPT_ENGINEERING.md)의 기본 입력 344 토큰 + 안전 마진 56 토큰을 다음 우선순위로 배분한다.
+[AI_PROMPT_ENGINEERING.md §2.3](AI_PROMPT_ENGINEERING.md)의 고정 입력(시스템 110 + 퍼스널리티 시드 ≤ 40 + 스냅샷 ≤ 150, 실측 279~285 토큰) 위에 다음 가변 블록을 얹는다. 입력 상한은 400 토큰 하나뿐이다.
 
 | 우선순위 | 블록 | 최대 토큰 | 조건 |
 | :-: | :--- | :-: | :--- |
-| 1 | 블랙스완 경보 플래그 | 15 | [AI_PROMPT_ENGINEERING.md §4.2](AI_PROMPT_ENGINEERING.md) 트리거 충족 시 |
-| 2 | `[DIPLOMATIC_DOSSIER]` | 30 | BHI > 75 **그리고** 해당 전문이 감청됨 (§6.6) |
-| 3 | `[WORLD]` 다이제스트 | 잔여분 (≤ 25) | 남은 예산 내에서 레코드를 우선순위 역순으로 1개씩 탈락 |
+| 1 | `[BLACK_SWAN]` 플래그 | 6 | [AI_PROMPT_ENGINEERING.md §4.2](AI_PROMPT_ENGINEERING.md) 트리거 충족 시 |
+| 2 | `[DOSSIER]` | 17 | BHI > 75 **그리고** 해당 전문이 감청됨 (§6.6) |
+| 3 | `[GRAVITY:X]` 태그 | 7 | 역사 중력 밴드 표시 |
+| 4 | `[WORLD]` 다이제스트 | 25 (레코드 최대 3개, `SECRET` 제외) | 넘치면 레코드를 우선순위 역순으로 1개씩 탈락 |
 
 ```text
-[WORLD] USA:SUSPEND_AID>PRK(NONPROLIF,HIST) | CHN:LEADER_CHANGE(후진타오) | JPN:DENOUNCE>PRK(DOMESTIC)
+[WORLD] USA:SUSPEND_AID>PRK(NONPROLIF,HIST) | CHN:LEADER_CHANGE
 ```
 
-총합은 항상 ≤ 400 토큰. 블록 1·2가 모두 활성이면 `[WORLD]`는 최대 11 토큰(레코드 1개)으로 축소된다.
+모든 블록이 활성인 최악 조합도 보수적 추정기 기준 339 토큰이므로 400 토큰을 넘지 않는다(`PromptBudgetTest`로 검증). 토큰 수는 모델별 토크나이저에 따라 다르므로 턴 프롬프트의 토큰 수는 항상 `TokenCounter.HEURISTIC`으로 세며, 400 초과 시 `[WORLD]` 레코드 → `[DOSSIER]` → `Order:` 문구 → 외교 목록 → 하드 잘라내기 순으로 줄인다(`[BLACK_SWAN]`·`[GRAVITY]`는 유지). 사전 추정기는 숫자와 구두점을 1자 = 약 1토큰으로 센다. 지도자 교체는 실명 대신 `LEADER_CHANGE`만 전달한다(실명은 엔진 템플릿으로만 노출, [PLAYER_EXPERIENCE.md §7.2](PLAYER_EXPERIENCE.md)).
 
 ### 4.4 출력 검증 및 폴백
 

@@ -354,6 +354,18 @@ assets/screens/{screen}.webp              # 화면 배경·엔딩
 > [!NOTE]
 > 이미지는 개발 단계에서 메인 에이전트가 `image-generator` 서브에이전트에 §3.1 스타일 가이드 + 표의 프롬프트를 전달해 생성하고, 사람이 큐레이션·후처리(WebP 변환, 크롭)한다. 디바이스에서의 런타임 이미지 생성은 **없다**.
 
+### 3.6 모델 전달 예산 (Model Delivery Budget)
+
+위 이미지 예산(~15MB)에는 온디바이스 모델이 **포함되지 않는다**. 모델 파일은 앱 베이스 모듈에 넣지 않고 Google Play 에셋 팩(fast-follow)으로 전달한다. 팩 분할, Play 용량 한도, 디스크 여유 요건, 다운로드 실패 시 동작은 [ONDEVICE_RUNTIME_SPEC.md §9](ONDEVICE_RUNTIME_SPEC.md)가 정본이다.
+
+| 구성 | 용량 | 전달 경로 |
+| :--- | ---: | :--- |
+| 베이스 모듈 (코드, `libllama-bridge.so` 4~7MB, 이미지 ~15MB, 오디오, 180개 이벤트 DB) | 수십 MB (500MB 한도 이내) | Play 기본 설치 |
+| Qwen2.5 0.5B GGUF Q4_0 (폴백/저사양) | 약 0.35~0.4GB | fast-follow 팩 1개 |
+| Gemma 4 E2B `.litertlm` (평가 1순위) | 2.59GB | fast-follow 팩 2개 분할 또는 Play for On-device AI AI 팩(베타) |
+
+게임플레이는 다운로드 완료 후 100% 오프라인이며, 모델 최초 다운로드가 유일한 네트워크 사용이다.
+
 ---
 
 ## 4. 오디오 에셋 매니페스트 (Audio Asset Manifest)

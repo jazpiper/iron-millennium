@@ -4,7 +4,7 @@
 > **대상 플랫폼**: Android 10+ (API Level 29+), Target SDK 34+  
 > **UI 툴킷**: Jetpack Compose 1.6+ (Material 3)  
 > **사운드 파이프라인**: Procedural Wave Synthesis (Python stdlib `wave`/`struct`/`math`, `scripts/generate_sfx.py`), Android `SoundPool` & `Media3 / ExoPlayer`  
-> **관련 문서**: [GDD.md](file:///home/ubuntu/iron-millennium/docs/GDD.md), [ARCHITECTURE.md](file:///home/ubuntu/iron-millennium/docs/ARCHITECTURE.md), [DATA_SCHEMA.md](file:///home/ubuntu/iron-millennium/docs/DATA_SCHEMA.md), [AI_PROMPT_ENGINEERING.md](file:///home/ubuntu/iron-millennium/docs/AI_PROMPT_ENGINEERING.md)
+> **관련 문서**: [GDD.md](GDD.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_SCHEMA.md](DATA_SCHEMA.md), [AI_PROMPT_ENGINEERING.md](AI_PROMPT_ENGINEERING.md)
 
 ---
 
@@ -334,6 +334,10 @@ fun VisualTensionScreenContainer(
    - 화면 아무 곳이나 터치하면 즉시 전체 텍스트가 0ms로 일괄 표출(Fast-Forward).
 4. **오디오 동기화**:
    - 글자 출력 시 2~3글자마다 기계식 텔레타이프 스트라이커 클릭 SFX(`teletype_key.wav`)를 비동기로 트리거.
+5. **라이브 생성 스트리밍 (자유 명령 응답)**:
+   - 텍스트가 SLM에서 토큰 단위로 도착하는 경우(자유 명령 `official_report`. 선행 생성 캐시 미스는 스트리밍 없이 템플릿 브리핑으로 대체) 타자기는 도착한 글자를 버퍼에 쌓아 순서대로 찍는다. 글자당 22ms(약 45자/초)는 생성 속도(추정 25~50 tok/s, 한국어 약 1토큰/음절)와 비슷한 수준이므로 표시가 생성에 거의 붙어 간다.
+   - 구두점·쉼표 일시정지는 버퍼에 다음 글자가 이미 쌓여 있을 때만 적용하고, 버퍼가 비면 생략한다. Skip on Tap은 지금까지 도착한 텍스트만 일괄 표출하고 이후 토큰은 즉시 이어 붙인다.
+   - 첫 토큰이 3초(TTFT 데드라인) 안에 오지 않으면 Room DB 템플릿으로 전환한다 ([ONDEVICE_RUNTIME_SPEC §4.3](ONDEVICE_RUNTIME_SPEC.md)).
 
 ```kotlin
 @Composable
@@ -960,6 +964,8 @@ fun ClassifiedBriefingScreen(
 +-------------------------------------------------------------------+
 ```
 
+**감당 불가 선택지 규칙** (`CrisisDirector`): 감당 가능한 선택지가 하나라도 있으면 감당 불가 선택지는 거부한다. 모두 감당 불가면 어떤 선택지든 "강행"으로 적용하며, 부족한 국고는 국채로 메우고 정치력은 −100까지 내려갈 수 있다. 위기 때문에 턴 진행이 막히는 일은 없다.
+
 #### Jetpack Compose 구현 코드
 ```kotlin
 @Composable
@@ -1312,7 +1318,7 @@ xychart-beta
 0s                  20s                 40s                 60s         65s
 |-------------------|-------------------|-------------------|-----------|
   Phase 1: 기밀보고     Phase 2: 돌발위기     Phase 3: 부처명령     Phase 4:
-  - 텔레타이프 브리핑   - 16:9 배너 확인      - 정책 슬라이더       - 0ms 턴전환
+  - 텔레타이프 브리핑   - 16:9 배너 확인      - 정책 슬라이더       - 히트: 즉시 전환 / 미스: 템플릿 폴백
   - 전월 나비효과 확인  - A/B/C 선택지 결단   - 특명 집행 서명      - 백그라운드 프리젠
   (스킵 탭 지원)        (수치 델타 칩 비교)   (정치력 PP 소모)      다음 턴 로드
 ```

@@ -3,7 +3,7 @@
 > **문서 버전**: v2.0.0 (Core Engine Math & Bounded Simulation Overhaul)  
 > **엔진 타겟**: Android Native Kotlin (`:core:engine`), 100% 로컬 결정론적 연산  
 > **세션 스코프**: 120턴 완결형 (2000년 1월 1일 ~ 2009년 12월 31일, 1턴 = 1개월)  
-> **적용 규칙**: LLM 환각(Hallucination) 배제, 고정소수점/클램핑 방어, 0ms 레이턴시 순수 함수 결정론  
+> **적용 규칙**: LLM 환각(Hallucination) 배제, 고정소수점/클램핑 방어, LLM 비의존 저지연 순수 함수 결정론  
 > **상위 연계**: `docs/GDD.md`, `docs/MILITARY_AND_WARFARE.md`, `docs/DATA_SCHEMA.md`
 
 ---
@@ -26,7 +26,7 @@
 
 ### 1.1 하이브리드 결정론 (Deterministic Engine Principle)
 - **수치 무결성**: 자원 수급, 세수, GDP 성장, 전투 피해 및 사상자, 지지율, 외교 관계도는 **100% Kotlin 순수 함수(Pure Functions)**로 연산된다.
-- **AI 격리**: 온디바이스 SLM(Qwen 2.5 0.5B / Gemma 2 2B)은 엔진이 계산한 `NationState` 스냅샷을 읽고 오직 상황 브리핑, 배신 전문, 이벤트 대화 서술만 수행하며, 수치를 직접 변경하지 못한다.
+- **AI 격리**: 온디바이스 SLM(Gemma 4 E2B / Qwen 2.5 0.5B)은 엔진이 계산한 `NationState` 스냅샷을 읽고 오직 상황 브리핑, 배신 전문, 이벤트 대화 서술만 수행하며, 수치를 직접 변경하지 못한다.
 - **멱등성과 재현성**: 동일한 시드(Seed)와 플레이어 명령 입력 시 120턴 동안 동일한 상태 궤적을 보장한다.
 
 ### 1.2 수치 연산 및 클램핑 규약 (Numerical Sanity & Invariants)
@@ -41,8 +41,8 @@
 | **전략 자원 비축량 (`stockpile`)**| `Double` | `[0.0, 2,000,000.0]` | 결손 시 0.0 고정 후 결손율 $\theta_r$ 산출 |
 | **국고 잔고 (`money`)** | `Double` | `[-100T, 1,000T]` | 마이너스 진입 시 국채 전환, $Debt/GDP > 1.6$ 시 부도 카운트다운 |
 | **월간 GDP 성장률 (`gdp_growth`)**| `Double` | `[-0.015, 0.008]` | **수용량 제한 로지스틱 감쇄, 월간 [-1.5%, +0.8%] 클램핑** |
-| **인플레이션율 (`inflation`)** | `Double` | `[0.0, 0.25]` | 연간 0.0% ~ 25.0% 한계치 방어 |
-| **실업률 (`unemployment`)** | `Double` | `[0.015, 0.35]` | 자연실업률 3.5% 기준 1.5% ~ 35.0% 클램핑 |
+| **인플레이션율 (`inflation`)** | `Double` | `[-0.05, 0.30]` | 연간 -5.0% ~ 30.0% 한계치 방어 |
+| **실업률 (`unemployment`)** | `Double` | `[1.5, 35.0]` (퍼센트 단위) | 국가별 자연실업률 `naturalUnemployment`(기본 3.5) 기준 1.5% ~ 35.0% 클램핑 |
 | **휴전 압력 점수 (`APS`)** | `Double` | `[0.0, 100.0]` | Reaching 100.0 forces UN Armistice, 월간 축적 $\le 5.0$ 제한 |
 
 ### 1.3 월간 틱(Monthly Tick) 실행 파이프라인
@@ -107,7 +107,7 @@ $$R_{tax, t} = \text{MonthlyGDP}_t \times \tau_{eff} \times (1.0 - \text{Evasion
 
 - **유효 법정세율 ($\tau_{eff}$)**: 기준 법정세율 $\tau_{base} \in [0.15, 0.35]$.
 - **탈세 및 징세 누수율 ($\text{EvasionRate}_t$)**:
-  $$\text{EvasionRate}_t = \text{clamp}\left( 0.05 + 0.15 \times \left(1.0 - \frac{\text{Stability}_t}{100.0}\right) + 0.05 \times \text{CorruptionTier}, 0.05, 0.50 \right)$$
+  $$\text{EvasionRate}_t = \text{clamp}\left( 0.08 + 0.15 \times \left(1.0 - \frac{\text{Stability}_t}{100.0}\right) + 0.05 \times \text{CorruptionTier}, 0.05, 0.50 \right)$$
   - 안정도가 0%로 추락하면 탈세율이 50%까지 치솟아 세수의 절반이 증발한다.
 
 #### (2) 국가 채무 및 비선형 가산금리 (Sovereign Debt & Debt Service)
@@ -122,15 +122,19 @@ $$\text{CreditSpread}(x) =
 \begin{cases} 
 0.0 & \text{if } x \le 0.60 \\
 0.03 \times (x - 0.60) & \text{if } 0.60 < x \le 1.00 \\
-0.012 + 0.10 \times (x - 1.00)^2 & \text{if } x > 1.00 \quad (\text{비선형 가산금리 폭등})
+\min\left(0.18,\ 0.012 + 0.10 \times (\min(3.0, x - 1.00))^2\right) & \text{if } x > 1.00 \quad (\text{비선형 가산금리 폭등})
 \end{cases}$$
+
+- 초과분 $(x - 1.00)$은 3.0에서, 가산금리는 0.18에서 상한을 건다. $r_{sovereign\_base} = 0.035$.
 
 월간 이자 상환액:
 $$Expense_{interest, t} = \text{Debt}_{t-1} \times \frac{r_{debt, t}}{12}$$
 
-- **국가 부도(Default) 트리거**:
-  - $\text{DebtRatio}_t > 1.60$ (채무비율 160% 초과) 상태에서 국고 잔고 $Money_t < -\$100\text{B}$ 도달 시 **국가 부도 카운트다운(3턴)** 진입.
-  - 해결책: IMF 긴급 구제금융 수용 시 부채 $40\%$ 탕감 대신 안정도 $-30\%$, 3년간 GDP 성장률 상한 $0\%$ 제한. 거부 시 즉각 정권 붕괴 **게임 오버**.
+- **국가 부도(Default) 트리거** (엔진·`verify_game_balance.py` 공통 구현):
+  - $\text{DebtRatio}_t > 1.60$ 이고 국고 잔고 $Money_t \le 0$ 이면 같은 턴에 즉시 채무 재조정이 발동한다.
+  - 효과: 부채 $35\%$ 탕감($\text{Debt} \leftarrow 0.65 \times \text{Debt}$), 안정도 $-15$ (하한 10), 지지율 $-20$ (하한 10). 카운트다운이나 선택지는 없다.
+- **연구비 결제**: 기술 프로젝트의 자금 비용은 R&D 예산 항목($Expense_{R\&D}$, 세수 × R&D 비중)에서 먼저 쓰고, 그 항목을 넘는 초과분(`researchOverflow`, 예: 가속 연구)만 추가 지출로 더한다. 연구에 필요한 자원이 비축보다 모자라면 부족분을 같은 $\text{UnitCost}_r$로 사서 `researchImportExpense`로 지출에 더한다.
+- 적자는 국고 잔고로 먼저 메우고, 잔고로 못 메운 나머지만 채무로 넘어간다(필립스 곡선의 $\text{DeficitRatio}$는 이 채무 전환분만 쓴다).
 
 ---
 
@@ -142,16 +146,17 @@ $$Expense_{interest, t} = \text{Debt}_{t-1} \times \frac{r_{debt, t}}{12}$$
 $$\Delta Unemployment_t = -0.35 \times (g_{annualized, t} - g_{base}) \mathbf{- 0.05} \times (\text{Unemployment}_{t-1} - U^*)$$
 
 - $g_{annualized, t} = g_{m, t} \times 12$
-- $U^* = 0.035$ ($3.5\%$ 자연실업률)
+- $U^*$ = 국가별 `naturalUnemployment` $= 3.5 + (\text{초기 실업률} - 4.1)$ (퍼센트 단위, 4.1은 한국의 초기 실업률이라 한국은 3.5%). 실업률은 코드에서 퍼센트 단위(예: 3.5)로 다루며 아래 식의 $0.015 \sim 0.35$는 $1.5 \sim 35.0$에 해당한다.
 - 월간 실업률 갱신:
   $$\text{Unemployment}_t = \text{clamp}\left( \text{Unemployment}_{t-1} + \frac{\Delta Unemployment_t}{12}, 0.015, 0.35 \right)$$
 
 #### (2) 수정 필립스 곡선 물가 동학 (Modified Phillips Curve)
-$$\pi_t = \text{clamp}\left( \pi_{expected} - 0.25 \times (\text{Unemployment}_t - U^*) + 0.15 \times \text{DeficitRatio}_t + 0.04 \times \text{OilShockFactor}_t, 0.0, 0.25 \right)$$
+$$\pi_t = \text{clamp}\left( \pi_{expected} - 0.25 \times (\text{Unemployment}_t - U^*) + 0.15 \times \text{DeficitRatio}_t + 0.04 \times \max(\text{OilDeficitRatio}_t, \text{OilShockFactor}_t), -0.05, 0.30 \right)$$
 
-- $\text{DeficitRatio}_t = \max\left(0.0, \frac{-\Delta Money_t}{\text{MonthlyGDP}_t}\right)$
-- $\text{OilShockFactor}_t = \max\left(0.0, 1.0 - \frac{\text{OilStockpile}_t}{\max(1.0, \text{OilDemand}_t)}\right)$
-- 인플레이션율은 연 $0.0\% \sim 25.0\%$ 사이로 엄격히 관리된다.
+- $U^*$는 국가별 `naturalUnemployment`다. $\pi_{expected} = 0.025$.
+- $\text{DeficitRatio}_t = \min\left(1.0, \frac{\text{국고로 못 메워 채무로 넘어간 적자}}{\text{MonthlyGDP}_t}\right)$ (국고 잔고로 메운 적자와 흑자 달은 0)
+- $\text{OilDeficitRatio}_t = \theta_{oil}$ (§3.3, 비축이 바닥나 생긴 석유 결손율). $\text{OilShockFactor}_t$는 시나리오 일정의 외부 충격 상수로, 턴 21은 0.25, 턴 38~55는 0.35, 턴 75~85는 0.50, 턴 104는 0.20이고 그 외는 0이다.
+- 인플레이션율은 연 $-5.0\% \sim 30.0\%$ 사이로 관리된다.
 
 ---
 
@@ -162,7 +167,9 @@ $$\pi_t = \text{clamp}\left( \pi_{expected} - 0.25 \times (\text{Unemployment}_t
 ### 3.1 4대 전략 자원 월간 생산 방정식
 자원 $r \in \{\text{steel}, \text{oil}, \text{rare\_earth}, \text{electronics}\}$의 월간 생산량 $\text{Production}_{r, t}$:
 
-$$\text{Production}_{r, t} = BaseProd_r \times \left(1.0 + 0.08 \times \text{InfraLevel}\right) \times \left(1.0 + 0.05 \times \text{IndustrialTier}\right) \times \left(1.0 - 0.30 \times \text{WorkerStrikeFlag}\right)$$
+$$\text{Production}_{r, t} = BaseProd_r$$
+
+엔진은 국가별 `baseProduction` 값을 그대로 쓰며 인프라·산업 티어·파업 승수는 적용하지 않는다(이전 문서의 $(1+0.08\,Infra)(1+0.05\,IndustrialTier)(1-0.3\,Strike)$ 승수는 구현되지 않아 폐기).
 
 | 자원 | 기본 생산량 ($BaseProd_r$) 기준 | 주요 생산국 | 용도 |
 | :--- | :--- | :--- | :--- |
@@ -190,6 +197,8 @@ $$\text{Stockpile}_{r, t} = \text{clamp}\left( \text{Stockpile}_{r, t-1} \times 
 월간 전략 비축 보관 비용:
 $$Expense_{storage, t} = \sum_{r} \left( 0.005 \times \text{Stockpile}_{r, t} \times \text{UnitCost}_r \right)$$
 - $\text{UnitCost}$: 석유 \$1,200, 철강 \$800, 희토류 \$5,000, 전자 \$3,500.
+- 정책 수입량(석유·철강)은 같은 $\text{UnitCost}$로 매달 국고에서 지출한다: $Expense_{import, t} = \sum_r \text{Imports}_{r, t} \times \text{UnitCost}_r$.
+- 희토류·전자부품은 수입 정책 슬라이더가 없다. 국내 생산이 수요보다 적으면 모자란 양($\max(0, \text{Demand} - \text{Production})$)을 매달 국제시장에서 자동 수입하고 같은 단가로 국고에서 낸다. 따라서 평시에는 $\theta_{rare\_earth} = \theta_{electronics} = 0$이고, 결손은 금수 조치처럼 수입이 막힐 때만 생긴다(금수 연동은 미구현이라 현재 희토류·전자부품 결손 디버프는 사실상 발동하지 않는다). 연구가 쓰는 전자부품·희토류·철강이 비축보다 모자랄 때도 같은 단가로 사 온다.
 
 ### 3.3 자원 결손율 ($\theta_r$) 및 비대칭 디버프 매트릭스
 $\text{Stockpile}_{r, t} == 0$ 이고 $\text{NetResource}_{r, t} < 0$ 인 경우:
@@ -259,12 +268,13 @@ $$Damage_{A \to D} = 0.06 \times \frac{(CP_A)^{1.15}}{(CP_D)^{0.15} + 10.0}$$
 $$Damage_{D \to A} = 0.06 \times \frac{(CP_D)^{1.15}}{(CP_A)^{0.15} + 10.0}$$
 
 #### (2) 월간 실제 사상자(명) 연산
-$$Casualties_{def} = \text{round}\left( Damage_{A \to D} \times 8.5 \times (1.0 - 0.08 \times MedicalTier) \right)$$
-$$Casualties_{att} = \text{round}\left( Damage_{D \to A} \times 8.5 \times (1.0 - 0.08 \times MedicalTier) \right)$$
+$$Casualties_{def} = \text{round}\left( Damage_{A \to D} \times 85 \times (1.0 - 0.08 \times MedicalTier) \right)$$
+$$Casualties_{att} = \text{round}\left( Damage_{D \to A} \times 85 \times (1.0 - 0.08 \times MedicalTier) \right)$$
 
 - 10개 사단(총 $STR \approx 1,800$, $CP \approx 2,000$) 격돌 시:
   $$Damage \approx 0.06 \times \frac{2000^{1.15}}{2000^{0.15} + 10.0} \approx 0.06 \times \frac{6240}{3.14 + 10.0} \approx 28.5$$
-  $$Casualties \approx 28.5 \times 8.5 \approx 2,422\text{ 명}$$
+  $$Casualties \approx 28.5 \times 85 \approx 2,422\text{ 명}$$
+- 보급 시그모이드 $F_{supply}$는 교전 공식 안에서 양측에 한 번만 적용한다. 엔진은 보급 항이 빠진 원시 전투력에 석유 결손 감쇄 $(1 - 0.6\theta_{oil})$와 교리 상성 $M_{affinity}[자국, 적]$을 곱해 넘긴다.
 - 이로써 대규모 야전이 1턴 만에 전군 전멸로 끝나지 않고, 수개월간 지속되는 현실적 전역으로 귀결된다.
 
 ---
@@ -272,14 +282,15 @@ $$Casualties_{att} = \text{round}\left( Damage_{D \to A} \times 8.5 \times (1.0 
 ### 4.4 휴전 압력 점수 ($APS$) 및 UN 안보리 거부권 메커니즘
 전투 1~2턴 만에 $APS \ge 100$에 도달하여 전쟁이 2개월 만에 강제 종료되는 결함을 수정한다.
 
-$$APS_t = APS_{t-1} + \Delta APS_t$$
-$$\Delta APS_t = \text{clamp}\left( \left[ \frac{Casualties_{att} + Casualties_{def}}{8,000.0} + (\text{if Breakthrough } 3.0 \text{ else } 1.0) \right] \times VetoMultiplier, 0.5, 5.0 \right)$$
+$$APS_t = \min\left(100,\ APS_{t-1} + \Delta APS_t\right)$$
+$$\Delta APS_t = \text{clamp}\left( 0.0004 \times (Casualties_{att} + Casualties_{def}) + 0.25 \times WarMonths_t + 0.04 \times (100 - Stability_t),\ 0.5,\ 5.0 \right) \times VetoMultiplier$$
 
+- 평시에는 $APS_t = \max(0, APS_{t-1} - 1.5)$로 감쇠한다.
 - **안보리 상임이사국 거부권 ($VetoMultiplier$)**:
-  - 교전 당사국 중 하나가 UN 안보리 상임이사국(P5: 미국, 중국, 러시아, 영국, 프랑스)이거나 이들과 상호방위조약을 맺은 핵심 동맹국인 경우:
-    $$VetoMultiplier = 0.50 \quad (\text{휴전 압력 50% 감쇄})$$
-  - 일반 중견국 간 분쟁: $VetoMultiplier = 1.00$.
-- $APS \ge 100.0$ 도달 시 UN 강제 휴전 결의안 발동. 거부 시 매달 국가 안정도 $-15\%$p 폭락.
+  - 교전 상대(`WarTarget.targetNationId`)가 UN 안보리 상임이사국(P5: 미국, 중국, 러시아, 영국, 프랑스)인 경우 클램프된 월간 증가분에 곱한다:
+    $$VetoMultiplier = 0.50 \quad (\text{월 증가분 } 0.25 \sim 2.5)$$
+  - 그 외 분쟁: $VetoMultiplier = 1.00$. (P5의 조약 동맹국 확장은 아직 구현되지 않았다.)
+- $APS \ge 100.0$ 도달 시(또는 `forcePeace`) UN 강제 휴전 결의안이 발동해 전쟁이 즉시 끝나고 $APS$는 0으로 초기화된다. 거부 선택과 거부 시 안정도 $-15\%$p 폭락은 **미구현**이다.
 
 ---
 
@@ -289,7 +300,8 @@ $$\Delta APS_t = \text{clamp}\left( \left[ \frac{Casualties_{att} + Casualties_{
 $$\Delta PO_t = \Delta PO_{econ} + \Delta PO_{war} + \Delta PO_{scandal} - 0.05 \times (PO_{t-1} - 50.0)$$
 
 1. **경제 성과 항**:
-   $$\Delta PO_{econ} = 1.2 \times (g_{annualized, t} - 0.03) - 0.8 \times (\pi_t - 0.025) - 1.5 \times (\text{Unemployment}_t - 0.04)$$
+   $$\Delta PO_{econ} = 1.2 \times (g_{annualized, t} - g_{anchor}) - 0.8 \times (\pi_t - 0.025) - 1.5 \times (\text{Unemployment}_t - (U^* + 0.005))$$
+   - $g_{anchor} = 0.03 + (g_{base} - 0.045)$(국가 고유 추세 대비 평가), $U^*$는 국가별 `naturalUnemployment`(한국 3.5%라 기준 4.0%).
 2. **전시 상황 항**:
    $$\Delta PO_{war} = (\text{전선 돌파 시 } +4.0) + (\text{영토 상실 시 } -6.0) - 0.5 \times \text{WarMonths}$$
 
@@ -434,29 +446,29 @@ object SimulationMathEngine {
         currentUnemployment: Double,
         annualizedGrowth: Double,
         baseGrowth: Double,
-        naturalRate: Double = 0.035
+        naturalUnemployment: Double = 3.5   // 퍼센트 단위, 국가별 state.naturalUnemployment
     ): Double {
         val growthGap = annualizedGrowth - baseGrowth
-        // Corrected Sign: Negative pulls back to naturalRate!
-        val meanReversion = -0.05 * (currentUnemployment - naturalRate)
-        val deltaU = -0.35 * growthGap + meanReversion
+        // Corrected Sign: Negative pulls back to naturalUnemployment!
+        val meanReversion = -0.05 * (currentUnemployment - naturalUnemployment)
+        val deltaU = -0.35 * (growthGap * 100.0) + meanReversion
         val newU = currentUnemployment + (deltaU / 12.0)
-        return newU.coerceIn(0.015, 0.35)
+        return newU.coerceIn(1.5, 35.0)
     }
 
     // --- (3) Modified Phillips Curve Inflation ---
     fun calculateInflation(
-        expectedInflation: Double,
-        unemployment: Double,
-        monthlyDeficit: Double,
-        monthlyGdp: Double,
+        currentUnemployment: Double,        // 퍼센트 단위
+        naturalUnemployment: Double,
+        deficitRatio: Double,               // 채무로 넘어간 적자 / 월 GDP
         oilDeficitRatio: Double,
-        naturalRate: Double = 0.035
+        oilShockFactor: Double = 0.0,
+        expectedInflation: Double = 0.025
     ): Double {
-        val deficitRatio = max(0.0, monthlyDeficit / max(1.0, monthlyGdp))
-        val pi = expectedInflation - 0.25 * (unemployment - naturalRate) +
-                 0.15 * deficitRatio + 0.04 * oilDeficitRatio
-        return pi.coerceIn(0.0, 0.25)
+        val uGap = (currentUnemployment - naturalUnemployment) / 100.0
+        val pi = expectedInflation - 0.25 * uGap +
+                 0.15 * deficitRatio.coerceIn(0.0, 1.0) + 0.04 * max(oilDeficitRatio, oilShockFactor)
+        return pi.coerceIn(-0.05, 0.30)
     }
 
     // --- (4) Tax Revenue & Evasion ---
@@ -466,20 +478,13 @@ object SimulationMathEngine {
         stability: Int,
         corruptionTier: Int
     ): Double {
-        val evasion = (0.05 + 0.15 * (1.0 - stability / 100.0) + 0.05 * corruptionTier).coerceIn(0.05, 0.50)
+        val evasion = (0.08 + 0.15 * (1.0 - stability / 100.0) + 0.05 * corruptionTier).coerceIn(0.05, 0.50)
         return monthlyGdp * baseTaxRate * (1.0 - evasion)
     }
 
     // --- (5) Strategic Resource Production & Storage Expense ---
-    fun calculateResourceProduction(
-        baseProd: Double,
-        infraLevel: Int,
-        industrialTier: Int,
-        isWorkerStrike: Boolean
-    ): Double {
-        val strikeMult = if (isWorkerStrike) 0.70 else 1.0
-        return baseProd * (1.0 + 0.08 * infraLevel) * (1.0 + 0.05 * industrialTier) * strikeMult
-    }
+    // 엔진은 state.baseProduction을 그대로 쓴다 (인프라·산업 티어·파업 승수 없음, §3.1)
+    fun calculateResourceProduction(baseProd: Double): Double = baseProd
 
     fun calculateStorageCost(stockpiles: StrategicResourcePool): Double {
         val steelCost = 0.005 * stockpiles.steel * 800.0
@@ -657,14 +662,14 @@ $$D_t = \frac{CP_t + Allies_t \times 900 \times \max(0, R_t)/100}{RTI_t}$$
 
 $$p_t = \min\left(0.35,\ 0.5 \times \max(0, 1 - D_t)^{1.5}\right)$$
 
-매 턴 엔진 로컬 RNG `random.Random(20000101)`에서 **정확히 2회** 추첨한다 ($u_1$: 발생 여부, $u_2$: 유형). 분기 여부와 무관하게 추첨 횟수가 고정되므로 세 아키타입이 동일한 난수열을 공유한다 (공정한 A/B 비교, 완전 재현 가능).
+매 턴 `(20000101, turn)`으로 시드한 결정론적 난수열에서 **정확히 2회** 추첨한다 ($u_1$: 발생 여부, $u_2$: 유형). 턴마다 새 스트림이라 저장·불러오기 뒤에도 같은 결과가 나오고, 분기 여부와 무관하게 추첨 횟수가 고정되므로 아키타입이 달라도 같은 턴에는 같은 난수를 쓴다 (공정한 A/B 비교, 완전 재현 가능). `scripts/verify_game_balance.py` 하니스는 단일 `random.Random(20000101)` 스트림과 고정 무역수지 −\$1.5B를 쓴다(엔진과 구현이 다르다).
 
 $u_1 < p_t$이면 강압 이벤트 1건 발생:
 
 | $u_2$ 구간 | 이벤트 | 효과 |
 | :---: | :--- | :--- |
-| $u_2 \ge 0.80$ **AND** 동맹 > 0 **AND** 연속 공백 ≥ 12개월 | **동맹 이탈 (Alliance Abandonment)** | 동맹 수 −1, 관계도 −15, 안정도 −3, 지지율 −4 |
-| $0.45 \le u_2 < 0.80$ | **경제 강압 / 무역 제재 (Trade Extortion)** | 당월 무역수지 −\$1.5B, `crisis_shock` +0.002, 국고 조공 $\min(Money, 0.004 \times GDP)$, 안정도 −1.5 |
+| $u_2 \ge 0.80$ **AND** 동맹 > 0 **AND** 연속 공백 ≥ 12개월 | **동맹 이탈 (Alliance Abandonment)** | 동맹 수 −1, 관계도 −15, 안정도 −3, 지지율 −4. 세계 쪽에서는 이탈 1건마다 방위조약 파트너를 정확히 1곳 제거한다(관계도 최저, 동률은 이름순). 다자 조약이면 플레이어가 탈퇴하고 나머지 가맹국과 양자 조약 `<pactId>_<플레이어>_<파트너>`를 새로 맺는다 |
+| $0.45 \le u_2 < 0.80$ | **경제 강압 / 무역 제재 (Trade Extortion)** | 당월 무역수지 −(1.5/63) × 월 GDP(한국 기준 약 \$1.5B), `crisis_shock` +0.002, 국고 조공 $\min(Money, 0.004 \times GDP)$, 안정도 −1.5 |
 | 그 외 (동맹 이탈 조건 미충족 시 포함) | **국경 도발 (Border Provocation)** | 안정도 −5, 지지율 −6 |
 
 ### 10.4 안보 딜레마 (순수 군국주의 비용)

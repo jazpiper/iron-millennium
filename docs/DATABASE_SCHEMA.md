@@ -19,7 +19,7 @@
 |    - 1개 턴 진행 시 발생하는 수치 변화, AI 브리핑, 선택지 기록, 기술 연구 진척은    |
 |      Room @Transaction 하에서 단일 트랜잭션으로 커밋되어 크래시 시 상태 오염을 방지.  |
 +---------------------------------------------------------------------------------------+
-| 2. 0ms 레이턴시 비동기 스트리밍 (Reactive Flow & WAL)                                 |
+| 2. 저지연 비동기 스트리밍 (Reactive Flow & WAL)                                       |
 |    - SQLite WAL(Write-Ahead Logging) 모드를 기본 활성화하여 읽기-쓰기 락 경합 제거.   |
 |    - UI 계층(Jetpack Compose)은 Room의 Kotlin Coroutines Flow를 통해 상태를 반응형 구독.|
 +---------------------------------------------------------------------------------------+
@@ -41,11 +41,10 @@ erDiagram
     SAVE_GAMES ||--o{ TURN_HISTORIES : "records (1:N)"
     SAVE_GAMES ||--o{ TECH_PROGRESS : "tracks (1:N)"
     SAVE_GAMES ||--o{ CABINET_MINISTERS : "appoints (1:N)"
-    NATION_STATES ||--o{ CABINET_MINISTERS : "supervises (1:N)"
     HISTORICAL_EVENTS ||--o{ TURN_HISTORIES : "referenced_by (0:N)"
 
     SAVE_GAMES {
-        INTEGER slot_id PK "슬롯 ID (0: 자동저장, 1~10: 수동저장)"
+        INTEGER slot_id PK "슬롯 ID (0: 자동저장, 1~10: 수동저장, 11~13: 막 체크포인트 읽기 전용)"
         TEXT save_name "세이브 이름"
         INTEGER current_year "현재 연도 (2000~2009)"
         INTEGER current_month "현재 월 (1~12)"
@@ -61,6 +60,9 @@ erDiagram
         INTEGER created_at "생성 시각 (Unix epoch ms)"
         INTEGER updated_at "최종 갱신 시각 (Unix epoch ms)"
         TEXT screenshot_path "세이브 시점 썸네일 경로"
+        TEXT world_state_json "세계 AI 상태 JSON (nullable, v2)"
+        TEXT resolved_event_ids_json "처리 완료 이벤트 ID 배열 JSON (nullable, v2)"
+        TEXT session_extras_json "정책/연구/비밀작전·게임오버 플래그·엔진 턴 히스토리·현재 턴 위기 ID와 선택·대기 중 지시·마지막 월드 단계 등 세션 부가 상태 JSON (nullable, v2, 스키마 버전은 v3 그대로)"
     }
 
     NATION_STATES {
@@ -84,7 +86,7 @@ erDiagram
 
     CABINET_MINISTERS {
         INTEGER slot_id PK, FK "세이브 슬롯 ID"
-        TEXT nation_id PK, FK "국가 코드"
+        TEXT nation_id PK "국가 코드 (nation_states와 FK 없이 저장 시 삭제 후 재삽입으로 동기화)"
         TEXT minister_id PK "장관 고유 식별자"
         TEXT name "장관 성명"
         TEXT role "담당 부처/직책"
@@ -116,8 +118,8 @@ erDiagram
 
     HISTORICAL_EVENTS {
         TEXT event_id PK "고유 이벤트 ID (예: event_2000_01_y2k)"
-        INTEGER trigger_year "발생 연도 (2000~2009)"
-        INTEGER trigger_month "발생 월 (1~12, 0은 연중 무작위)"
+        INTEGER trigger_year "발생 연도 (2000~2009, 조건부 이벤트는 NULL)"
+        INTEGER trigger_month "발생 월 (1~12, 조건부 이벤트는 NULL)"
         TEXT target_country "대상 국가 코드 (NULL이면 전 세계/공통)"
         TEXT category "카테고리 (군사, 외교, 경제, 정치, 첩보, 사회)"
         TEXT title "위기 제목"
@@ -135,6 +137,18 @@ erDiagram
         TEXT active_projects_json "연구 진행 중인 프로젝트 목록 (진행률, 잔여월)"
         TEXT unlocked_techs_json "완료된 기술 ID 목록 (Set<String> JSON)"
         INTEGER updated_at "갱신 시각"
+    }
+
+    AI_CONTENT_REPORTS {
+        INTEGER report_id PK "자동증가 기본키"
+        INTEGER slot_id "신고 시점 슬롯 (FK 없음, 슬롯 삭제 후에도 보존)"
+        INTEGER turn_number "신고 시점 턴"
+        TEXT content_kind "WORLD_NEWS, TURN_EVALUATION, MINISTER_QUIP, COMMAND_FEEDBACK, CRISIS_TEXT, OTHER"
+        TEXT content_excerpt "신고 대상 AI 생성문 발췌 (최대 2000 코드포인트)"
+        TEXT reason "OFFENSIVE, HATEFUL, SEXUAL, VIOLENT, MISINFORMATION, REAL_PERSON, OTHER"
+        TEXT user_note "사용자 메모 (선택, 500 코드포인트로 절단)"
+        TEXT engine_mode "신고 시점 AI 엔진 모드"
+        INTEGER created_at "신고 시각 (Unix epoch ms)"
     }
 ```
 
@@ -161,7 +175,10 @@ CREATE TABLE IF NOT EXISTS save_games (
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     screenshot_path TEXT,
-    CONSTRAINT check_slot_id CHECK (slot_id >= 0 AND slot_id <= 10),
+    world_state_json TEXT,           -- v2: 세계 AI 상태 (UI 직렬화, nullable)
+    resolved_event_ids_json TEXT,    -- v2: 처리 완료 이벤트 ID 배열 (nullable)
+    session_extras_json TEXT,        -- v2: 정책/연구/비밀작전 등 세션 부가 상태 (nullable)
+    CONSTRAINT check_slot_id CHECK (slot_id >= 0 AND slot_id <= 13),
     CONSTRAINT check_year CHECK (current_year >= 2000 AND current_year <= 2009),
     CONSTRAINT check_month CHECK (current_month >= 1 AND current_month <= 12)
 );
@@ -206,8 +223,8 @@ CREATE TABLE IF NOT EXISTS cabinet_ministers (
     dissent_level INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (slot_id, nation_id, minister_id),
-    FOREIGN KEY (slot_id) REFERENCES save_games(slot_id) ON DELETE CASCADE,
-    FOREIGN KEY (slot_id, nation_id) REFERENCES nation_states(slot_id, nation_id) ON DELETE CASCADE
+    FOREIGN KEY (slot_id) REFERENCES save_games(slot_id) ON DELETE CASCADE
+    -- nation_states로의 복합 FK는 두지 않는다: 저장은 슬롯의 자식 행을 삭제 후 재삽입하므로 정합성이 보장된다.
 );
 
 CREATE INDEX IF NOT EXISTS idx_cabinet_ministers_slot_nation ON cabinet_ministers(slot_id, nation_id);
@@ -234,13 +251,14 @@ CREATE TABLE IF NOT EXISTS turn_histories (
     FOREIGN KEY (slot_id) REFERENCES save_games(slot_id) ON DELETE CASCADE
 );
 
-CREATE INDEX IF NOT EXISTS idx_turn_histories_slot_turn ON turn_histories(slot_id, turn_number DESC);
+-- v2: 슬롯당 한 턴에 히스토리 1건 (재진행 시 commitTurn이 해당 턴 이후를 삭제하고 다시 기록)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_turn_histories_slot_turn ON turn_histories(slot_id, turn_number);
 
 -- 5. 역사/돌발 위기 사전 적재 마스터 테이블 (180개 = 고정 역사 60 + 국가 고유 60 + 조건부 범용 60, docs/CONTENT_PLAN.md)
 CREATE TABLE IF NOT EXISTS historical_events (
     event_id TEXT PRIMARY KEY NOT NULL,
-    trigger_year INTEGER NOT NULL,
-    trigger_month INTEGER NOT NULL,
+    trigger_year INTEGER,            -- 조건부 범용 이벤트는 NULL
+    trigger_month INTEGER,           -- 조건부 범용 이벤트는 NULL
     target_country TEXT,
     category TEXT NOT NULL,
     title TEXT NOT NULL,
@@ -268,6 +286,21 @@ CREATE TABLE IF NOT EXISTS tech_progress (
     PRIMARY KEY (slot_id, nation_id),
     FOREIGN KEY (slot_id) REFERENCES save_games(slot_id) ON DELETE CASCADE
 );
+
+-- 7. AI 생성 콘텐츠 신고 (Google Play 생성형 AI 정책: 앱 내 신고). 슬롯 FK가 없어 슬롯 삭제 후에도 남는다.
+CREATE TABLE IF NOT EXISTS ai_content_reports (
+    report_id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    slot_id INTEGER,
+    turn_number INTEGER,
+    content_kind TEXT NOT NULL,
+    content_excerpt TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    user_note TEXT,
+    engine_mode TEXT,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_content_reports_created_at ON ai_content_reports(created_at DESC);
 ```
 
 ---
@@ -289,7 +322,7 @@ import androidx.room.PrimaryKey
 /**
  * 게임 세이브 슬롯 메타데이터 엔티티.
  *
- * @property slotId 0: 자동 저장(Autosave), 1~10: 수동 세이브 슬롯
+ * @property slotId 0: 자동 저장(Autosave), 1~10: 수동 세이브 슬롯, 11~13: 막 체크포인트(턴 37/73/105 도달 시 기록, 읽기 전용)
  * @property saveName 사용자 지정 또는 자동 부여된 세이브 명칭
  * @property currentYear 현재 연도 (2000 ~ 2009)
  * @property currentMonth 현재 월 (1 ~ 12)
@@ -359,10 +392,19 @@ data class SaveGameEntity(
     val updatedAt: Long = System.currentTimeMillis(),
 
     @ColumnInfo(name = "screenshot_path")
-    val screenshotPath: String? = null
+    val screenshotPath: String? = null,
+
+    @ColumnInfo(name = "world_state_json")
+    val worldStateJson: String? = null,
+
+    @ColumnInfo(name = "resolved_event_ids_json")
+    val resolvedEventIdsJson: String? = null,
+
+    @ColumnInfo(name = "session_extras_json")
+    val sessionExtrasJson: String? = null
 ) {
     init {
-        require(slotId in 0..10) { "Slot ID must be between 0 (Autosave) and 10" }
+        require(slotId in 0..13) { "Slot ID must be between 0 (Autosave) and 13" }
         require(currentYear in 2000..2009) { "Year must be within 2000..2009" }
         require(currentMonth in 1..12) { "Month must be within 1..12" }
         require(currentTurn in 1..120) { "Turn must be within 1..120" }
@@ -482,12 +524,6 @@ import androidx.room.Index
             parentColumns = ["slot_id"],
             childColumns = ["slot_id"],
             onDelete = ForeignKey.CASCADE
-        ),
-        ForeignKey(
-            entity = NationStateEntity::class,
-            parentColumns = ["slot_id", "nation_id"],
-            childColumns = ["slot_id", "nation_id"],
-            onDelete = ForeignKey.CASCADE
         )
     ],
     indices = [
@@ -532,7 +568,7 @@ data class CabinetMinisterEntity(
 
 ### 4.4 `TurnHistoryEntity.kt` (월간 보고서 및 결정 로그 엔티티)
 
-매 턴 AI가 생성한 브리핑과 플레이어의 결정을 영구 보존하며, 차후 턴 AI 생성 시 직전 턴 맥락(Few-shot / Evaluation) 주입에 활용됩니다.
+매 턴 AI가 생성한 브리핑과 플레이어의 결정을 영구 보존하며, 차후 턴 AI 생성 시 직전 턴 맥락(Evaluation) 주입에 활용됩니다. 주입 분량은 별도 토큰 예산이 없고, 스냅샷 `[CURRENT_STATE]`의 `Order:` 줄(≤ 30토큰, 최근 3턴 요약 1줄)이 이를 대체한다([AI_PROMPT_ENGINEERING.md §10.3](AI_PROMPT_ENGINEERING.md)). 입력 총량은 400토큰 하드 실링을 넘지 않는다.
 
 ```kotlin
 package com.ironmillennium.core.database.entity
@@ -558,7 +594,7 @@ import com.ironmillennium.core.database.model.StateModifiers
         )
     ],
     indices = [
-        Index(value = ["slot_id", "turn_number"], orders = [Index.Order.ASC, Index.Order.DESC])
+        Index(value = ["slot_id", "turn_number"], unique = true)
     ]
 )
 data class TurnHistoryEntity(
@@ -644,10 +680,10 @@ data class HistoricalEventEntity(
     val eventId: String,
 
     @ColumnInfo(name = "trigger_year")
-    val triggerYear: Int,
+    val triggerYear: Int?, // NULL일 경우 조건부 범용 이벤트
 
     @ColumnInfo(name = "trigger_month")
-    val triggerMonth: Int,
+    val triggerMonth: Int?, // NULL일 경우 조건부 범용 이벤트
 
     @ColumnInfo(name = "target_country")
     val targetCountry: String?, // NULL일 경우 전 지구적 공통 이벤트
@@ -805,6 +841,30 @@ data class SaveSlotSummary(
     val playTimeSeconds: Long,
     val updatedAt: Long,
     val screenshotPath: String?
+)
+```
+
+---
+
+### 4.7 `AiContentReportEntity.kt` (AI 생성 콘텐츠 신고)
+
+Google Play 생성형 AI 정책의 앱 내 신고를 저장한다. 슬롯 FK가 없어 세이브 슬롯을 삭제해도 남는다.
+
+```kotlin
+@Entity(
+    tableName = "ai_content_reports",
+    indices = [Index(value = ["created_at"], orders = [Index.Order.DESC], name = "idx_ai_content_reports_created_at")]
+)
+data class AiContentReportEntity(
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "report_id") val reportId: Long = 0L,
+    @ColumnInfo(name = "slot_id") val slotId: Int? = null,
+    @ColumnInfo(name = "turn_number") val turnNumber: Int? = null,
+    @ColumnInfo(name = "content_kind") val contentKind: String,
+    @ColumnInfo(name = "content_excerpt") val contentExcerpt: String,
+    @ColumnInfo(name = "reason") val reason: String,
+    @ColumnInfo(name = "user_note") val userNote: String? = null,
+    @ColumnInfo(name = "engine_mode") val engineMode: String? = null,
+    @ColumnInfo(name = "created_at") val createdAt: Long
 )
 ```
 
@@ -1106,8 +1166,9 @@ interface SaveGameDao {
 
     /**
      * 세이브 슬롯 메타데이터 삽입 또는 갱신.
+     * REPLACE는 삭제 후 삽입이라 turn_histories가 CASCADE로 지워지므로 @Upsert(UPDATE in place)를 쓴다.
      */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertSaveGame(saveGame: SaveGameEntity)
 
     /**
@@ -1463,6 +1524,7 @@ import com.ironmillennium.core.database.converter.IronMillenniumConverters
 import com.ironmillennium.core.database.dao.*
 import com.ironmillennium.core.database.entity.*
 import com.ironmillennium.core.database.migration.MIGRATION_1_2
+import com.ironmillennium.core.database.migration.MIGRATION_2_3
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -1474,9 +1536,10 @@ import kotlinx.coroutines.launch
         CabinetMinisterEntity::class,
         TurnHistoryEntity::class,
         HistoricalEventEntity::class,
-        TechProgressEntity::class
+        TechProgressEntity::class,
+        AiContentReportEntity::class
     ],
-    version = 2,
+    version = 3, // Room v3 = JDBC PRAGMA user_version 2 (§7.4). JDBC user_version 3(슬롯 CHECK 0..13)은 Room 쪽 미반영
     exportSchema = true
 )
 @TypeConverters(IronMillenniumConverters::class)
@@ -1502,8 +1565,8 @@ abstract class IronMillenniumDatabase : RoomDatabase() {
                     IronMillenniumDatabase::class.java,
                     DATABASE_NAME
                 )
-                // v1 -> v2 마이그레이션 등록
-                .addMigrations(MIGRATION_1_2)
+                // v1 -> v2 -> v3 마이그레이션 등록
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 // 1. WAL 모드 및 SQLite 최적화 PRAGMA 콜백
                 .addCallback(object : Callback() {
                     override fun onConfigure(db: SupportSQLiteDatabase) {
@@ -1566,7 +1629,7 @@ sequenceDiagram
     DB-->>Coordinator: commit()
     deactivate Coordinator
     
-    DB-->>UI: Flow<NationStateEntity> 자동 갱신 방출 (0ms 지연)
+    DB-->>UI: Flow<NationStateEntity> 자동 갱신 방출 (DB 커밋 직후)
 ```
 
 ```kotlin
@@ -1629,6 +1692,63 @@ class TurnTransitionCoordinator @Inject constructor(
 
 ---
 
+### 7.3 JDBC 저장소 쓰기 경로 (`GameStateRepository`)
+
+JVM/CLI 빌드는 `GameStateRepository`(sqlite-jdbc)가 같은 스키마를 구현한다.
+
+- **트랜잭션**: 모든 쓰기 경로는 하나의 `inTransaction` 헬퍼를 쓰며, 이미 열린 트랜잭션이 있으면 합류한다(중첩 안 함).
+- **`saveGame`**: `save_games`를 `ON CONFLICT DO UPDATE`로 갱신한 뒤(INSERT OR REPLACE 금지, CASCADE로 `turn_histories`가 지워진다) 슬롯의 `nation_states`/`cabinet_ministers`/`tech_progress`를 삭제 후 재삽입한다. 자식 레코드의 `slotId`는 `save.slotId`와 같아야 한다.
+- **`saveGameWithHistories(save, nations, cabinet, tech, historiesFromSlot)`**: 스냅샷 쓰기와 다른 슬롯의 턴 히스토리 복사(null이면 비움)를 한 트랜잭션으로 처리한다. 같은 슬롯으로의 복사는 거부한다.
+- **`commitTurn(save, nations, cabinet, tech, history)`**: 위 스냅샷 쓰기 + `turn_number >= history.turnNumber` 히스토리 삭제 + 히스토리 삽입을 한 트랜잭션으로 처리하고 `history_id`를 반환한다. 재진행 시 미래 히스토리가 남지 않는다.
+- **`HistoricalEventDao.query(year, month, targetCountry)`**: `targetCountry`가 null이면 국가 조건 없이 모든 이벤트를, 값이 있으면 전 지구 공통(`target_country IS NULL`)과 해당 국가(대소문자 무시) 이벤트를 돌려준다.
+- **`play_time_seconds`**: 저장 값은 `save.playTimeSeconds + additionalPlayTimeSeconds`다.
+- **PRAGMA**(트랜잭션 밖): `foreign_keys=ON`. 파일 DB는 추가로 `journal_mode=WAL`, `synchronous=NORMAL`, `busy_timeout=5000`.
+- **파일 DB**: `GameStateRepository.openFile(path = defaultDbPath())`. 경로는 시스템 프로퍼티 `ironmillennium.db.path`, 환경변수 `IRON_MILLENNIUM_DB`, `~/.iron-millennium/iron_millennium.db` 순으로 정한다.
+
+### 7.4 스키마 버전 (`PRAGMA user_version`)과 Room 마이그레이션
+
+JDBC 저장소는 `PRAGMA user_version`(`SCHEMA_VERSION = 3`)으로 마이그레이션하며 전 과정이 한 트랜잭션이다. `user_version`이 지원 버전보다 크면 `IllegalStateException`으로 열기를 거부한다.
+
+| user_version | 내용 |
+|---|---|
+| < 1 | 6개 기본 테이블 `CREATE TABLE IF NOT EXISTS` (버전 도입 전 DB에도 멱등) |
+| < 2 | (1) 같은 `(slot_id, turn_number)` 중복 히스토리를 `MAX(history_id)`만 남기고 삭제 (2) `uq_turn_histories_slot_turn` 유니크 인덱스 (3) `ai_content_reports` 테이블과 인덱스 (4) `save_games`에 `world_state_json`/`resolved_event_ids_json`/`session_extras_json` 컬럼(없을 때만 `ALTER TABLE`) |
+| < 3 | `save_games`를 SQLite 테이블 재생성 절차(`save_games_v3` 생성 → 복사 → `DROP` → `RENAME` → `PRAGMA foreign_key_check`)로 다시 만들어 `check_slot_id`를 0..13으로 넓힌다(막 체크포인트 슬롯 11~13). 자식 행 CASCADE 삭제를 막으려고 트랜잭션 밖에서 `foreign_keys`를 잠시 끈다. 마지막에 `user_version = 3` |
+
+Room 빌드는 v2 변경(위 `< 2` 행)을 Room 버전 2 -> 3 마이그레이션으로 옮긴다. `< 3`의 `save_games` 재생성(슬롯 CHECK 0..13)은 아래 샘플에 포함되어 있지 않으며 Room 쪽에 같은 재생성 마이그레이션이 필요하다.
+
+```kotlin
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "DELETE FROM turn_histories WHERE history_id NOT IN " +
+                "(SELECT MAX(history_id) FROM turn_histories GROUP BY slot_id, turn_number)"
+        )
+        db.execSQL("DROP INDEX IF EXISTS index_turn_histories_slot_id_turn_number")
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS index_turn_histories_slot_id_turn_number " +
+                "ON turn_histories(slot_id, turn_number)"
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS ai_content_reports (
+                report_id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                slot_id INTEGER, turn_number INTEGER,
+                content_kind TEXT NOT NULL, content_excerpt TEXT NOT NULL, reason TEXT NOT NULL,
+                user_note TEXT, engine_mode TEXT, created_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_ai_content_reports_created_at ON ai_content_reports(created_at DESC)")
+        db.execSQL("ALTER TABLE save_games ADD COLUMN world_state_json TEXT")
+        db.execSQL("ALTER TABLE save_games ADD COLUMN resolved_event_ids_json TEXT")
+        db.execSQL("ALTER TABLE save_games ADD COLUMN session_extras_json TEXT")
+    }
+}
+```
+
+---
+
 ## 8. 데이터베이스 마이그레이션 전략 (Migration Strategy)
 
 ### 8.1 마이그레이션 정책
@@ -1682,8 +1802,7 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
                 dissent_level INTEGER NOT NULL DEFAULT 0,
                 updated_at INTEGER NOT NULL,
                 PRIMARY KEY (slot_id, nation_id, minister_id),
-                FOREIGN KEY (slot_id) REFERENCES save_games(slot_id) ON DELETE CASCADE,
-                FOREIGN KEY (slot_id, nation_id) REFERENCES nation_states(slot_id, nation_id) ON DELETE CASCADE
+                FOREIGN KEY (slot_id) REFERENCES save_games(slot_id) ON DELETE CASCADE
             )
         """.trimIndent())
 
@@ -1940,6 +2059,6 @@ object DatabaseSeeder {
 
 본 Room SQLite 스키마 명세서는 `Iron Millennium`의 핵심 엔진 요구사항(`docs/DATA_SCHEMA.md`), 테크 트리 규칙(`docs/TECH_TREE.md`), 시스템 아키텍처(`docs/ARCHITECTURE.md`)를 100% 포괄하도록 설계되었습니다.
 
-1. **AI 내러티브와의 결합성**: `historical_events` 테이블을 통해 온디바이스 SLM의 환각(Hallucination) 시 즉각 0ms Fallback이 가능하며, `turn_histories` 테이블을 통해 프롬프트 토큰 제한 내에서 가장 정밀한 이전 턴 피드백을 주입할 수 있습니다.
+1. **AI 내러티브와의 결합성**: `historical_events` 테이블을 통해 온디바이스 SLM의 환각(Hallucination) 시 즉각 Fallback이 가능하며, `turn_histories` 테이블을 통해 프롬프트 토큰 제한 내에서 이전 턴 피드백을 주입할 수 있습니다(주입 분량은 스냅샷 `Order:` 줄 한도 ≤ 30토큰 안에서만, §4.4).
 2. **원자적 안전성**: `TurnTransitionCoordinator`를 통해 단 한 번의 프레임 드랍이나 데이터 손상 없이 2000~2009년 10년의 대장정을 안전하게 기록합니다.
 3. **사용자 주도권**: 클라우드 의존성 없는 100% 로컬 저장 및 표준 JSON/GZIP 번들 내보내기 프로토콜을 통해 완전한 개인정보 보호와 세이브 데이터 소유권을 플레이어에게 보장합니다.

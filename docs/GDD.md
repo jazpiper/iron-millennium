@@ -24,7 +24,7 @@
 |                                    Iron Millennium 3대 설계 원칙                                    |
 +------------------------------------+----------------------------------+----------------------------+
 | 1. 수학적 결정론 (Deterministic)   | 2. 반응형 AI GM (Reactive SLM)   | 3. 잔혹한 대가 (Trade-Off) |
-| 수치 연산은 100% Kotlin 순수 함수  | Qwen 2.5 / Gemma 2 로컬 구동     | 일방적 이득을 주는 선택지  |
+| 수치 연산은 100% Kotlin 순수 함수  | Gemma 4 / Qwen 2.5 로컬 구동     | 일방적 이득을 주는 선택지  |
 | 자원, GDP, 사상자, 전투 피해의     | GBNF 문법 제약 하에 기밀 브리핑  | 완전 배제. 총 vs 버터,     |
 | 환각(Hallucination) 원천 차단      | 배신 전문, 블랙스완 위기 연출   | 채무 vs 긴축의 잔혹한 양자택일 |
 +------------------------------------+----------------------------------+----------------------------+
@@ -331,13 +331,13 @@ Iron Millennium의 전체 아키텍처와 상세 규격은 상호 참조되는 1
 | 문서명 | 역할 및 핵심 스펙 |
 | :--- | :--- |
 | **[GDD.md](GDD.md)** | 전체 게임 철학, 120턴 4막 구조, 핵심 딜레마 및 최종 결산 명세 (본 문서) |
-| **[ARCHITECTURE.md](ARCHITECTURE.md)** | 100% 무료/오프라인 하이브리드 엔진, NDK C++ llama.cpp, 0ms 선행 큐 토폴로지 |
+| **[ARCHITECTURE.md](ARCHITECTURE.md)** | 무료/오프라인 하이브리드 엔진(모델 최초 다운로드 1회 제외), NDK C++ llama.cpp·LiteRT-LM, 단일 분기 선행 생성 큐 토폴로지 |
 | **[DATA_SCHEMA.md](DATA_SCHEMA.md)** | `NationState`, `TurnNarrativeReport` JSON Schema Draft-07 계약 |
 | **[SIMULATION_FORMULAS.md](SIMULATION_FORMULAS.md)** | 거시경제 수식, 오쿤/필립스 곡선, 란체스터 전투 지수, 억지력 및 강압 외교 수식 |
 | **[TECH_TREE.md](TECH_TREE.md)** | 2000년대 4대 분야 44개 기술 계통도 (120턴 18~25개 상한 페이싱) |
 | **[AI_PROMPT_ENGINEERING.md](AI_PROMPT_ENGINEERING.md)** | <400 토큰 초경량 시스템 프롬프트, 5대 AI 페르소나, GBNF 문법, 명령 해석기 |
 | **[UI_UX_SPEC.md](UI_UX_SPEC.md)** | 지하 벙커 상황실 CRT 디자인 시스템, 16:9 정찰 배너, 감쇄 플래시, 절차적 SFX |
-| **[ONDEVICE_RUNTIME_SPEC.md](ONDEVICE_RUNTIME_SPEC.md)** | Android NDK llama.cpp C++ 브릿지, GBNF 문법 강제, 메모리/발열 거버넌스 |
+| **[ONDEVICE_RUNTIME_SPEC.md](ONDEVICE_RUNTIME_SPEC.md)** | Android NDK llama.cpp C++ 브릿지, LiteRT-LM(Gemma 4 E2B), GBNF 문법 강제, 메모리/발열 거버넌스, Play 모델 배포 |
 | **[DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)** | Room SQLite 엔티티, DAO, 원자적 1턴 트랜잭션, 180개 이벤트 시딩 |
 | **[MILITARY_AND_WARFARE.md](MILITARY_AND_WARFARE.md)** | 12대 군사 유닛 아키타입, 5단계 전투 라이프사이클, 5대 전구 위기 |
 | **[HISTORICAL_SCENARIOS_2003_2009.md](HISTORICAL_SCENARIOS_2003_2009.md)** | 2~4막 120턴 캘린더 일치 역사/대체역사 40대 시나리오 및 나비효과 |

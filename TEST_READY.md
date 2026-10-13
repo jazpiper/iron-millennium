@@ -1,7 +1,7 @@
 # Iron Millennium: Standalone Game Balance Verification Engine (`TEST_READY.md`)
 
 > **Verification Suite**: Standalone Deterministic Simulation & Balance Harness  
-> **Script Path**: `/home/ubuntu/iron-millennium/scripts/verify_game_balance.py`  
+> **Script Path**: `scripts/verify_game_balance.py` (repo root relative)  
 > **Engine Target**: Android Native Kotlin (`:core:engine`) & Zero-Cost Offline Mathematics  
 > **Session Scope**: 120 Monthly Ticks (Turn 1: 2000.01 ~ Turn 120: 2009.12)  
 > **Execution Status**: **VERIFIED — ALL 3 ARCHETYPES PASSED ALL ASSERTIONS (120/120 TURNS, EXIT CODE 0)**
@@ -19,7 +19,7 @@ In accordance with requirement **R4** of `ORIGINAL_REQUEST.md` and Milestone **M
 Run the simulation verification engine directly from the project root:
 
 ```bash
-python3 /home/ubuntu/iron-millennium/scripts/verify_game_balance.py
+python3 scripts/verify_game_balance.py
 ```
 
 ### Expected Output Summary
@@ -70,7 +70,7 @@ The verification engine implements the authoritative equations codified in `spec
 
 4. **Progressive Sovereign Debt & Credit Spread (§2.2)**:
    - Quadratic credit spread above 100% debt-to-GDP with emergency debt restructuring safeguards:
-     $$\text{Spread}(x) = \begin{cases} 0.0 & x \le 0.60 \\ 0.03 \times (x - 0.60) & 0.60 < x \le 1.00 \\ 0.012 + 0.10 \times (x - 1.00)^2 & x > 1.00 \end{cases}$$
+     $$\text{Spread}(x) = \begin{cases} 0.0 & x \le 0.60 \\ 0.03 \times (x - 0.60) & 0.60 < x \le 1.00 \\ \min\left(0.18,\ 0.012 + 0.10 \times (\min(3.0,\ x - 1.00))^2\right) & x > 1.00 \end{cases}$$
 
 5. **Normalized Lanchester Combat & Armistice Pressure (§8.3)**:
    - Sigmoid logistics factor: $F_{supply}(S) = \frac{1}{1 + e^{-0.08(S - 45)}}$
@@ -93,7 +93,7 @@ The verification engine implements the authoritative equations codified in `spec
 9. **External Pressure & Deterrence Model** (`docs/SIMULATION_FORMULAS.md` §10):
    - Rival Threat Index: $RTI_t = 7500 \times (1 + 0.004(t-1)) \times M_{crisis}(t)$
    - Deterrence ratio: $D_t = \frac{CP_t + Allies_t \times 900 \times R_t/100}{RTI_t}$
-   - Coercion probability: $p_t = \min(0.35,\ 0.5 \times \max(0, 1-D_t)^{1.5})$, drawn from a fixed-seed `random.Random(20000101)` (exactly 2 draws/turn → identical stream for all archetypes).
+   - Coercion probability: $p_t = \min(0.35,\ 0.5 \times \max(0, 1-D_t)^{1.5})$, drawn from a fixed-seed `random.Random(20000101)` (exactly 2 draws/turn → identical stream for all archetypes; the Kotlin engine instead seeds a fresh `(20000101, turn)` stream each turn and scales extortion to 1.5/63 of monthly GDP).
    - Events: Border provocation (stability −5, opinion −6), Trade extortion (trade −\$1.5B, GDP drag +0.2%p, tribute 0.4% GDP), Alliance abandonment (after ≥12-month gap: ally −1, relations −15).
    - Security dilemma (pure-militarism cost): $D > 1.5$ erodes relations by up to −0.5/mo.
    - Scorecard: military readiness/tech terms scaled by $\text{clamp}(\overline{D}, 0, 1)$.

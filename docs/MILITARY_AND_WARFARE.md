@@ -179,8 +179,8 @@ $$Damage_{A \to D} = 0.06 \times \frac{(CP_A)^{1.15}}{(CP_D)^{0.15} + 10.0}$$
 $$Damage_{D \to A} = 0.06 \times \frac{(CP_D)^{1.15}}{(CP_A)^{0.15} + 10.0}$$
 
 #### (4) 정규화 사상자(명) 연산
-$$Casualties_{def} = \text{round}\left( Damage_{A \to D} \times 8.5 \times (1.0 - 0.08 \times MedicalTier_D) \right)$$
-$$Casualties_{att} = \text{round}\left( Damage_{D \to A} \times 8.5 \times (1.0 - 0.08 \times MedicalTier_A) \right)$$
+$$Casualties_{def} = \text{round}\left( Damage_{A \to D} \times 85 \times (1.0 - 0.08 \times MedicalTier_D) \right)$$
+$$Casualties_{att} = \text{round}\left( Damage_{D \to A} \times 85 \times (1.0 - 0.08 \times MedicalTier_A) \right)$$
 - 10개 사단 교전 시 월간 사상자는 **$2,000 \sim 8,000$명**으로 수렴하여 전역이 수개월간 지속되는 하드코어 현실성을 보장한다.
 
 ---
@@ -213,14 +213,15 @@ $$\text{Ratio} = \frac{Damage_{A \to D}}{Damage_{D \to A} + 0.01}$$
 #### (2) 재조정된 휴전 압력 점수 ($APS$) 및 UN 안보리 거부권
 전투가 2개월 만에 강제 종료되는 결함을 막기 위해 $APS$ 증가 속도를 재조정하고 안보리 거부권(Veto) 메커니즘을 적용한다.
 
-$$\Delta APS_t = \text{clamp}\left( \left[ \frac{Casualties_{att} + Casualties_{def}}{8,000.0} + (\text{if Breakthrough } 3.0 \text{ else } 1.0) \right] \times VetoMultiplier, 0.5, 5.0 \right)$$
+$$\Delta APS_t = \text{clamp}\left( 0.0004 \times (Casualties_{att} + Casualties_{def}) + 0.25 \times WarMonths_t + 0.04 \times (100 - Stability_t),\ 0.5,\ 5.0 \right) \times VetoMultiplier$$
 $$APS_t = \text{clamp}(APS_{t-1} + \Delta APS_t, 0.0, 100.0)$$
 
+- 위 식은 `:core:engine`과 `scripts/verify_game_balance.py`가 공통으로 쓰는 구현이다. 평시에는 매달 $-1.5$씩 감쇠한다.
 - **안보리 상임이사국(P5) 거부권 ($VetoMultiplier$)**:
-  - 교전 당사국 중 미국, 중국, 러시아, 영국, 프랑스 또는 그 핵심 조약 동맹국이 포함된 경우:
-    $$VetoMultiplier = 0.50 \quad (\text{휴전 압력 50% 감쇄})$$
+  - 교전 상대가 미국, 중국, 러시아, 영국, 프랑스인 경우 클램프된 월 증가분에 곱한다 (조약 동맹국 확장은 미구현):
+    $$VetoMultiplier = 0.50 \quad (\text{월 증가분 } 0.25 \sim 2.5)$$
   - 이로써 대규모 전쟁도 6~12개월간 충분한 전략적 목표를 달성할 수 있는 전역 기간이 확보된다.
-- **$APS \ge 100.0$ 도달 시**: UN 안보리 강제 정전 결의안 발동. 거부 시 매달 국가 안정도 $-15\%$p 폭락 및 국제 무역 전면 제재.
+- **$APS \ge 100.0$ 도달 시**(또는 `forcePeace`): UN 안보리 강제 정전 결의안이 발동해 전쟁이 즉시 끝나고 $APS$는 0으로 초기화된다. 플레이어가 결의안을 거부하는 선택은 없고, 거부 시 안정도 $-15\%$p·무역 제재는 **미구현**이다(P5 동맹국 확장과 같이 후속 과제).
 
 ---
 
@@ -495,4 +496,4 @@ object MilitarySimulationEngine {
 1. **전선 고착 기습 보너스**:
    - 전선이 3턴 이상 이동하지 않고 고착될 경우, '전격 기동' 또는 '스텔스 타격' 교리를 선포한 진영에 **+35% 관통력 보너스**를 부여하여 참호전을 강제 분쇄한다.
 2. **외교적 정전 데드라인**:
-   - $APS$가 100에 도달하기 전이라도 교착 상태가 12개월 이상 지속되면 국제사회의 현 국경선 기준 강제 휴전 협정이 발동된다.
+   - $APS$가 100에 도달하기 전이라도 교착 상태가 12개월 이상 지속되면 국제사회의 현 국경선 기준 강제 휴전 협정이 발동된다(엔진은 `forcePeace` 플래그만 받으며 12개월 교착 판정은 미구현).
