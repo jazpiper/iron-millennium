@@ -77,6 +77,8 @@ object SimulationConstants {
     const val TRUCE_RIVAL_RELATION = 0.0
     // A war ends at once below this stability: an Act 4 war on KOR's financial-crisis trough otherwise collapses the regime.
     const val FORCED_ARMISTICE_STABILITY = 30.0
+    // A rival only declares above this: the 5-point gap keeps a regime hovering near 30 from flipping war on and off.
+    const val WAR_DECLARATION_MIN_STABILITY = 35.0
     // §9.7 coercion damping ramps 0.5 → 1.0 over stability 25..35; the old cliff at 30 doubled coercion for +1 stability.
     const val COERCION_DAMPING_FLOOR = 0.5
     const val COERCION_DAMPING_LOW_STABILITY = 25.0

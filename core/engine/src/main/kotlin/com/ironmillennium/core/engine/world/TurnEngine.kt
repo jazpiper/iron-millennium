@@ -142,8 +142,8 @@ class TurnEngine(
             world.playerWarCrisisTurns + 1
         } else 0
         if (crisisTurns < SimulationConstants.WAR_CRISIS_TURNS) return withCounter(crisisTurns) to null
-        // The forced-armistice rule would end the war next turn, so a regime near collapse stays in the standoff.
-        if (playerEngine.state.stability < SimulationConstants.FORCED_ARMISTICE_STABILITY) return withCounter(crisisTurns) to null
+        // A regime near the forced-armistice line stays in the standoff; the gap above that line avoids an on/off edge.
+        if (playerEngine.state.stability < SimulationConstants.WAR_DECLARATION_MIN_STABILITY) return withCounter(crisisTurns) to null
 
         // Predicted gain from the rival's view: its strength over the player's deterrent, clamp((Ratio − 1) / 2, −1, 1).
         val ratio = 1.0 / snapshot.deterrenceRatio.coerceAtLeast(0.01)

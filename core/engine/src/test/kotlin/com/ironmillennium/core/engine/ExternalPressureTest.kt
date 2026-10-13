@@ -87,6 +87,20 @@ class ExternalPressureTest {
     }
 
     @Test
+    fun `no declaration while the player hovers between the armistice line and the declaration floor`() {
+        val engine = crisisEngine(NationId.KOR, NationId.CHN)
+        engine.playerEngine.state.apply { stability = 30.5; publicOpinion = 30.5 }
+        repeat(8) {
+            val declared = engine.step(policy).declaredWar
+            if (declared != null) {
+                assertTrue(engine.playerEngine.state.stability >= SimulationConstants.WAR_DECLARATION_MIN_STABILITY)
+                return
+            }
+            assertTrue(engine.worldState.playerWarCrisisTurns >= 1)
+        }
+    }
+
+    @Test
     fun `nuclear deterrence keeps the crisis a standoff`() {
         val engine = crisisEngine(NationId.USA, NationId.RUS)
         assertTrue((1..6).all { engine.step(policy).declaredWar == null })
