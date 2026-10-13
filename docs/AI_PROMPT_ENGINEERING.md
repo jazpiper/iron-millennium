@@ -12,7 +12,7 @@
 ## 1. 개요 및 온디바이스 SLM 구동 철학 (Executive Overview & Philosophy)
 
 ### 1.1 모바일 온디바이스 SLM의 물리적 한계와 극복 전략
-*Iron Millennium*은 외부 클라우드 API 호출 및 서버 비용이 전혀 없는 **온디바이스 대전략 시뮬레이션(Grand Strategy Game)**입니다. 모델 최초 다운로드 1회를 제외하면 게임플레이는 100% 오프라인입니다([ONDEVICE_RUNTIME_SPEC.md §9](ONDEVICE_RUNTIME_SPEC.md)). 스마트폰 AP(CPU/GPU/NPU)에서 구동되는 0.5B~2B 소형 언어 모델(SLM)은 저전력·저메모리 환경에서 다음과 같은 물리적 제약에 직면합니다:
+*Iron Millennium*은 외부 클라우드 API 호출 및 서버 비용이 전혀 없는 **온디바이스 대전략 시뮬레이션(Grand Strategy Game)**입니다. 온디바이스 모델은 선택 사항(설정에서 고를 때만 1회 다운로드)이며 게임플레이는 100% 오프라인입니다([ONDEVICE_RUNTIME_SPEC.md §9](ONDEVICE_RUNTIME_SPEC.md)). 스마트폰 AP(CPU/GPU/NPU)에서 구동되는 0.5B~2B 소형 언어 모델(SLM)은 저전력·저메모리 환경에서 다음과 같은 물리적 제약에 직면합니다:
 
 1. **엄격한 토큰 예산 (Hard Token Ceiling < 400 Tokens)**:
    - 컨텍스트 길이가 증가할수록 KV 캐시 메모리 점유율과 Time-To-First-Token(TTFT) 프리필 지연시간이 급증합니다.

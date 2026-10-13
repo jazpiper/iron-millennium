@@ -333,7 +333,7 @@ Iron Millennium의 전체 아키텍처와 상세 규격은 상호 참조되는 1
 | 문서명 | 역할 및 핵심 스펙 |
 | :--- | :--- |
 | **[GDD.md](GDD.md)** | 전체 게임 철학, 120턴 4막 구조, 핵심 딜레마 및 최종 결산 명세 (본 문서) |
-| **[ARCHITECTURE.md](ARCHITECTURE.md)** | 무료/오프라인 하이브리드 엔진(모델 최초 다운로드 1회 제외), NDK C++ llama.cpp·LiteRT-LM, 단일 분기 선행 생성 큐 토폴로지 |
+| **[ARCHITECTURE.md](ARCHITECTURE.md)** | 무료/오프라인 하이브리드 엔진(온디바이스 모델은 선택 사항, 기본은 템플릿), NDK C++ llama.cpp·LiteRT-LM, 단일 분기 선행 생성 큐 토폴로지 |
 | **[DATA_SCHEMA.md](DATA_SCHEMA.md)** | `NationState`, `TurnNarrativeReport` JSON Schema Draft-07 계약 |
 | **[SIMULATION_FORMULAS.md](SIMULATION_FORMULAS.md)** | 거시경제 수식, 오쿤/필립스 곡선, 란체스터 전투 지수, 억지력 및 강압 외교 수식 |
 | **[TECH_TREE.md](TECH_TREE.md)** | 2000년대 4대 분야 44개 기술 계통도 (120턴 18~25개 상한 페이싱) |
