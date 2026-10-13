@@ -21,6 +21,10 @@ object BalanceMetrics {
     const val PINNED_STABILITY = 99.5
     const val UNEMPLOYMENT_FLOOR = 1.5
     const val GROWTH_CAP_EXEMPT = "CHN"
+    /** Nations importing at least this share of their T1 oil demand count as import-dependent. */
+    const val OIL_IMPORT_DEPENDENT_SHARE = 0.5
+    /** Months with an oil-shock import cut (IronMillenniumEngine step A). */
+    val OIL_SHOCK_TURNS: Set<Int> = setOf(21, 104) + (38..55) + (75..85)
     private val ACT_TARGETS = listOf(1 to (60.0..75.0), 2 to (55.0..72.0), 3 to (50.0..70.0), 4 to (40.0..65.0))
 
     fun actOf(turn: Int): Int = when {
@@ -130,6 +134,26 @@ object BalanceMetrics {
         else kor.map { y -> (2003..2006).map { y.getValue(it) }.average() }.average().let {
             MetricResult("KOR 2003-06 average growth", "${f1(it * 100)}%", "<= 6%", it <= 0.06)
         }
+
+        // A nation counts when the median of its runs has an oil-shortage turn inside a shock window.
+        val dependent = nations.filter { n -> median(byNation.getValue(n).map { it.oilImportShare }) >= OIL_IMPORT_DEPENDENT_SHARE }
+        val shortInShock = dependent.filter { n ->
+            median(byNation.getValue(n).map { r -> r.rows.count { it.turn in OIL_SHOCK_TURNS && it.oilDeficit > 0.0 }.toDouble() }) >= 1.0
+        }
+        out += if (rows.none { it.turn in OIL_SHOCK_TURNS }) {
+            MetricResult("Import-dependent nations with oil shortage in shock windows", "n/a", ">= 3", null)
+        } else {
+            MetricResult(
+                "Import-dependent nations with oil shortage in shock windows",
+                "${shortInShock.size} of ${dependent.size} (${shortInShock.joinToString(",")})", ">= 3", shortInShock.size >= 3
+            )
+        }
+        val calmShortage = runs.associateWith { r -> r.rows.count { it.turn !in OIL_SHOCK_TURNS && it.oilDeficit > 0.0 } }
+        val worstCalm = calmShortage.maxBy { it.value }
+        out += MetricResult(
+            "Max oil-shortage turns outside shock windows per run",
+            "${worstCalm.value} (${worstCalm.key.nation} seed ${worstCalm.key.seed})", "<= 6", worstCalm.value <= 6
+        )
 
         val tense = pct(runs.count { r -> r.rows.any { it.defcon <= 3 } }, runs.size)
         out += MetricResult("Runs with DEFCON <= 3 at least once", "${f1(tense)}%", ">= 50%", tense >= 50.0)

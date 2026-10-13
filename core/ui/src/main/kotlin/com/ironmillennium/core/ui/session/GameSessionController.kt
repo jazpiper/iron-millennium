@@ -85,6 +85,10 @@ class GameSessionController(
     var activePolicy: PolicyControls = DefaultPolicy.BASE
         private set
 
+    /** True until the player sets an import target: each step then re-plans imports from current demand. */
+    var importsFollowDemand: Boolean = true
+        private set
+
     /** Active war target (if wartime combat is ongoing). */
     var activeWarTarget: WarTarget? = null
 
@@ -189,6 +193,7 @@ class GameSessionController(
         identity = NationIdentity.of(iso, resolvedNationName, nationDef)
 
         activePolicy = DefaultPolicy.forEngine(newEngine)
+        importsFollowDemand = true
         activeWarTarget = null
         research.restore(crashProgram = false)
         projects.clear()
@@ -364,6 +369,7 @@ class GameSessionController(
         steelImport: Double = activePolicy.steelImportTarget,
         doctrine: TacticalDoctrine = activePolicy.targetDoctrine
     ) {
+        if (oilImport != activePolicy.oilImportTarget || steelImport != activePolicy.steelImportTarget) importsFollowDemand = false
         activePolicy = activePolicy.copy(
             defenseShare = defenseShare,
             infraShare = infraShare,
@@ -441,6 +447,7 @@ class GameSessionController(
         afterBillingHook?.invoke()
 
         research.sync(engine)
+        if (importsFollowDemand) activePolicy = DefaultPolicy.withDemandImports(activePolicy, state)
         val result = turnEngine.step(activePolicy, pendingOrders, activeWarTarget)
         pendingOrders = PlayerOrders()
         lastWorldPhase = result.worldPhaseResult
@@ -724,6 +731,7 @@ class GameSessionController(
         projects.restore(loaded.activeProjects, loaded.completedProjectIds, extras?.commandProjectSequence ?: 0)
         crisis.restore(loaded.save.eventFlags, loaded.resolvedEventIds, current)
         activePolicy = extras?.policy ?: DefaultPolicy.BASE
+        importsFollowDemand = extras?.importsFollowDemand ?: true
         activeWarTarget = extras?.warTarget
         research.restore(extras?.crashProgramActive ?: false)
         covert.restore(extras?.covertOps.orEmpty())
@@ -769,6 +777,7 @@ class GameSessionController(
             extras = SessionExtras(
                 gameSeed = gameSeed,
                 policy = activePolicy,
+                importsFollowDemand = importsFollowDemand,
                 warTarget = activeWarTarget,
                 stats = SessionStats(
                     directivesIssued = session.totalDirectivesIssued,

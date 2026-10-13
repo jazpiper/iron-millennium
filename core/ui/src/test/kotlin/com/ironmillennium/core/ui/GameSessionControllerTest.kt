@@ -8,6 +8,7 @@ import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.ui.model.WarRoomScreenView
+import com.ironmillennium.core.ui.session.DefaultPolicy
 import com.ironmillennium.core.ui.session.GameSessionController
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
@@ -226,6 +227,27 @@ class GameSessionControllerTest {
         assertEquals(0.35, controller.activePolicy.defenseShare)
         assertEquals(0.25, controller.activePolicy.infraShare)
         assertEquals(0.35, controller.commandState.value.policy.defenseShare)
+    }
+
+    @Test
+    fun defaultImportsAreReplannedEachTurnUntilThePlayerSetsOne() {
+        controller.engine.state.stockpiles["oil"] = 0.0
+        val expected = DefaultPolicy.withDemandImports(controller.activePolicy, controller.engine.state).oilImportTarget
+        assertTrue(expected > controller.activePolicy.oilImportTarget, "an empty reserve raises the planned import")
+        controller.advanceTurn()
+        assertEquals(expected, controller.activePolicy.oilImportTarget, 1e-9)
+
+        controller.updatePolicy(oilImport = 10.0)
+        assertFalse(controller.importsFollowDemand)
+        controller.advanceTurn()
+        assertEquals(10.0, controller.activePolicy.oilImportTarget)
+
+        assertTrue(controller.saveSession(3, "imports"))
+        controller.startSession("KOR", "대한민국", "김대중")
+        assertTrue(controller.importsFollowDemand)
+        assertTrue(controller.loadSession(3))
+        assertFalse(controller.importsFollowDemand, "a player-set import survives save/load")
+        assertEquals(10.0, controller.activePolicy.oilImportTarget)
     }
 
     @Test

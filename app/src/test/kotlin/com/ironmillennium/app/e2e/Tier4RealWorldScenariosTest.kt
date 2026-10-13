@@ -27,22 +27,21 @@ class Tier4RealWorldScenariosTest {
             val initialGdp = state.gdp
             val engine = IronMillenniumEngine(state)
 
-            // Imports sized to each nation's demand like the game default (a flat 150 left JPN in permanent oil shortage).
-            val defaults = DefaultPolicy.forEngine(engine)
+            // Imports re-planned from each nation's demand every month like the game default (a flat 150 left JPN in permanent oil shortage).
             val policy = PolicyControls(
                 defenseShare = 0.22,
                 infraShare = 0.22,
                 rdShare = 0.18,
                 socialShare = 0.24,
                 targetDoctrine = TacticalDoctrine.MANEUVER,
-                oilImportTarget = defaults.oilImportTarget,
-                steelImportTarget = defaults.steelImportTarget
+                oilImportTarget = 0.0,
+                steelImportTarget = 0.0
             )
 
             var lastAps = 0.0
 
             for (turn in 1..120) {
-                val snapshot = engine.step(policy)
+                val snapshot = engine.step(DefaultPolicy.withDemandImports(policy, engine.state))
 
                 // [A1] Strictly Positive GDP
                 assertTrue(snapshot.gdp > 0.0, "$iso Turn $turn: GDP must be strictly positive")

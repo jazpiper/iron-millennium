@@ -23,7 +23,8 @@ class BalanceCalibrationTest {
         private val ACT_BANDS = mapOf(1 to 60.0..75.0, 2 to 55.0..72.0, 3 to 50.0..70.0, 4 to 40.0..65.0)
         private const val TOLERANCE = 2.0
 
-        // Same act split and opening budget as the app harness (BalanceMetrics.actOf, DefaultPolicy.forEngine).
+        // Same act split and budget shares as the app harness (BalanceMetrics.actOf, DefaultPolicy); imports stay at T1 net
+        // demand here, while the app re-plans them monthly (BALANCE_PLAN T1).
         private fun actOf(turn: Int): Int = when {
             turn <= 36 -> 1
             turn <= 72 -> 2

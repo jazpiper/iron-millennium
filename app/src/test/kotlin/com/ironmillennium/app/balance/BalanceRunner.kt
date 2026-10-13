@@ -8,7 +8,9 @@ import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.StepBreakdown
 import com.ironmillennium.core.ui.audio.NoOpAudioEngineService
 import com.ironmillennium.core.ui.model.CrisisChoiceState
+import com.ironmillennium.core.ui.session.DefaultPolicy
 import com.ironmillennium.core.ui.session.GameSessionController
+import kotlin.math.max
 
 /** How the headless player answers crises: the normal first-affordable choice, or the most stability-hostile one. */
 enum class AutoPlayerMode { AUTO, WORST_STABILITY;
@@ -57,7 +59,9 @@ data class RunResult(
     val rows: List<TurnRow>,
     val grade: String,
     val score: Double,
-    val subScores: Map<String, Double>
+    val subScores: Map<String, Double>,
+    /** Share of the T1 oil demand not covered by domestic production. */
+    val oilImportShare: Double = 1.0
 )
 
 /** Plays one headless campaign with the same steps as TurnDriver.playthrough and records turns in [from]..[to]. */
@@ -70,6 +74,9 @@ object BalanceRunner {
         )
         try {
             controller.startSession(nation, null, null, seed)
+            val start = controller.engine.state
+            val oilDemand = DefaultPolicy.oilDemand(start)
+            val oilImportShare = max(0.0, oilDemand - start.baseProduction.getOrDefault("oil", 0.0)) / max(1.0, oilDemand)
             val rows = ArrayList<TurnRow>()
             for (t in 1..to) {
                 if (controller.sessionState.value.isGameOver) break
@@ -77,7 +84,7 @@ object BalanceRunner {
                 if (t >= from) rows += row
             }
             val card = controller.sessionState.value.finalScorecard ?: controller.engine.getEndingScorecard()
-            return RunResult(nation, seed, rows, card.grade.name, card.totalScore, card.subScores)
+            return RunResult(nation, seed, rows, card.grade.name, card.totalScore, card.subScores, oilImportShare)
         } finally {
             controller.close()
             repo.close()
