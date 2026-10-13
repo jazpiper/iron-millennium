@@ -18,7 +18,7 @@ class BalanceReportTest {
     private fun config(): BalanceConfig {
         val nations = prop("nations")?.takeIf { !it.equals("all", ignoreCase = true) }?.split(",")?.map { it.trim().uppercase() }
             ?: NationStateFactory.listPlayableNations().map { it.id.uppercase() }
-        val seeds = prop("seeds")?.split(",")?.map { it.trim().toLong() } ?: listOf(1L, 7L, 42L, 99L, 2026L)
+        val seeds = prop("seeds")?.split(",")?.map { it.trim().toLong() } ?: listOf(1L, 7L, 42L, 99L, 2026L, 3L, 13L, 256L, 777L, 1234L)
         return BalanceConfig(
             nations, seeds, prop("from")?.toInt() ?: 1, prop("to")?.toInt() ?: 120,
             AutoPlayerMode.parse(prop("mode") ?: "auto")

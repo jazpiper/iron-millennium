@@ -75,6 +75,22 @@ class BalanceMetricsTest {
     }
 
     @Test
+    fun seedVarianceJudgesScoreStdevAndOffModalGradeShare() {
+        fun seeded(nation: String, seed: Long, score: Double, grade: String) =
+            RunResult(nation, seed, (1..12).map { row(it) }, grade, score, mapOf("economy" to 100.0))
+        // KOR: scores 650/700/750 (population sd 40.8), one B among A's; USA: fixed 700/B. Median sd = 20.4, off-modal 1 of 6.
+        val runs = listOf(seeded("KOR", 1, 650.0, "A"), seeded("KOR", 2, 700.0, "A"), seeded("KOR", 3, 750.0, "B")) +
+            (1L..3L).map { seeded("USA", it, 700.0, "B") }
+        val byName = BalanceMetrics.evaluate(runs).associateBy { it.name }
+        assertEquals(true, byName.getValue("Per-nation total-score stdev across seeds (median)").pass)
+        assertEquals(true, byName.getValue("Runs off their nation's most common grade").pass)
+        assertTrue(byName.getValue("Nations whose grade differs across seeds").value.startsWith("1 of 2 KOR"))
+
+        val single = BalanceMetrics.evaluate(listOf(seeded("KOR", 1, 650.0, "A"))).associateBy { it.name }
+        assertEquals(null, single.getValue("Per-nation total-score stdev across seeds (median)").pass)
+    }
+
+    @Test
     fun csvHasOneLinePerTurnPlusHeader() {
         val csv = BalanceMetrics.renderCsv(run((1..3).map { row(it) })).trim().lines()
         assertEquals(4, csv.size)
