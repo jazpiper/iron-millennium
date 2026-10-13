@@ -45,6 +45,9 @@ data class PromptStateSnapshot(
 
 enum class PruneStage { WORLD_RECORDS, DOSSIER, PLAYER_ORDER, DIPLOMACY, HARD_TRUNCATE }
 
+/** Selects the stable prefix: the 2000-2010 campaign or the alternate-history extended reign (T121+). */
+enum class PromptEra { CAMPAIGN, EXTENDED }
+
 /** [tokens] is measured on the final parts; [overBudget] means the ceiling held even after every stage. */
 data class BuiltPrompt(
     val parts: PromptParts,
@@ -71,18 +74,38 @@ Each choice: realistic stab/money/PP trade-off.
 Tone: tense intelligence dossier; orders cause side effects.
 No real living persons by name in narration."""
 
+    /** [BASE_SYSTEM_PROMPT] for the post-campaign reign (T121+); the person rule also bans post-2010 events (≤120 tokens). */
+    const val EXTENDED_SYSTEM_PROMPT: String = """Iron Millennium GM (2010+, alternate history). Write in Korean.
+Narrate only; never change state numbers.
+Output minified turn_report JSON: 1 crisis, exactly 3 choices, max 2 actions.
+Each choice: realistic stab/money/PP trade-off.
+Tone: tense intelligence dossier; orders cause side effects.
+Never name real persons or reference real post-2010 events."""
+
     private const val BLACK_SWAN_DEBT_TO_GDP = 1.30
     private const val BLACK_SWAN_FOREX_BILLIONS = 10.0
     private const val BLACK_SWAN_STABILITY = 28
 
-    fun build(state: PromptStateSnapshot, world: PromptWorld?, persona: AiPersona, counter: TokenCounter): BuiltPrompt {
+    fun basePrompt(era: PromptEra): String = when (era) {
+        PromptEra.CAMPAIGN -> BASE_SYSTEM_PROMPT
+        PromptEra.EXTENDED -> EXTENDED_SYSTEM_PROMPT
+    }
+
+    fun build(
+        state: PromptStateSnapshot,
+        world: PromptWorld?,
+        persona: AiPersona,
+        counter: TokenCounter,
+        era: PromptEra = PromptEra.CAMPAIGN
+    ): BuiltPrompt {
+        val base = basePrompt(era)
         var activeState = state
         var records = world?.records.orEmpty().take(WORLD_MAX_RECORDS)
         var worldDossier = world?.dossier
         val pruned = mutableListOf<PruneStage>()
 
         fun assemble(): PromptParts = PromptParts(
-            stablePrefix = BASE_SYSTEM_PROMPT,
+            stablePrefix = base,
             dynamicSuffix = persona.promptModifier + "\n\n" +
                 formatStateSnapshot(activeState, records, worldDossier, world?.gravityTag, counter)
         )

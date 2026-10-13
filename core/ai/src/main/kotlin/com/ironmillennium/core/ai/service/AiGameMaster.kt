@@ -16,14 +16,17 @@ import com.ironmillennium.core.ai.model.TurnNarrativeReport
 import com.ironmillennium.core.ai.parser.CommandParseOutcome
 import com.ironmillennium.core.ai.parser.JsonGuardFallbackParser
 import com.ironmillennium.core.ai.parser.ModifierBounds
+import com.ironmillennium.core.ai.parser.NarrativeReportValidator
 import com.ironmillennium.core.ai.persona.PersonaMetrics
 import com.ironmillennium.core.ai.persona.PersonaOrchestrator
 import com.ironmillennium.core.ai.pregen.Briefing
 import com.ironmillennium.core.ai.pregen.Candidate
 import com.ironmillennium.core.ai.pregen.EnqueueResult
+import com.ironmillennium.core.ai.pregen.MissReason
 import com.ironmillennium.core.ai.pregen.SpeculativePreGenQueue
 import com.ironmillennium.core.ai.prompt.BuiltPrompt
 import com.ironmillennium.core.ai.prompt.EngineWorldDigest
+import com.ironmillennium.core.ai.prompt.PromptEra
 import com.ironmillennium.core.ai.prompt.PromptStateSnapshot
 import com.ironmillennium.core.ai.prompt.SystemPromptBuilder
 import com.ironmillennium.core.ai.prompt.WorldDigestMapper
@@ -54,7 +57,7 @@ class AiGameMaster private constructor(
     scope: CoroutineScope,
     private val ownedDispatcher: ExecutorCoroutineDispatcher?,
     initialPersona: AiPersona,
-    fallbackProvider: (turn: Int, choiceId: String) -> TurnNarrativeReport,
+    private val fallbackProvider: (turn: Int, choiceId: String) -> TurnNarrativeReport,
     private val bounds: ModifierBounds
 ) : AutoCloseable {
 
@@ -95,6 +98,19 @@ class AiGameMaster private constructor(
             preGenQueue.profile = SamplingProfiles.turnReport(value)
         }
 
+    /** Stable-prefix era (single writer: the session). A change drops every briefing pre-generated on the old prefix. */
+    @Volatile
+    var promptEra: PromptEra = PromptEra.CAMPAIGN
+        set(value) {
+            if (field == value) return
+            field = value
+            preGenQueue.invalidate()
+        }
+
+    /** Real-person names model text must not contain; a hit falls back to the template ([MissReason.DENIED_NAME]). */
+    @Volatile
+    var deniedNames: Set<String> = emptySet()
+
     fun adaptPersona(metrics: PersonaMetrics): AiPersona {
         val selected = PersonaOrchestrator.selectPersona(metrics)
         activePersona = selected
@@ -126,12 +142,16 @@ class AiGameMaster private constructor(
 
     /** Measured with [TokenCounter.HEURISTIC]: the engine is owned by the inference thread and must not be called from here. */
     fun buildTurnPrompt(state: PromptStateSnapshot, digest: EngineWorldDigest? = null): BuiltPrompt =
-        SystemPromptBuilder.build(state, digest?.let(WorldDigestMapper::toPromptWorld), activePersona, TokenCounter.HEURISTIC)
+        SystemPromptBuilder.build(state, digest?.let(WorldDigestMapper::toPromptWorld), activePersona, TokenCounter.HEURISTIC, promptEra)
 
     fun speculate(turn: Int, candidates: List<Candidate>): EnqueueResult = preGenQueue.beginSpeculation(turn, candidates)
 
-    /** Non-suspending; a miss yields a deterministic fallback with its [com.ironmillennium.core.ai.pregen.MissReason]. */
-    fun briefing(turn: Int, candidate: Candidate): Briefing = preGenQueue.acquire(turn, candidate)
+    /** Non-suspending; a miss yields a deterministic fallback with its [MissReason]. */
+    fun briefing(turn: Int, candidate: Candidate): Briefing {
+        val briefing = preGenQueue.acquire(turn, candidate)
+        if (briefing !is Briefing.Generated || NarrativeReportValidator.deniedName(briefing.report, deniedNames) == null) return briefing
+        return Briefing.Fallback(fallbackProvider(turn, candidate.choiceId), MissReason.DENIED_NAME)
+    }
 
     /**
      * Deterministic filter first; undecided commands go to the model on the FOREGROUND lane.
@@ -176,7 +196,11 @@ class AiGameMaster private constructor(
                 else -> return RealismFilter.deferredResult()
             }
             return when (val outcome = JsonGuardFallbackParser.parseCommand(done.text, bounds, techTier, strictOnly)) {
-                is CommandParseOutcome.Parsed -> outcome.result
+                is CommandParseOutcome.Parsed -> outcome.result.takeIf { r ->
+                    NarrativeReportValidator.deniedName(
+                        listOfNotNull(r.ministerTitle, r.officialReport, r.projectConversion?.projectName), deniedNames
+                    ) == null
+                } ?: RealismFilter.deferredResult()
                 is CommandParseOutcome.Unusable -> RealismFilter.deferredResult()
             }
         } catch (e: CancellationException) {

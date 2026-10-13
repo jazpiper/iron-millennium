@@ -40,6 +40,19 @@ Tone: tense intelligence dossier; orders cause side effects.
 No real living persons by name in narration.
 ```
 
+**연장 구간 프롬프트 (T121~, 119 토큰).** 120턴 뒤 "계속 통치"를 고르면 같은 자리에 `EXTENDED_SYSTEM_PROMPT`가 들어간다([EXTENDED_RULE_PLAN.md §3.5](plans/EXTENDED_RULE_PLAN.md)). 첫 줄의 연대와 마지막 줄만 다르고 나머지 규칙은 같다. 마지막 줄은 기존 실존 인물 규칙에 2010년 이후 실제 사건 금지를 합쳐 한 줄로 만들었다(두 줄로 나누면 130토큰이라 고정 프리픽스 상한 120을 넘는다).
+
+```text
+Iron Millennium GM (2010+, alternate history). Write in Korean.
+Narrate only; never change state numbers.
+Output minified turn_report JSON: 1 crisis, exactly 3 choices, max 2 actions.
+Each choice: realistic stab/money/PP trade-off.
+Tone: tense intelligence dossier; orders cause side effects.
+Never name real persons or reference real post-2010 events.
+```
+
+프롬프트는 세션 단계로 고른다(`PromptEra`, `AiGameMaster.promptEra`). 값이 실제로 바뀔 때만 선행 생성 큐를 무효화하므로 프리픽스는 단계 전환 때 한 번만 다시 채워진다. 선행 생성 캐시 키의 `promptHash`가 고정 프리픽스까지 해시하므로 옛 프리픽스로 만든 결과는 다시 쓰이지 않는다(§10.2).
+
 > **컴팩트 턴 리포트 스키마 (출력 400 토큰 캡)**: 위기 1건 + 선택지 정확히 3개, `suggested_actions` 최대 2개, 공백·줄바꿈 없는 minified JSON, 서술 필드(`world_news`, `previous_turn_evaluation`, `betrayal_alert`)를 앞에 두어 생성 즉시 스트리밍할 수 있게 합니다. 하드 캡은 `n_predict = 400`(열 상태 MODERATE 이상에서는 300)이며, 자유 명령 응답은 160 토큰입니다. 캡에 걸려 끊긴 출력은 §8 복구 파서가 처리합니다.
 
 ### 2.2 초압축 국가 상태 스냅샷 양식 (`[STATE]`, 약 139 Tokens)
@@ -63,15 +76,15 @@ Order:"대북 4대 경협 합의 추진 및 금강산 육로관광 협의"
 
 | 구성 요소 | 기존 v1.0.0 명세 | 오버홀 v2.0.0 명세 | 절감율 | 시스템 영향 및 모바일 혜택 |
 | :--- | :--- | :--- | :--- | :--- |
-| **시스템 프롬프트** (1번 블록, 고정 프리픽스) | 411 토큰 | **110 토큰** | **-73.2%** | 프롬프트 프리필 시간 단축, KV 캐시 프리픽스 재사용 |
+| **시스템 프롬프트** (1번 블록, 고정 프리픽스) | 411 토큰 | **110 토큰** (연장 구간 119) | **-73.2%** | 프롬프트 프리필 시간 단축, KV 캐시 프리픽스 재사용 |
 | **동적 퍼스널리티 시드** (2번 블록) | 미지원 (0 토큰) | **30~36 토큰** (상한 40) | 신규 추가 | 개성 부여 및 내각 갈등 톤앤매너 제어 |
 | **압축 상태 스냅샷** (`Order:` 3턴 요약 포함) | 262 토큰 | **약 139 토큰** (상한 150) | **-47.0%** | 핵심 거시경제/군사 지표 압축 |
-| **고정 입력 소계** | **673 토큰** | **279~285 토큰** | **-58%** | 가변 슬롯과 여유분 확보 |
+| **고정 입력 소계** | **673 토큰** | **279~285 토큰** (연장 구간 288~294) | **-58%** | 가변 슬롯과 여유분 확보 |
 | **가변 슬롯** (`[BLACK_SWAN]` 6 + `[DOSSIER]` 17 + `[GRAVITY]` 7 + `[WORLD]` ≤ 25) | — | **최대 약 55 토큰** | — | 조건 충족 시에만 주입 |
-| **총 입력 토큰 (Total Input)** | **673 토큰** | **최악 339 토큰, ≤ 400 (하드 실링)** | — | 입력 상한은 400 하나로 통일 |
+| **총 입력 토큰 (Total Input)** | **673 토큰** | **최악 339 토큰** (연장 구간 348, T599 표기 350), **≤ 400 (하드 실링)** | — | 입력 상한은 400 하나로 통일 |
 
 > **토큰 예산 운용 정책**:  
-> 입력 하드 실링은 **400 토큰** 하나입니다(이전 문서의 374/389는 폐기). 위 수치는 숫자·구두점을 1자 = 1토큰으로 세는 보수적 추정기(`TokenCounter.HEURISTIC`) 기준이며 `PromptBudgetTest`가 모든 퍼스널리티와 최악 조합에서 400 이하임을 검증합니다. 가변 슬롯 배분은 [WORLD_AI_DIPLOMACY_INTEL.md §4.3](WORLD_AI_DIPLOMACY_INTEL.md)을 따릅니다. 턴 프롬프트(`buildTurnPrompt`)의 토큰 수는 엔진을 거치지 않고 항상 `TokenCounter.HEURISTIC`으로 세며, 400을 넘으면 `SystemPromptBuilder`가 `[WORLD]` 레코드 → `[DOSSIER]` → `Order:` 문구 → 외교 목록(3개, 이후 1개) → 하드 잘라내기 순으로 줄입니다. `[BLACK_SWAN]`과 `[GRAVITY]` 태그는 제거하지 않습니다.
+> 입력 하드 실링은 **400 토큰** 하나입니다(이전 문서의 374/389는 폐기). 위 수치는 숫자·구두점을 1자 = 1토큰으로 세는 보수적 추정기(`TokenCounter.HEURISTIC`) 기준이며 `PromptBudgetTest`가 두 프롬프트(캠페인·연장 구간) 각각에 대해 모든 퍼스널리티와 최악 조합에서 400 이하임을 검증합니다. 가변 슬롯 배분은 [WORLD_AI_DIPLOMACY_INTEL.md §4.3](WORLD_AI_DIPLOMACY_INTEL.md)을 따릅니다. 턴 프롬프트(`buildTurnPrompt`)의 토큰 수는 엔진을 거치지 않고 항상 `TokenCounter.HEURISTIC`으로 세며, 400을 넘으면 `SystemPromptBuilder`가 `[WORLD]` 레코드 → `[DOSSIER]` → `Order:` 문구 → 외교 목록(3개, 이후 1개) → 하드 잘라내기 순으로 줄입니다. `[BLACK_SWAN]`과 `[GRAVITY]` 태그는 제거하지 않습니다.
 
 ---
 
@@ -645,7 +658,8 @@ APPROVED_DIRECT | ADAPTED_PROJECT | REJECTED_IMPOSSIBLE | COUNTER_EFFECT | POLIC
 ### 10.2 백그라운드 프리제너레이션 큐 (히트 즉시 / 미스 템플릿 폴백 프로토콜)
 플레이어가 1개 턴에서 의사결정을 내리는 45~75초 동안 모바일 AP의 유휴 시간을 이용해 차기 턴 리포트를 선행 추론합니다. "0ms 체감" 대신 **히트 → 즉시 렌더링, 미스 → 대기 없이 템플릿 브리핑(`Briefing.Fallback`, 사유 `MissReason`)**을 보증합니다. 상세 구현은 [ONDEVICE_RUNTIME_SPEC.md §4, §6.4](ONDEVICE_RUNTIME_SPEC.md)입니다.
 - **단일 분기 선행 생성**: 세션은 가장 유력한 다음 분기 1건(첫 번째로 감당 가능한 선택지, 없으면 돈이 덜 드는 선택지)만 큐에 넣는다. 큐 자체는 후보 최대 8건을 하나씩 순서대로 돌릴 수 있다. 시작 시점은 턴 시작 시 1회(`beginSpeculation`)이며 debounce는 없다.
-- **캐시 키와 무효화**: 키는 `(generation, turn, choiceId, promptHash)`. 프롬프트가 달라지면 히트하지 않고(`STALE`), `invalidate()`는 generation을 올려 대기·진행 중인 작업과 오래된 결과를 버린다. 입력이 400 토큰을 넘는 프롬프트는 모델에 보내지 않고 `OVER_BUDGET`으로 처리한다.
+- **캐시 키와 무효화**: 키는 `(generation, turn, choiceId, promptHash)`. 프롬프트가 달라지면 히트하지 않고(`STALE`), `invalidate()`는 generation을 올려 대기·진행 중인 작업과 오래된 결과를 버린다. 입력이 400 토큰을 넘는 프롬프트는 모델에 보내지 않고 `OVER_BUDGET`으로 처리한다. `promptEra`가 바뀌면 `AiGameMaster`가 `invalidate()`를 부른다. 선행 생성은 연장 구간(T121~)에서도 매 턴 돈다.
+- **실존 지도자 차단 (연장 구간)**: 세션이 `LeaderProfileCatalog`의 실존 지도자 이름(한글·로마자)에서 현재 재임 중인 지도자와 플레이어 지도자를 뺀 목록을 `AiGameMaster.deniedNames`로 넘긴다. 생성된 브리핑 본문에 이 이름이 있으면 템플릿 브리핑으로 대체하고(`DENIED_NAME`), 자유 명령 응답이면 보류 결과로 바꾼다. 공백과 대소문자는 무시하고 비교한다.
 - **엔진 단일 소유자**: `InferenceScheduler`가 엔진을 소유하며 선행 생성(SPECULATIVE)과 명령 응답(FOREGROUND)을 직렬화한다. 명령은 실행 중인 선행 생성을 선점하고, 선점된 작업은 취소되지 않고 다시 대기한다. 병렬 추론은 하지 않는다.
 - **히트**: 턴 종료 시 캐시에서 즉시 인출해 렌더링한다.
 - **미스**: `acquire`는 엔진을 건드리지 않고 템플릿 브리핑으로 대체한다. 라이브 생성 경로는 없다.

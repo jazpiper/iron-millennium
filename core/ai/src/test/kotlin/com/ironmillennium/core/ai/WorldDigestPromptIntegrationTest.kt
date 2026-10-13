@@ -123,7 +123,7 @@ class WorldDigestPromptIntegrationTest {
     @Test
     @DisplayName("A ceiling the cascade cannot meet is reported as overBudget instead of silently exceeded")
     fun testOverBudgetFlag() {
-        val built = SystemPromptBuilder.build(PromptStateSnapshot(), null, AiPersona.SATIRICAL_CYNIC) { 1_000 }
+        val built = SystemPromptBuilder.build(PromptStateSnapshot(), null, AiPersona.SATIRICAL_CYNIC, counter = { 1_000 })
         assertTrue(built.overBudget)
         assertEquals(2_000, built.tokens)
         assertTrue(PruneStage.HARD_TRUNCATE in built.pruned)

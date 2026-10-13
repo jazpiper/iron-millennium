@@ -36,6 +36,25 @@ object NarrativeReportValidator {
         return report.copy(activeCrises = listOfNotNull(crisis?.let { normalize(it, bounds) }))
     }
 
+    /** First of [denied] named anywhere in the report's text, ignoring case and whitespace; null if none. */
+    fun deniedName(report: TurnNarrativeReport, denied: Set<String>): String? {
+        if (denied.isEmpty()) return null
+        val texts = listOfNotNull(report.worldNews, report.previousTurnEvaluation, report.betrayalAlert) +
+            report.activeCrises.flatMap { c ->
+                listOf(c.title, c.description) + c.choices.flatMap { listOfNotNull(it.label, it.expectedImpact, it.ministerQuip) }
+            } +
+            report.suggestedActions.map { it.actionText }
+        return deniedName(texts, denied)
+    }
+
+    fun deniedName(texts: List<String>, denied: Set<String>): String? {
+        if (denied.isEmpty()) return null
+        val haystack = texts.joinToString("\u0000") { squash(it) }
+        return denied.firstOrNull { name -> squash(name).let { it.isNotEmpty() && haystack.contains(it) } }
+    }
+
+    private fun squash(text: String): String = text.filterNot(Char::isWhitespace).lowercase()
+
     fun firstValidCrisis(report: TurnNarrativeReport): ActiveCrisis? =
         report.activeCrises.firstOrNull { crisis ->
             crisis.choices.size in 3..4 && crisis.choices.map { it.choiceId }.toSet().size == crisis.choices.size
