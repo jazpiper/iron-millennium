@@ -30,7 +30,29 @@ object BalanceMetrics {
     const val MIN_SEEDS_FOR_VARIANCE = 3
     val SEED_SCORE_STDEV_TARGET = 20.0..40.0
     val OFF_MODAL_GRADE_TARGET = 10.0..30.0
-    private val ACT_TARGETS = listOf(1 to (60.0..75.0), 2 to (55.0..72.0), 3 to (50.0..70.0), 4 to (40.0..65.0))
+
+    /** Targets that a difficulty moves by design (BALANCE_PLAN §3 difficulty table); everything else is NORMAL's. */
+    data class DifficultyTargets(
+        val acts: List<Pair<Int, ClosedFloatingPointRange<Double>>>,
+        val minRunRange: Double,
+        /** Growth bounds for the 2009-recession and slow-year metrics. */
+        val recessionGrowth: Double,
+        val slowYearGrowth: Double,
+        val seedScoreStdev: ClosedFloatingPointRange<Double>
+    )
+
+    private val NORMAL_TARGETS = DifficultyTargets(
+        acts = listOf(1 to (60.0..75.0), 2 to (55.0..72.0), 3 to (50.0..70.0), 4 to (40.0..65.0)),
+        minRunRange = 20.0, recessionGrowth = 0.0, slowYearGrowth = 0.015, seedScoreStdev = SEED_SCORE_STDEV_TARGET
+    )
+
+    fun targetsFor(difficulty: Difficulty): DifficultyTargets = when (difficulty) {
+        Difficulty.NORMAL -> NORMAL_TARGETS
+        // Shocks x0.7 lift 2009 growth by about 2pp and narrow the trough; crisis harm x0.6 narrows the seed spread.
+        Difficulty.EASY -> NORMAL_TARGETS.copy(minRunRange = 15.0, recessionGrowth = 0.02, slowYearGrowth = 0.035, seedScoreStdev = 15.0..40.0)
+        // Crisis harm x1.4 and earlier shocks x1.3 lower every Act's floor by 5; the deeper GFC (x1.15) lowers Act 4's by 10.
+        Difficulty.HARD -> NORMAL_TARGETS.copy(acts = listOf(1 to (55.0..75.0), 2 to (50.0..72.0), 3 to (45.0..70.0), 4 to (30.0..65.0)))
+    }
 
     fun actOf(turn: Int): Int = when {
         turn <= 36 -> 1
@@ -84,15 +106,16 @@ object BalanceMetrics {
         return spans
     }
 
-    /** EASY/HARD replace only the collapse and grade targets (BALANCE_PLAN §3 difficulty table); the rest stay NORMAL's. */
+    /** EASY/HARD replace the collapse, grade and [targetsFor] targets (BALANCE_PLAN §3 difficulty table); the rest stay NORMAL's. */
     fun evaluate(runs: List<RunResult>, mode: AutoPlayerMode = AutoPlayerMode.AUTO, difficulty: Difficulty = Difficulty.NORMAL): List<MetricResult> {
         val out = ArrayList<MetricResult>()
         val rows = runs.flatMap { it.rows }
         val nations = runs.map { it.nation }.distinct()
         val byNation = runs.groupBy { it.nation }
+        val targets = targetsFor(difficulty)
         fun pct(count: Int, total: Int) = if (total == 0) 0.0 else 100.0 * count / total
 
-        for ((act, range) in ACT_TARGETS) {
+        for ((act, range) in targets.acts) {
             val stab = rows.filter { actOf(it.turn) == act }.map { it.stability }
             out += if (stab.isEmpty()) MetricResult("Act $act median stability", "n/a", fmtRange(range), null)
             else median(stab).let { MetricResult("Act $act median stability", f1(it), fmtRange(range), it in range) }
@@ -104,10 +127,11 @@ object BalanceMetrics {
         out += MetricResult("Turns with opinion clamped", "${f1(clamped)}%", "<= 5%", clamped <= 5.0)
 
         val ranges = runs.map { r -> r.rows.maxOf { it.stability } - r.rows.minOf { it.stability } }
-        val narrow = ranges.count { it < 20.0 }
+        val minRange = targets.minRunRange.toInt()
+        val narrow = ranges.count { it < targets.minRunRange }
         out += MetricResult(
-            "Per-run stability range (min / median)", "${f1(ranges.min())} / ${f1(median(ranges))}, $narrow of ${runs.size} runs < 20",
-            "every run >= 20", narrow == 0
+            "Per-run stability range (min / median)", "${f1(ranges.min())} / ${f1(median(ranges))}, $narrow of ${runs.size} runs < $minRange",
+            "every run >= $minRange", narrow == 0
         )
 
         val lowest = runs.minBy { r -> r.rows.minOf { it.stability } }
@@ -142,17 +166,19 @@ object BalanceMetrics {
             byNation.getValue(nation).mapNotNull { pick(annual.getValue(it)) }.takeIf { it.isNotEmpty() }?.let { median(it) }
 
         val g2009 = nations.mapNotNull { n -> nationValue(n) { it[2009] }?.let { n to it } }
-        out += if (g2009.isEmpty()) MetricResult("Nations with 2009 growth <= 0%", "n/a", ">= 60% of nations", null)
-        else g2009.count { it.second <= 0.0 }.let { k ->
-            MetricResult("Nations with 2009 growth <= 0%", "$k of ${g2009.size}", ">= 60% of nations", k >= 0.6 * g2009.size)
+        val recessionName = "Nations with 2009 growth <= ${growthLabel(targets.recessionGrowth)}%"
+        out += if (g2009.isEmpty()) MetricResult(recessionName, "n/a", ">= 60% of nations", null)
+        else g2009.count { it.second <= targets.recessionGrowth }.let { k ->
+            MetricResult(recessionName, "$k of ${g2009.size}", ">= 60% of nations", k >= 0.6 * g2009.size)
         }
 
         // Plan section 3 lets China stay on the growth cap, so CHN is shown but not judged here.
         val worst = nations.filter { it != GROWTH_CAP_EXEMPT }.mapNotNull { n -> nationValue(n) { years -> years.values.minOrNull() }?.let { n to it } }
         val exemptNote = if (GROWTH_CAP_EXEMPT in nations) " ($GROWTH_CAP_EXEMPT exempt)" else ""
-        out += if (worst.isEmpty()) MetricResult("Nations with a year of growth <= 1.5%$exemptNote", "n/a", "every nation", null)
-        else worst.count { it.second <= 0.015 }.let { k ->
-            MetricResult("Nations with a year of growth <= 1.5%$exemptNote", "$k of ${worst.size}", "every nation", k == worst.size)
+        val slowName = "Nations with a year of growth <= ${growthLabel(targets.slowYearGrowth)}%$exemptNote"
+        out += if (worst.isEmpty()) MetricResult(slowName, "n/a", "every nation", null)
+        else worst.count { it.second <= targets.slowYearGrowth }.let { k ->
+            MetricResult(slowName, "$k of ${worst.size}", "every nation", k == worst.size)
         }
 
         val kor = byNation["KOR"].orEmpty().map { annual.getValue(it) }.filter { y -> (2003..2006).all { it in y } }
@@ -241,7 +267,7 @@ object BalanceMetrics {
             val perNation = nations.map { n -> byNation.getValue(n).map { it.subScores.getValue(key) }.average() }
             out += MetricResult("Sub-score '$key' stdev across nations", f1(stdev(perNation)), "> 10", stdev(perNation) > 10.0)
         }
-        out += seedVariance(byNation)
+        out += seedVariance(byNation, targets.seedScoreStdev)
         return out
     }
 
@@ -251,11 +277,11 @@ object BalanceMetrics {
      * "Occasionally one grade apart" is judged as the share of runs off their nation's most common grade; the count of
      * nations with any differing grade only grows with the seed count, so it is shown but not judged.
      */
-    private fun seedVariance(byNation: Map<String, List<RunResult>>): List<MetricResult> {
+    private fun seedVariance(byNation: Map<String, List<RunResult>>, stdevTarget: ClosedFloatingPointRange<Double>): List<MetricResult> {
         val multi = byNation.filterValues { group -> group.map { it.seed }.distinct().size >= MIN_SEEDS_FOR_VARIANCE }
         if (multi.isEmpty()) {
             return listOf(
-                MetricResult("Per-nation total-score stdev across seeds (median)", "n/a", fmtRange(SEED_SCORE_STDEV_TARGET), null),
+                MetricResult("Per-nation total-score stdev across seeds (median)", "n/a", fmtRange(stdevTarget), null),
                 MetricResult("Runs off their nation's most common grade", "n/a", fmtRange(OFF_MODAL_GRADE_TARGET) + "%", null)
             )
         }
@@ -270,7 +296,7 @@ object BalanceMetrics {
             MetricResult(
                 "Per-nation total-score stdev across seeds (median)",
                 "${f1(medianSd)} (min ${f1(sds.values.min())}, max ${f1(sds.values.max())})",
-                fmtRange(SEED_SCORE_STDEV_TARGET), medianSd in SEED_SCORE_STDEV_TARGET
+                fmtRange(stdevTarget), medianSd in stdevTarget
             ),
             MetricResult(
                 "Per-nation score half-range (max-min)/2 across seeds (median)", f1(median(halfRanges.values.toList())), "-", null, info = true
@@ -365,6 +391,8 @@ object BalanceMetrics {
 
     private fun fmtRange(r: ClosedFloatingPointRange<Double>) = "${r.start.toInt()}-${r.endInclusive.toInt()}"
     private fun f1(v: Double) = String.format(Locale.US, "%.1f", v)
+    // 0.0 -> "0", 0.015 -> "1.5": keeps the NORMAL metric names unchanged.
+    private fun growthLabel(v: Double) = f1(v * 100).removeSuffix(".0")
     // "+ 0.0" turns -0.0 into 0.0 so the CSV never prints "-0.000".
     private fun d(v: Double, digits: Int) = String.format(Locale.US, "%.${digits}f", v + 0.0)
     private fun signed(v: Double) = String.format(Locale.US, "%+.1f", v)
