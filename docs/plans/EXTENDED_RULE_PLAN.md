@@ -1,0 +1,160 @@
+# 연장 통치 모드 계획 (A안: 120턴 이후 계속 플레이)
+
+작성 2026-10-13 · 상태: 계획 · 선행 조건: [BALANCE_PLAN.md](BALANCE_PLAN.md) B0~B5 완료
+
+## 1. 목표와 범위
+
+본 캠페인(2000.01~2009.12, 120턴)은 그대로 둔다. 120턴을 마치면 지금처럼 결과 보고서가 나오고, 플레이어가 원하면 같은 세계를 이어서 통치한다. 2010년 이후는 실제 역사가 아니라 **대체 역사**다. 역사 이벤트·실존 지도자 없이 조건부 이벤트, 절차형 위기, 월드 AI, LLM 서사로 굴러간다.
+
+- 공식 등급은 120턴 시점에 확정하고 이후 바뀌지 않는다. 연장 모드는 별도 기록만 남긴다.
+- 턴 상한은 두지 않는다. 다만 성능·저장 크기 검증은 T600(50년)까지 한다.
+- 2010년대 실제 역사 시나리오는 이 문서 범위가 아니다(§9 B안 DLC).
+
+밸런스 계획이 먼저 끝나야 하는 이유: 지금은 모든 국가가 24~36턴 안에 안정도 100%에 붙고 GDP가 직선으로 오른다. 이 상태로 턴만 늘리면 의미 없는 턴이 늘어날 뿐이다.
+
+## 2. 지금 120턴에 묶여 있는 곳
+
+| 구분 | 위치 | 121턴부터 생기는 문제 |
+|---|---|---|
+| 종료 판정 | `GameSessionController.kt:61` `MAX_TURNS`, `:400` `campaignOver` | 120턴에서 무조건 게임 종료 |
+| 저장 클램프 | `SaveSlotService.kt:227-229` `coerceIn(2000,2009)`, `coerceIn(1,120)` | T121 저장이 조용히 T120/2009로 기록됨 |
+| DB 검증 | `DatabaseModels.kt:69-71` `require(year in 2000..2009)`, `require(turn in 1..120)` / `Schema.kt:88,156` CHECK `year ≤ 2009` | 121턴 저장 시 예외 |
+| 자동 저장 이름 | `GameSessionController.kt:726` `coerceAtMost(2009)` | 연도 표기 고정 |
+| CLI | `CliArgs.kt:28,52` `--turns` 1..120 | 헤드리스 연장 검증 불가 |
+| UI 하드코딩 | `DashboardPresenter.kt:58`, `SessionState.kt:24`, `DashboardState.kt:12`, `ScorecardRenderer.kt:26`, `Main.kt:341,413` | "N/120" 표기 |
+| 지도자 | `LeaderProfile.kt:265` `coerceIn(1,120)`, 재임 구간 다수가 `..120` | 2009년 지도자가 영구 집권, 선거 없음(`WorldAiEngine.kt:686`) |
+| 막 구조 | `DomainModels.kt:7-11` Act 1~4, `IronMillenniumEngine.kt:28-33` | T121 이후 계속 Act 4 |
+| 막 충격 | `IronMillenniumEngine.kt:81-126` (마지막 T112~113) | 거시 충격이 사라짐 |
+| 이벤트 | `CrisisDirector.selectEvent`: 미해결 이벤트만, 한 번 해결하면 재등장 없음 | 날짜 이벤트 60건 소진, 조건부 60건도 곧 소진 → 위기 없음 |
+| 역사 앵커 | `HistoricalAnchor.kt:196` 창이 T110에 끝남 | 이후 앵커 없음(문제는 아님) |
+| 라이벌 위협 | `SimulationFormulas.kt:200` `calculateRivalThreatIndex` 턴에 비례, 상한 없음 | 장기전에서 위협 지수가 끝없이 커짐 |
+| 기술 | `Discipline.kt:20` Tier 4 = T105~120이 마지막 | 연구할 것이 없음 |
+| 기록 증가 | `engine.history` 전체를 `session_extras_json`에 매 저장마다 기록(턴당 약 1KB) / `turn_histories` 행 무제한, 행마다 누적 `eventFlags` 전체 | 저장 크기 선형, 누적 쓰기량 제곱 증가 |
+| 조약 | 만료 조약을 목록에서 지우지 않음(`isExpired`로 읽을 때만 거름) | 목록이 계속 늘어남. `WorldAiEngine.kt:285`가 만료 조약까지 중복 검사에 넣어 같은 조약 재체결을 막는지 확인 필요 |
+| LLM | `SystemPromptBuilder.kt:67` "(2000-2010)" 고정, `AiBriefingCoordinator.kt:119` `turn >= maxTurns`면 선행 생성 중단 | 연장 구간 서사 시대 착오, 선행 생성 꺼짐 |
+
+## 3. 설계
+
+### 3.1 세션 단계
+
+`gameOver: Boolean`을 세션 단계로 바꾼다.
+
+```
+CAMPAIGN (T1~120) ──120턴 완료──▶ CAMPAIGN_COMPLETE ──"계속 통치"──▶ EXTENDED (T121~)
+       │                               │                                │
+       └──정권 붕괴/안정도 0──▶ ENDED ◀──"종료"────────┘◀──붕괴 또는 "은퇴"──┘
+```
+
+- `CAMPAIGN_COMPLETE`: 결과 보고서 화면. 공식 점수를 이 시점에 고정해 저장한다.
+- 기존 저장의 `gameOver=true`는 120턴 이상이면 `CAMPAIGN_COMPLETE`로, 그보다 이르면 `ENDED`로 읽는다. 값은 `session_extras_json`에 들어가므로 스키마는 바뀌지 않는다.
+- `MAX_TURNS`는 `CAMPAIGN_TURNS = 120`으로 이름을 바꾸고 "공식 점수 확정 시점"이라는 뜻으로만 쓴다.
+- CLI: 결과 보고서에서 `continue`(계속 통치), `retire`(은퇴). `--turns` 상한은 600으로 올린다.
+
+### 3.2 연장 구간 콘텐츠
+
+**절차형 위기.** 이벤트 데이터에 `recurrence` 필드를 추가한다(`cooldownTurns`, `extendedOnly`). 연장 구간에서는 조건부 이벤트가 쿨다운(기본 24턴)이 지나면 다시 나온다. 여기에 경기 침체, 원자재 충격, 국경 분쟁, 금융 위기, 대규모 재해, 정권 스캔들 같은 템플릿형 위기 약 30종을 더한다. 선택지 수치는 국가 규모(GDP·예산)에 비례하도록 데이터에 계수로 적는다. LLM은 서사만 쓰고 숫자는 정하지 않는다는 원칙은 그대로다.
+
+**거시 충격.** 밸런스 계획에서 넣는 경기 순환·확률형 충격 생성기를 연장 구간에서도 그대로 쓴다. 막 충격(T112~113까지)을 대신한다.
+
+**지도자 승계.** 국가별 임기(대통령제 48·60개월, 의원내각제 평균 45개월 등)를 데이터로 두고, 임기가 끝나면 선거 또는 승계를 굴린다. 결과는 게임 시드에서 나온 턴별 RNG와 해당 국가의 안정도·대외 관계로 정한다. 후임은 **가상 인물**이다. 국가별 가상 이름 풀과 이념 변동폭을 데이터로 두어 실존 인물이 등장하지 않게 한다. 구글플레이 정책 위험도 이렇게 줄인다.
+
+**막 구조.** `Act.EXTENDED`("Act 5: 대체 역사") 하나를 추가한다. 막 체크포인트 슬롯(11~13)은 그대로 두고 연장 구간에는 만들지 않는다.
+
+**라이벌 위협 상한.** `calculateRivalThreatIndex`의 턴 항을 T120 값에서 멈추고, 연장 구간에는 월드 AI 상태(전쟁·긴장도)에서 나온 항만 움직이게 한다.
+
+**기술.** Tier 4 이후에는 분야별 **반복 연구**(레벨마다 비용 1.25배, 효과 체감, 기존 GDP 보너스 상한 0.008 유지)를 연다. 새 기술 노드는 만들지 않는다. Tier 5 콘텐츠는 B안 몫이다.
+
+### 3.3 점수
+
+- **공식 등급:** 120턴 시점의 `getEndingScorecard()` 결과를 저장하고 이후 고치지 않는다.
+- **연장 기록:** 최근 120턴 창으로 같은 공식(`SimulationFormulas.kt:236-295`)을 다시 계산해 "최근 10년 통치 평가"로 보여 준다. 창을 고정하는 이유는 영역별 상한(250/200/250/150/150)이 누적 평균에서 포화되지 않게 하려는 것이다. 추가로 통치 기간, 최고 GDP, 최장 평화 기간을 기록한다.
+- 이를 위해 `getEndingScorecard()`가 전체 `history` 평균 대신 창 범위를 받도록 바꾼다.
+
+### 3.4 기록 증가 상한
+
+| 대상 | 지금 | 바꿀 방식 |
+|---|---|---|
+| `engine.history` | 전체 저장 | 최근 120개만 유지 + 공식 점수 계산용 누적 합계는 120턴에 고정 저장 |
+| `turn_histories` | 무제한 | 슬롯당 최근 240행 유지, `commitTurn` 트랜잭션 안에서 오래된 행 삭제 |
+| `turn_histories.eventFlags` | 행마다 누적 전체 | 그 턴에 추가된 플래그만 저장(읽을 때 누적) |
+| 만료 조약 | 목록에 남음 | 턴 처리 때 만료 조약 제거. 재체결 차단 여부를 먼저 테스트로 확인 |
+
+목표: T600 저장 파일이 T120 저장의 2배를 넘지 않고, 턴 처리 시간이 T120과 같다.
+
+### 3.5 LLM
+
+- 연장 구간용 고정 프롬프트를 따로 둔다: `Iron Millennium GM (2010+, alternate history). Write in Korean.` 그리고 "2010년 이후 실제 사건·인물을 언급하지 않는다" 한 줄을 더한다. 프롬프트 캐시는 단계가 바뀔 때 한 번만 다시 채운다. 입력 400토큰 상한은 `PromptBudgetTest`로 다시 검증한다.
+- `AiBriefingCoordinator.kt:119`의 선행 생성 중단 조건은 세션 단계 기준으로 바꾼다.
+- `[STATE]`의 연도 표기는 `TurnClock`을 그대로 쓴다(상한 없음).
+
+## 4. 스키마 변경 (승인 필요)
+
+`Schema.kt:88,156`의 CHECK `year ≤ 2009`와 `DatabaseModels.kt:69-71`의 `require`를 풀어야 한다. SQLite는 CHECK를 수정할 수 없으므로 v3→v4 마이그레이션에서 `save_games`·`turn_histories`를 다시 만든다(v3 마이그레이션과 같은 방식). DB 스키마 변경이므로 구현 전에 따로 승인을 받는다.
+
+## 5. 작업 단계
+
+| 단계 | 내용 | 주요 파일 | 완료 기준 |
+|---|---|---|---|
+| A1 | 세션 단계, `continue`/`retire`, 클램프·하드코딩 제거, 스키마 v4 | `GameSessionController`, `SaveSlotService`, `DatabaseModels`, `Schema`, `CliArgs`, `Main`, 화면 3종 | T121 저장·로드·재개 왕복 테스트 통과, 기존 v3 저장이 그대로 열림 |
+| A2 | 기록 상한(§3.4), 만료 조약 정리 | `IronMillenniumEngine`, `TurnStateCodec`, `TurnHistoryDao`, `WorldAiEngine` | T600 헤드리스 진행에서 저장 크기·턴 시간 목표 충족 |
+| A3 | 지도자 승계, 라이벌 위협 상한, `Act.EXTENDED` | `LeaderProfile`, `WorldAiEngine`, `SimulationFormulas`, `DomainModels`, 데이터 파일 | 같은 시드면 승계 결과 동일, 실존 인물 이름이 연장 구간에 나오지 않음 |
+| A4 | 이벤트 재등장, 절차형 위기 30종 | `CrisisDirector`, `data/events/*`, `DATA_SCHEMA.md` | T121~240 동안 위기 없는 턴 비율 ≤ 50% |
+| A5 | 반복 연구 | `ResearchManager`, `TechCatalog` | 반복 연구 효과가 상한 안에 머묾 |
+| A6 | 점수 창, 연장 기록 화면 | `IronMillenniumEngine.getEndingScorecard`, `ScorecardRenderer` | 120턴 공식 등급이 연장 후에도 그대로 |
+| A7 | LLM 연장 프롬프트 | `SystemPromptBuilder`, `AiBriefingCoordinator` | `PromptBudgetTest` 통과, 선행 생성이 T121 이후에도 동작 |
+| A8 | 문서·테스트 정리 | 아래 §6 | 전체 테스트 통과 |
+
+A1과 A2를 먼저 하고, A3~A7은 서로 독립이라 병렬로 진행할 수 있다.
+
+## 6. 테스트
+
+- **120을 가정하는 기존 테스트(24개 파일)를 검토한다:** `CliArgsTest`, `PresentationIntegrationTest`, `Tier1/2/4 Phase3*`, `PromptBudgetTest`, `EngineCalibrationTest`, `StateSerializationTest`, `WorldPhaseBehaviorTest`, `GameBalanceSimulationTest`, `DatabaseModuleTest`, `TurnEngineCouplingTest`, `WorldAiE2ETest`, `ScreenPresentersTest`, `TurnEngineIntegrationTest`, `GameSessionControllerTest`, `MajorNationAgentTest`, `Adversarial*StressTest`, `AnsiBunkerRendererLayoutTest`, `CovertOpsEngineTest`, `GameSessionControllerProjectsAndAudioTest`. 120턴 종료 동작은 `CAMPAIGN_COMPLETE` 기준으로 바꾸고 나머지는 그대로 둔다.
+- **새 테스트:**
+  - T120에서 `continue` 후 T121 저장·로드 결정성
+  - T600 헤드리스 진행(저장 크기, 턴 시간, 정권 붕괴 시 종료)
+  - 승계 결정성
+  - 이벤트 쿨다운
+  - 공식 등급 고정
+  - v3 저장의 v4 마이그레이션
+- **헤드리스 검증:** 10개국 `--playthrough --turns=360`.
+
+## 7. 위험과 결정할 것
+
+- **스키마 v4 승인(§4):** 구현 전에 받아야 한다.
+- **이벤트 콘텐츠 분량:** 절차형 위기 30종이 연장 구간을 버틸 만큼인지는 A4 뒤 플레이테스트로 판단한다. 부족하면 템플릿을 늘린다. LLM이 수치를 정하게 하는 방식은 쓰지 않는다.
+- **가상 지도자 이름:** 실존 인물과 우연히 같은 이름이 나오지 않도록 이름 풀을 검수한다.
+- **턴 상한:** 상한 없이 가되, T600 이후 문제가 보이면 상한을 둘지 다시 정한다.
+- **밸런스 의존:** 밸런스 계획의 안정도·GDP 개선이 연장 구간에도 효과가 있어야 한다. 밸런스 검증 지표에 T121~240 구간을 추가한다.
+
+## 8. 하지 않는 것
+
+- 2010년 이후 실제 역사 이벤트·실존 지도자
+- 새 기술 티어
+- 연장 구간용 막 체크포인트 슬롯
+- 120턴 공식 등급의 재계산
+
+## 9. 후속 작업: B안 DLC (2010~2019 역사 시나리오)
+
+A안과 별개로 2010년대 실제 역사를 다루는 확장을 출시 후 DLC로 남긴다.
+
+**범위**
+- 2010.01~2019.12 역사 이벤트 약 140건
+- 2010년대 실존 지도자 프로필
+- Tier 5 기술
+- 5·6막과 해당 체크포인트 슬롯
+- 시나리오 시작점 두 가지: 2009년 결과에서 이어하기, 2010년 새로 시작
+- 밸런스 재검증(T240)
+
+**정책 위험.** 사건이 최근일수록 생존 인물과 민감한 사건이 늘어난다. 구글플레이 생성형 AI 정책(앱 안 신고 기능), 실존 인물·민감 사건 조항, IARC 등급을 다시 검토해야 한다. LLM 프롬프트의 실존 인물 금지 규칙과 사실성 필터 규칙도 2010년대 사건에 맞게 늘려야 한다.
+
+**배포.** 이벤트·지도자·기술 데이터는 Play 에셋 팩(on-demand)으로 분리한다. 모델 파일과 같은 팩 한도 안에서 관리한다.
+
+**A안과의 관계**
+- B안을 위해 A안에서 미리 만드는 것은 없다. 시나리오 팩 추상화 같은 구조는 B안 착수 때 만든다.
+- 다만 A안에서 지도자 임기, 막 정의, 이벤트 재등장 규칙을 코드 상수가 아니라 데이터로 두기 때문에, B안은 대부분 데이터 추가로 끝날 가능성이 높다.
+- A안의 2010년 이후 대체 역사와 B안의 실제 역사는 서로 다른 갈래다. B안 시나리오를 고르면 연장 모드 대신 B안 콘텐츠로 이어진다.
+
+**착수 조건**
+- A안이 출시되어 있을 것
+- 2010년대 콘텐츠 제작 인력·일정이 확보되어 있을 것
+- 정책 검토가 끝나 있을 것
