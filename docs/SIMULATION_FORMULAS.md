@@ -212,7 +212,12 @@ $$\text{Stockpile}_{r, t} = \text{clamp}\left( \text{Stockpile}_{r, t-1} \times 
 $$Expense_{storage, t} = \sum_{r} \left( 0.005 \times \text{Stockpile}_{r, t} \times \text{UnitCost}_r \right)$$
 - $\text{UnitCost}$: 석유 \$1,200, 철강 \$800, 희토류 \$5,000, 전자 \$3,500.
 - 정책 수입량(석유·철강)은 같은 $\text{UnitCost}$로 매달 국고에서 지출한다: $Expense_{import, t} = \sum_r \text{Imports}_{r, t} \times \text{UnitCost}_r$.
-- **석유 충격 수입 제한**(BALANCE_PLAN B3): 실제로 들어오는 석유 수입은 $\text{Imports}_{oil} = \text{OilImportTarget} \times (1 - 0.2 \times \text{OilShockFactor}_t)$(`OIL_SHOCK_IMPORT_CUT` 0.2)이고, 들어온 양만 지출한다. 계획의 0.5와 0.3에서는 검증 기준 군국주의 런(고정 수입 150)의 10년 GDP 배수가 0.96·0.99배로 A3(≥ 1.0배)을 깼다. 기본 정책은 수요의 1.1배를 수입해 비축이 수천 단위로 쌓이므로, 자동 플레이에서는 이 제한만으로 석유 결손이 생기지 않는다.
+- **석유 충격 수입 제한**(BALANCE_PLAN B3): 실제로 들어오는 석유 수입은 $\text{Imports}_{oil} = \text{OilImportTarget} \times (1 - 0.2 \times \text{OilShockFactor}_t)$(`OIL_SHOCK_IMPORT_CUT` 0.2)이고, 들어온 양만 지출한다. 계획의 0.5와 0.3에서는 검증 기준 군국주의 런(고정 수입 150)의 10년 GDP 배수가 0.96·0.99배로 A3(≥ 1.0배)을 깼다.
+- **기본 수입 계획**(BALANCE_PLAN T1, `DefaultPolicy.withDemandImports`): 플레이어가 수입량을 직접 정하기 전까지 세션은 매 턴 엔진 스텝 직전에 석유·철강 수입량을 다시 잡는다.
+  - 석유: $\text{OilImportTarget} = \max\left(0,\ D_{oil} - \text{Production}_{oil} + \frac{0.5 \cdot D_{oil} - \text{Stockpile}_{oil}}{12}\right)$. $D_{oil}$은 엔진과 같은 수요(민간 $0.12 \times$ 월 GDP(10억 달러) + 부대 유지비, 전시 ×1.8)다. 비축 목표는 수요의 0.5개월치(`OIL_COVER_MONTHS`)이고, 목표와의 차이를 12개월(`OIL_REFILL_MONTHS`)에 걸쳐 메운다.
+  - 시작 비축은 이 식으로 목표까지 줄어든다. KOR(약 12개월치)은 약 3년, 비축이 큰 USA는 약 7년이 걸린다. 그 뒤 석유 충격 달에는 수입이 7~10% 덜 들어와 비축이 먼저 바닥나고 $\theta_{oil}$이 0.06 안팎으로 뜬다. 충격이 끝나면 차이를 다시 메우므로 평시 결손은 없고, 수요가 GDP와 함께 늘어도 수입이 따라간다.
+  - 철강: $\max(35,\ 1.1 \times (D_{steel} - \text{Production}_{steel}))$를 같은 시점에 다시 계산한다.
+  - 엔진 쪽 비축 상한은 그대로 2,000,000이다. 수요에 묶은 상한은 비축을 일부러 쌓는 플레이(군국주의 런의 전쟁 전 비축)까지 막아 A3를 깨므로, 비축 목표는 기본 계획에만 둔다.
 - 희토류·전자부품은 수입 정책 슬라이더가 없다. 국내 생산이 수요보다 적으면 모자란 양($\max(0, \text{Demand} - \text{Production})$)을 매달 국제시장에서 자동 수입하고 같은 단가로 국고에서 낸다. **충격 달**(예정된 세계 충격 또는 석유 충격이 걸린 달)에는 그중 70%(`SHOCK_WORLD_MARKET_PURCHASE_SHARE`)만 살 수 있어서, 나머지는 비축에서 빠지고 비축이 바닥나면 $\theta$가 0.3 근처로 뜬다. 평시에는 사들인 양이 부족분과 같아 비축이 다시 차지 않으므로, 한 번 바닥난 국가는 이후 충격 달마다 결손 디버프를 받는다. 연구가 쓰는 전자부품·희토류·철강이 비축보다 모자랄 때도 같은 단가로 사 오며, 충격 달의 희토류·전자부품은 같은 70%만 사고 나머지는 들어오지 않는다.
 
 ### 3.3 자원 결손율 ($\theta_r$) 및 비대칭 디버프 매트릭스
