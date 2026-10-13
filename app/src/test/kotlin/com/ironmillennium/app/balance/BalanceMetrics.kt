@@ -59,6 +59,22 @@ object BalanceMetrics {
 
     fun firstPinnedTurn(run: RunResult): Int? = run.rows.firstOrNull { it.stability >= PINNED_STABILITY }?.turn
 
+    /** Turn spans with an enemy on the player; in auto play only the world AI declares war (§2.9 WAR_CRISIS). */
+    fun aiWars(run: RunResult): List<IntRange> {
+        val spans = ArrayList<IntRange>()
+        var start: Int? = null
+        for ((i, r) in run.rows.withIndex()) {
+            val atWar = r.warEnemy.isNotEmpty()
+            if (atWar && start == null) start = r.turn
+            val last = i == run.rows.lastIndex || run.rows[i + 1].warEnemy != r.warEnemy
+            if (atWar && last) {
+                spans += requireNotNull(start)..r.turn
+                start = null
+            }
+        }
+        return spans
+    }
+
     fun evaluate(runs: List<RunResult>, mode: AutoPlayerMode = AutoPlayerMode.AUTO): List<MetricResult> {
         val out = ArrayList<MetricResult>()
         val rows = runs.flatMap { it.rows }
@@ -137,6 +153,30 @@ object BalanceMetrics {
         val coerced = nations.count { n -> byNation.getValue(n).any { r -> r.rows.any { it.coercion.isNotEmpty() } } }
         out += MetricResult("Nations with a coercion event", "$coerced of ${nations.size}", ">= 50% of nations", coerced >= 0.5 * nations.size)
 
+        val wars = runs.associateWith { aiWars(it) }
+        val warRuns = runs.filter { wars.getValue(it).isNotEmpty() }
+        val warShare = pct(warRuns.size, runs.size)
+        out += MetricResult(
+            "Runs with an AI war against the player", "${f1(warShare)}% (${warRuns.size} of ${runs.size}${warRuns.joinToString("") { " ${it.nation}/${it.seed}" }})",
+            "10-20%", warShare in 10.0..20.0
+        )
+        val spans = wars.values.flatten()
+        val running = runs.count { r -> wars.getValue(r).any { it.last == r.rows.last().turn } }
+        out += MetricResult(
+            "Median AI war duration (turns)", if (spans.isEmpty()) "-" else "${f1(median(spans.map { it.count().toDouble() }))} (${spans.size} wars, $running still on at the end)",
+            "-", null, info = true
+        )
+        // A collapse at or after the first declaration counts against the war, even when the truce came first.
+        val warCollapses = warRuns.filter { r -> r.rows.any { it.stability <= 0.0 && it.turn >= wars.getValue(r).first().first } }
+        val warCollapseText = "${warCollapses.size} of ${warRuns.size}" + warCollapses.joinToString("") { " ${it.nation}/${it.seed}" }
+        out += if (mode == AutoPlayerMode.WORST_STABILITY) {
+            MetricResult("Collapses during or after an AI war", warCollapseText, "- (collapse budget above)", null, info = true)
+        } else {
+            MetricResult("Collapses during or after an AI war", warCollapseText, "0", warCollapses.isEmpty())
+        }
+        val regional = pct(runs.count { r -> r.rows.any { it.regionalWar } }, runs.size)
+        out += MetricResult("Runs with a regional world war (NPC war, 3+ nations, player's region)", "${f1(regional)}%", "-", null, info = true)
+
         val grades = runs.groupingBy { it.grade }.eachCount()
         fun share(g: String) = pct(grades[g] ?: 0, runs.size)
         out += MetricResult("Grade S share", "${f1(share("S"))}%", "0%", share("S") == 0.0)
@@ -208,7 +248,8 @@ object BalanceMetrics {
             (listOf("turn", "year", "stability_open", "opinion_open", "crisis", "choice", "d_stability_crisis", "d_opinion_crisis", "stability", "opinion") +
                 terms + listOf("po_unclamped", "po_clamped") +
                 listOf("g_monthly", "gdp", "unemployment", "natural_unemployment", "inflation", "tech_tier", "defcon", "coercion", "oil_deficit",
-                    "electronics_shortage", "money_bn", "debt_ratio", "political_power", "deterrence", "at_war")).joinToString(",")
+                    "electronics_shortage", "money_bn", "debt_ratio", "political_power", "deterrence", "at_war",
+                    "rival_relation", "war_enemy", "regional_war", "npc_wars")).joinToString(",")
         )
         for (r in run.rows) {
             val p = r.breakdown
@@ -221,7 +262,7 @@ object BalanceMetrics {
                     d(r.gMonthly, 5), d(r.gdp / 1e9, 2), d(r.unemployment, 3), d(r.naturalUnemployment, 2), d(r.inflation, 4),
                     r.techTier.toString(), r.defcon.toString(), r.coercion, d(r.oilDeficit, 3),
                     d(r.electronicsShortage, 3), d(r.moneyBillions, 2), d(r.debtRatio, 3), d(r.politicalPower, 1),
-                    d(r.deterrence, 3), r.atWar.toString()
+                    d(r.deterrence, 3), r.atWar.toString(), d(r.rivalRelation, 2), r.warEnemy, r.regionalWar.toString(), r.npcWars
                 )).joinToString(",")
             )
         }

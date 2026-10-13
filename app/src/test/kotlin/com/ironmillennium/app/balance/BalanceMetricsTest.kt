@@ -9,14 +9,14 @@ import org.junit.jupiter.api.Test
 class BalanceMetricsTest {
 
     private fun row(turn: Int, stability: Double = 60.0, unemployment: Double = 5.0, g: Double = 0.0, defcon: Int = 5, unclamped: Double = 50.0,
-        terms: Map<String, Double> = mapOf("po_growth" to 0.0, "fiscalPush" to 0.0)) =
+        terms: Map<String, Double> = mapOf("po_growth" to 0.0, "fiscalPush" to 0.0), enemy: String = "") =
         TurnRow(
             turn = turn, stabilityOpen = stability, opinionOpen = 50.0, crisisId = "", choiceId = "", dStabilityCrisis = 0.0,
             dOpinionCrisis = 0.0, stability = stability, opinion = 50.0,
             breakdown = StepBreakdown(terms, unclamped),
             gMonthly = g, gdp = 1e12, unemployment = unemployment, naturalUnemployment = 5.0, inflation = 0.02, techTier = 1,
             defcon = defcon, coercion = "", oilDeficit = 0.0, electronicsShortage = 0.0, moneyBillions = 1.0, debtRatio = 0.5,
-            politicalPower = 50.0, deterrence = 1.0, atWar = false
+            politicalPower = 50.0, deterrence = 1.0, atWar = enemy.isNotEmpty(), warEnemy = enemy
         )
 
     private fun run(rows: List<TurnRow>, grade: String = "B") =
@@ -72,6 +72,26 @@ class BalanceMetricsTest {
         assertEquals(false, collapse(listOf(collapsed) + healthy, AutoPlayerMode.AUTO))
         assertEquals(true, collapse(listOf(collapsed) + healthy, AutoPlayerMode.WORST_STABILITY))
         assertEquals(false, collapse(listOf(collapsed, collapsed) + healthy, AutoPlayerMode.WORST_STABILITY))
+    }
+
+    @Test
+    fun aiWarSpansSplitOnTruceAndOnANewEnemy() {
+        val enemies = listOf("", "RUS", "RUS", "", "RUS", "CHN", "CHN")
+        val spans = BalanceMetrics.aiWars(run(enemies.mapIndexed { i, e -> row(i + 1, enemy = e) }))
+        assertEquals(listOf(2..3, 5..5, 6..7), spans)
+    }
+
+    @Test
+    fun aiWarMetricsCountRunsDurationsAndCollapsesAfterTheDeclaration() {
+        val war = run((1..12).map { row(it, enemy = if (it in 4..6) "RUS" else "", stability = if (it == 12) 0.0 else 40.0) })
+        val collapsedBeforeWar = run((1..12).map { row(it, enemy = if (it == 12) "RUS" else "", stability = if (it == 3) 0.0 else 40.0) })
+        val peace = (1..8).map { run((1..12).map { t -> row(t) }) }
+        val byName = BalanceMetrics.evaluate(listOf(war, collapsedBeforeWar) + peace).associateBy { it.name }
+        assertEquals(true, byName.getValue("Runs with an AI war against the player").pass) // 2 of 10
+        assertTrue(byName.getValue("Median AI war duration (turns)").value.startsWith("2.0 (2 wars, 1 still on"))
+        val collapses = byName.getValue("Collapses during or after an AI war")
+        assertTrue(collapses.value.startsWith("1 of 2"))
+        assertEquals(false, collapses.pass)
     }
 
     @Test
