@@ -94,6 +94,12 @@ class RegimeTransitionTest {
         assertEquals(0, campaign.reignRecords.lowStabilityStreak)
 
         val extended = extendedController()
+        // The first EXTENDED_GRACE_TURNS extended turns (the campaign's T120 trough) do not count toward the streak.
+        while (extended.engine.state.turn <= GameSessionController.CAMPAIGN_TURNS + CrisisDirector.EXTENDED_GRACE_TURNS) {
+            underTwentyFor(extended, 1)
+            assertEquals(0, extended.reignRecords.lowStabilityStreak, "grace turn ${extended.engine.state.turn - 1}")
+        }
+        assertFalse(extended.regimeCrisisPending)
         extended.engine.state.stability = 60.0
         extended.advanceTurn()
         assertEquals(0, extended.reignRecords.lowStabilityStreak)
@@ -117,12 +123,14 @@ class RegimeTransitionTest {
         val leaderBefore = controller.sessionState.value.playerLeaderName
         val generationBefore = controller.worldState.leaderTerms.getValue(NationId.KOR).generation
         controller.engine.state.opposition = 30.0
+        controller.engine.state.publicOpinion = 12.0
         val ideologyBefore = controller.governmentIdeology
 
         assertTrue(controller.selectCrisisChoice(military))
         val state = controller.engine.state
         assertEquals(Government.MILITARY, controller.government)
         assertEquals(40.0, state.stability)
+        assertEquals(40.0, state.publicOpinion, "new-regime support lifts opinion to the stability reset")
         assertEquals(0.0, state.opposition)
         for ((nation, relation) in relationsWithPlayer(controller)) {
             val democratic = NationStateFactory.startingGovernment(nation.name) == Government.DEMOCRACY
@@ -155,10 +163,12 @@ class RegimeTransitionTest {
         collapse(controller)
         val money = controller.engine.state.money
         val ideology = controller.governmentIdeology
+        controller.engine.state.publicOpinion = 50.0
         assertTrue(controller.selectCrisisChoice(revolution))
         val state = controller.engine.state
         assertEquals(Government.ONE_PARTY, controller.government)
         assertEquals(35.0, state.stability)
+        assertEquals(50.0, state.publicOpinion, "opinion above the reset is kept")
         assertEquals(money * (1.0 - RegimeTransition.REVOLUTION_TREASURY_LOSS), state.money, 1e-3)
         assertEquals(SimulationConstants.REGIME_GROWTH_DRAG_TURNS, state.regimeGrowthDragTurns)
         val rule = requireNotNull(LeaderSuccession.RULES[NationId.KOR])
@@ -170,9 +180,11 @@ class RegimeTransitionTest {
         assertTrue(choices[1].expectedImpact.contains("일당제 → 민주주의"), "a one-party state's revolution democratizes")
         val leader = controller.sessionState.value.playerLeaderName
         val opposition = controller.engine.state.opposition
+        controller.engine.state.publicOpinion = 8.0
         assertTrue(controller.selectCrisisChoice(martialLaw))
         assertEquals(Government.ONE_PARTY, controller.government)
         assertEquals(25.0, controller.engine.state.stability)
+        assertEquals(8.0, controller.engine.state.publicOpinion, "martial law gains no support")
         assertEquals(opposition + RegimeTransition.MARTIAL_LAW_OPPOSITION, controller.engine.state.opposition, 1e-9)
         assertEquals(leader, controller.sessionState.value.playerLeaderName, "martial law keeps the incumbent")
         assertEquals(
@@ -246,6 +258,76 @@ class RegimeTransitionTest {
         assertEquals(SimulationConstants.REGIME_GROWTH_DRAG_TURNS, reloaded.engine.state.regimeGrowthDragTurns)
         assertTrue(reloaded.crisisState.value!!.isResolved, "a mid-turn save after the choice shows it resolved")
         reloaded.advanceTurn()
+    }
+
+    private fun GameSessionController.playTo(turn: Int) {
+        while (engine.state.turn < turn) {
+            if (sessionState.value.phase == SessionPhase.CAMPAIGN_COMPLETE) assertTrue(continueCampaign())
+            else advanceTurn()
+        }
+    }
+
+    /** P3 × P4: KOR seed 21 holds its first extended presidential election at the end of T158. */
+    @Test
+    fun electionAndCollapseInOneTurnKeepBothNoticesAndTheNewLeaderStartsAFreshTerm() {
+        val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
+        val controller = newController(repo)
+        controller.startSession("KOR", gameSeed = 21L)
+        controller.playTo(158)
+        controller.engine.state.stability = 0.0
+        controller.advanceTurn()
+        assertNotNull(controller.lastPlayerSuccession, "the election is held in the collapse turn")
+        assertTrue(controller.regimeCrisisPending)
+        val audit = controller.briefingState.value.previousTurnAudit
+        assertTrue(audit.contains("대통령 선거:"), audit)
+        assertFalse(audit.contains("이번 달 말 대통령 선거"), audit)
+        assertTrue(controller.saveSession(1, "election-collapse"))
+
+        val loaded = newController(repo)
+        assertTrue(loaded.loadSession(1))
+        assertTrue(loaded.regimeCrisisPending)
+        assertEquals(RegimeTransition.EVENT_ID, loaded.crisisState.value?.eventId)
+        assertTrue(loaded.briefingState.value.previousTurnAudit.contains("대통령 선거:"), "the election notice survives the load")
+
+        val elected = loaded.worldState.leaderTerms.getValue(NationId.KOR)
+        assertTrue(loaded.selectCrisisChoice(military))
+        val seized = loaded.worldState.leaderTerms.getValue(NationId.KOR)
+        val rule = requireNotNull(LeaderSuccession.RULES[NationId.KOR])
+        assertEquals(elected.generation + 1, seized.generation)
+        assertEquals(159 + rule.termMonths, seized.nextElectionTurn, "the seized leader's term replaces the elected one's")
+        assertTrue(loaded.saveSession(2, "after-crisis"))
+        loaded.advanceTurn()
+        assertTrue(loaded.briefingState.value.previousTurnAudit.contains("체제 전환(군부 집권)"))
+
+        val reloaded = newController(repo)
+        assertTrue(reloaded.loadSession(2))
+        assertEquals(seized, reloaded.worldState.leaderTerms.getValue(NationId.KOR))
+        assertEquals(loaded.reignRecords.governmentChanges, reloaded.reignRecords.governmentChanges)
+    }
+
+    @Test
+    fun aCrisisPendingInTheElectionMonthComesFirst() {
+        val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
+        val controller = newController(repo)
+        controller.startSession("KOR", gameSeed = 21L)
+        controller.playTo(157)
+        controller.engine.state.stability = 0.0
+        controller.advanceTurn()
+        assertTrue(controller.regimeCrisisPending)
+        assertFalse(controller.briefingState.value.previousTurnAudit.contains("이번 달 말 대통령 선거"), "no election notice under a pending crisis")
+        assertTrue(controller.saveSession(1, "crisis-in-election-month"))
+
+        // A new leader's fresh term replaces the due election.
+        controller.selectCrisisChoice(military)
+        controller.advanceTurn()
+        assertEquals(null, controller.lastPlayerSuccession)
+
+        // Martial law keeps the incumbent's term, so the due election is held at the end of the crisis month.
+        val kept = newController(repo)
+        assertTrue(kept.loadSession(1))
+        assertTrue(kept.selectCrisisChoice(martialLaw))
+        kept.advanceTurn()
+        assertNotNull(kept.lastPlayerSuccession)
     }
 
     @Test

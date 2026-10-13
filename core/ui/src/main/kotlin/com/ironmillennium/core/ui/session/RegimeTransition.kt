@@ -24,10 +24,11 @@ object RegimeTransition {
     const val REVOLUTION_TREASURY_LOSS = 0.10
     const val MARTIAL_LAW_OPPOSITION = 20.0
 
-    enum class Choice(val id: String, val cause: GovernmentChangeCause, val stability: Double) {
-        MILITARY("regime_military", GovernmentChangeCause.MILITARY_TAKEOVER, 40.0),
-        REVOLUTION("regime_revolution", GovernmentChangeCause.REVOLUTION, 35.0),
-        MARTIAL_LAW("regime_martial_law", GovernmentChangeCause.MARTIAL_LAW, 25.0);
+    /** [newRegime] choices also lift public opinion to at least [stability]; martial law keeps the old government's opinion. */
+    enum class Choice(val id: String, val cause: GovernmentChangeCause, val stability: Double, val newRegime: Boolean) {
+        MILITARY("regime_military", GovernmentChangeCause.MILITARY_TAKEOVER, 40.0, newRegime = true),
+        REVOLUTION("regime_revolution", GovernmentChangeCause.REVOLUTION, 35.0, newRegime = true),
+        MARTIAL_LAW("regime_martial_law", GovernmentChangeCause.MARTIAL_LAW, 25.0, newRegime = false);
 
         fun target(current: Government): Government = when (this) {
             MILITARY -> Government.MILITARY
@@ -67,14 +68,14 @@ object RegimeTransition {
                 choiceId = choice.id,
                 label = "군부 집권: 군 지휘부에 정부를 넘긴다",
                 expectedImpact = "체제 ${current.labelKo} → ${target.labelKo}, 새 지도자 취임. 안정도 ${choice.stability.toInt()}, " +
-                    "모든 주요국과의 관계 ${MILITARY_RELATION_DELTA.toInt()}, 야당 압력 0.$exitNote",
+                    "지지율 최소 ${choice.stability.toInt()}, 모든 주요국과의 관계 ${MILITARY_RELATION_DELTA.toInt()}, 야당 압력 0.$exitNote",
                 ministerQuip = "군 지휘부: \"질서 회복이 먼저입니다. 정치는 그다음입니다.\""
             )
             Choice.REVOLUTION -> EventChoice(
                 choiceId = choice.id,
                 label = "혁명 정부 수립: 재야 세력이 새 체제를 세운다",
                 expectedImpact = "체제 ${current.labelKo} → ${target.labelKo}, 새 지도자 취임. 안정도 ${choice.stability.toInt()}, " +
-                    "국고 −${(REVOLUTION_TREASURY_LOSS * 100).toInt()}%, ${SimulationConstants.REGIME_GROWTH_DRAG_TURNS}개월간 성장률 " +
+                    "지지율 최소 ${choice.stability.toInt()}, 국고 −${(REVOLUTION_TREASURY_LOSS * 100).toInt()}%, ${SimulationConstants.REGIME_GROWTH_DRAG_TURNS}개월간 성장률 " +
                     "−${(SimulationConstants.REGIME_GROWTH_DRAG_ANNUAL * 100).toInt()}%p.$exitNote",
                 ministerQuip = "재야 대표: \"낡은 체제로는 이 위기를 넘을 수 없습니다.\""
             )
@@ -103,5 +104,7 @@ object RegimeTransition {
             Choice.MARTIAL_LAW -> state.opposition += MARTIAL_LAW_OPPOSITION
         }
         state.stability = choice.stability
+        // New-regime support: without it stability sinks back toward the old government's opinion trough.
+        if (choice.newRegime) state.publicOpinion = maxOf(state.publicOpinion, choice.stability)
     }
 }

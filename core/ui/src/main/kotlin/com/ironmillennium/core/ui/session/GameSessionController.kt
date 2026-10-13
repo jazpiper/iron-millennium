@@ -378,8 +378,9 @@ class GameSessionController(
         } ?: reignRecords.governmentChanges.lastOrNull()?.takeIf { it.turn == turn - 1 }?.let {
             "- 체제 전환(${it.cause.labelKo}): ${it.from.labelKo} → ${it.to.labelKo}, 지도자 ${it.leader}."
         }
+        // A pending regime crisis comes first: its new leader replaces the term, so no election is announced under it.
         val termEnd = worldState.leaderTerms[turnEngine.playerNation]
-            ?.takeIf { _sessionState.value.phase == SessionPhase.EXTENDED && turn >= it.nextElectionTurn }
+            ?.takeIf { _sessionState.value.phase == SessionPhase.EXTENDED && turn >= it.nextElectionTurn && !regimeCrisisPending }
             ?.let { PlayerSuccessionNotice.upcoming(it, government, engine.state.publicOpinion, turnEngine.playerNation) }
         val lastCmd = _commandState.value.lastFeedback?.let {
             "- 직전 통치 명령: \"${it.rawCommand}\" (${it.dispositionBadge}) 행정 반영 완료."
@@ -575,7 +576,9 @@ class GameSessionController(
             snapshot = snapshot.copy(stability = 0.0)
         }
         val extended = _sessionState.value.phase == SessionPhase.EXTENDED
-        val lowStreak = if (extended && snapshot.stability < RegimeTransition.LOW_STABILITY) reignRecords.lowStabilityStreak + 1 else 0
+        // The under-20 streak starts after the extended grace, so the campaign's T120 trough is not judged; <= 0 still is.
+        val streakJudged = extended && completedTurn > CAMPAIGN_TURNS + CrisisDirector.EXTENDED_GRACE_TURNS
+        val lowStreak = if (streakJudged && snapshot.stability < RegimeTransition.LOW_STABILITY) reignRecords.lowStabilityStreak + 1 else 0
         reignRecords = reignRecords.after(snapshot).copy(lowStabilityStreak = lowStreak)
 
         // 3. Phase change (campaign complete at T120, regime collapse in any phase), decided before the commit
