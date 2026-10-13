@@ -7,7 +7,7 @@
     "id": "DEU",
     "name": "독일",
     "leader": "게르하르트 슈뢰더",
-    "ideology": "민주주의"
+    "government": "DEMOCRACY"
   },
   "resources": {
     "manpower": 6500,

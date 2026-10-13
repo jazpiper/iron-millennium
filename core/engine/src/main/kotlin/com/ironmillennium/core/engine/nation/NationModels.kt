@@ -1,10 +1,12 @@
 package com.ironmillennium.core.engine.nation
 
+import com.ironmillennium.core.engine.model.Government
+
 data class NationSummary(
     val id: String,
     val name: String,
     val leader: String,
-    val ideology: String,
+    val government: Government,
     val difficulty: String,
     val file: String,
     val description: String,
@@ -32,7 +34,8 @@ data class NationDefinition(
     val id: String,
     val name: String,
     val leader: String,
-    val ideology: String,
+    /** `player_nation.government`: starting government type (DEMOCRACY when absent). */
+    val government: Government,
     val year: Int,
     val month: Int,
     val manpower: Int,

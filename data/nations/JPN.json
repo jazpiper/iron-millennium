@@ -7,7 +7,7 @@
     "id": "JPN",
     "name": "일본",
     "leader": "오부치 게이조",
-    "ideology": "민주주의"
+    "government": "DEMOCRACY"
   },
   "resources": {
     "manpower": 4800,

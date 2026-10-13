@@ -7,7 +7,7 @@
     "id": "CHN",
     "name": "중국",
     "leader": "장쩌민",
-    "ideology": "공산주의"
+    "government": "ONE_PARTY"
   },
   "resources": {
     "manpower": 85000,

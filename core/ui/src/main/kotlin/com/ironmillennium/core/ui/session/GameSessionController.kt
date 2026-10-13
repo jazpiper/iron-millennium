@@ -11,6 +11,7 @@ import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.Difficulty
+import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.model.TurnSnapshot
@@ -103,8 +104,8 @@ class GameSessionController(
     var warNotice: String? = null
         private set
 
-    var activeIdeology: String = "민주주의"
-        private set
+    /** The player nation's government type, held by the engine state so saves carry it. */
+    val government: Government get() = engine.state.government
 
     /** Outcome of this session's latest autosave commit; null until a turn has been committed. */
     var lastCommitSucceeded: Boolean? = null
@@ -198,7 +199,6 @@ class GameSessionController(
             ?: nationDef?.leader?.takeIf { it.isNotBlank() }
             ?: nationSummary?.leader
             ?: "김대중"
-        activeIdeology = nationDef?.ideology?.takeIf { it.isNotBlank() } ?: nationSummary?.ideology ?: "민주주의"
 
         engine = newEngine
         turnEngine = newTurnEngine(newEngine, WorldState.initial(newEngine.state.turn), gameSeed)
@@ -727,7 +727,6 @@ class GameSessionController(
         resetTransientTurnState()
         warNotice = extras?.warNotice
         restoreSimulation(loaded, restored, world, current = null)
-        activeIdeology = meta.ideology
         identity = NationIdentity.of(iso, meta.playerNationName, NationIdentity.loadDefinition(iso))
         newCampaignPending = false
         lastCommitSucceeded = null
@@ -832,7 +831,7 @@ class GameSessionController(
             nationId = session.playerNationId,
             nationName = session.playerNationName,
             leaderName = session.playerLeaderName,
-            ideology = activeIdeology,
+            ideology = government.labelKo,
             eventFlags = crisis.eventFlags,
             resolvedEventIds = crisis.resolvedEventIds,
             activeProjects = projects.activeProjects,

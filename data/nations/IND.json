@@ -7,7 +7,7 @@
     "id": "IND",
     "name": "인도",
     "leader": "아탈 비하리 바지파이",
-    "ideology": "민주주의"
+    "government": "DEMOCRACY"
   },
   "resources": {
     "manpower": 65000,

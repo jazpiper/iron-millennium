@@ -567,7 +567,7 @@ class IronMillenniumEngine(
         val newOpinion = state.publicOpinion + econDelta + socialCohesion - warWeariness - poMeanReversion
         state.publicOpinion = max(0.0, min(100.0, newOpinion))
 
-        state.opposition = state.opposition * (1.0 - SimulationConstants.OPPOSITION_DECAY_MONTHLY) +
+        state.opposition = state.opposition * (1.0 - state.government.oppositionDecay) +
             (if (state.isAtWar) SimulationConstants.OPPOSITION_WAR_INFLOW else 0.0)
         val oppositionDrag = SimulationConstants.OPPOSITION_STABILITY_COEF * state.opposition
         val stabilitySocial = SimulationConstants.STABILITY_SOCIAL_COEF * socialRatio
@@ -592,7 +592,8 @@ class IronMillenniumEngine(
             opinionUnclamped = newOpinion
         )
 
-        val stabDelta = 0.25 * (state.publicOpinion - state.stability) - oppositionDrag + stabilitySocial
+        // DEMOCRACY's pull multiplier is 1.0, so its stability path is unchanged.
+        val stabDelta = 0.25 * state.government.opinionPull * (state.publicOpinion - state.stability) - oppositionDrag + stabilitySocial
         val newStability = state.stability + stabDelta
         state.stability = max(0.0, min(100.0, newStability))
 

@@ -7,7 +7,7 @@
     "id": "RUS",
     "name": "러시아",
     "leader": "블라디미르 푸틴 (대행)",
-    "ideology": "권위주의"
+    "government": "AUTHORITARIAN"
   },
   "resources": {
     "manpower": 25000,
