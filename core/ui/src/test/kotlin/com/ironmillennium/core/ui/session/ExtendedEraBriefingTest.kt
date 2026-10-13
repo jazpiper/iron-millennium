@@ -8,10 +8,12 @@ import com.ironmillennium.core.database.model.EventTrigger
 import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
+import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.ui.model.SessionPhase
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -54,7 +56,8 @@ class ExtendedEraBriefingTest {
         val controller = GameSessionController(eventRepository = extendedCrisisRepo(), gameStateRepository = repo, aiGameMaster = ai)
         opened += controller
         opened += repo
-        controller.startSession("KOR", gameSeed = 7L)
+        // Seed 1: CrisisDirector's T121 extended-crisis roll fires (seed 7 rolls a quiet month, A4).
+        controller.startSession("KOR", gameSeed = 1L)
         repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
         assertEquals(PromptEra.CAMPAIGN, ai.promptEra)
         assertEquals(0, engine.callCount.get(), "no crisis before 2010, so nothing was speculated")
@@ -113,5 +116,26 @@ class ExtendedEraBriefingTest {
         // A fictional successor (A3) leaves the office holder's real name off the allow-list.
         val afterSuccession = AiBriefingCoordinator.deniedLeaderNames(setOf("가상 후임자"), playerLeaderName = "김대중")
         assertTrue("버락 오바마" in afterSuccession && "Barack Obama" in afterSuccession)
+    }
+
+    @Test
+    fun historicalLeaderReplacedByA3SuccessionIsDeniedAtTurn130() {
+        val ai = AiGameMaster(MockLlmEngine())
+        val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
+        val controller = GameSessionController(eventRepository = EventRepository(), gameStateRepository = repo, aiGameMaster = ai)
+        opened += controller
+        opened += repo
+        controller.startSession("KOR", gameSeed = 7L)
+        repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
+        val usaAt120 = controller.worldState.leaders.getValue(NationId.USA)
+        assertTrue(controller.continueCampaign())
+        while (controller.engine.state.turn < 130) controller.advanceTurn()
+
+        val usaAt130 = controller.worldState.leaders.getValue(NationId.USA)
+        assertNotEquals(usaAt120, usaAt130, "A3 hands every NPC major to a fictional successor at T121")
+        val korean = usaAt120.substringBefore('(').trim()
+        val latin = usaAt120.substringAfter('(').substringBefore(')').trim()
+        assertTrue(korean in ai.deniedNames && latin in ai.deniedNames, "both forms of $usaAt120 must be denied: ${ai.deniedNames}")
+        assertFalse(ai.deniedNames.any { usaAt130.contains(it) }, "the fictional successor $usaAt130 stays allowed")
     }
 }
