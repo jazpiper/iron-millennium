@@ -2,7 +2,10 @@ package com.ironmillennium.core.engine.world
 
 import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.Act
+import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.SimulationState
+import com.ironmillennium.core.engine.model.TacticalDoctrine
+import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
 import com.ironmillennium.core.engine.world.agent.LeaderSuccession
 import com.ironmillennium.core.engine.world.agent.LeaderTerm
@@ -67,22 +70,66 @@ class LeaderSuccessionTest {
     }
 
     @Test
-    fun turn121HandsEveryNpcGovernmentToAFictionalLeaderAndKeepsThePlayer() {
+    fun turn121HandsEveryGovernmentIncludingThePlayersToAFictionalLeader() {
         val start = worldAt(121)
         val result = WorldAiEngine.runWorldPhase(start, gameSeed = 9L, playerNation = NationId.KOR)
         val world = result.updatedWorldState
-        for (nation in npcs) {
+        for (nation in NationId.MAJOR_NATIONS) {
             val name = world.leaders.getValue(nation)
             assertTrue(name in LeaderSuccession.RULES.getValue(nation).names, "$nation: $name")
             assertEquals(name, world.leaderTerms.getValue(nation).name)
             assertTrue(world.leaderTerms.getValue(nation).nextElectionTurn > 121)
         }
-        assertEquals(start.leaders[NationId.KOR], world.leaders[NationId.KOR], "the player stays in office")
-        assertFalse(NationId.KOR in world.leaderTerms)
-        assertTrue(result.worldDigest.records.any { it.actionType == "LEADER_CHANGE" && it.leader.isNotBlank() })
+        // POLITICS_PLAN P2: the player's term keeps the KOR election calendar (2013.02) for P3's elections.
+        assertEquals(158, world.leaderTerms.getValue(NationId.KOR).nextElectionTurn)
+        assertTrue(result.worldDigest.records.any { it.actor == NationId.KOR.name && it.actionType == "LEADER_CHANGE" })
         // Handover keeps the T120 government's leaning: USA (Obama, aggression 0.40) stays below the hawk band.
         assertEquals(LeaderSuccession.ideologyOf(LeaderProfileCatalog.getProfile(NationId.USA, 120).personality),
             world.leaderTerms.getValue(NationId.USA).ideology, 1e-9)
+    }
+
+    @Test
+    fun playerTermHoldsNoElectionUntilP3() {
+        val (world, timeline) = run(worldAt(121), 200, seed = 42L)
+        val kor = timeline.map { it.getValue(NationId.KOR) }.distinct()
+        assertEquals(1, kor.size, "the player's fictional leader stays through KOR's 2013.02 election date: $kor")
+        assertEquals(0, world.leaderTerms.getValue(NationId.KOR).generation)
+    }
+
+    @Test
+    fun playerLeaderFollowsTheHistoricalScheduleInTheCampaign() {
+        assertEquals(listOf(38, 98), (1..120).filter { LeaderSuccession.scheduledChange(NationId.KOR, it) != null })
+        val roh = LeaderSuccession.scheduledChange(NationId.KOR, 38)!!
+        assertEquals("김대중 (Kim Dae-jung)" to "노무현 (Roh Moo-hyun)", roh.previous to roh.successor)
+        assertNull(LeaderSuccession.scheduledChange(NationId.KOR, 121), "no schedule past the campaign")
+
+        // A custom starting name holds until the schedule changes the government.
+        var world = WorldState.initial(1).let { it.copy(leaders = it.leaders + (NationId.KOR to "가상 지도자")) }
+        val korByTurn = mutableMapOf<Int, String>()
+        while (world.turn <= 100) {
+            val turn = world.turn
+            world = WorldAiEngine.runWorldPhase(world, gameSeed = 5L, playerNation = NationId.KOR).updatedWorldState
+            korByTurn[turn] = world.leaders.getValue(NationId.KOR)
+        }
+        assertEquals("가상 지도자", korByTurn[37])
+        assertEquals("노무현 (Roh Moo-hyun)", korByTurn[38])
+        assertEquals("이명박 (Lee Myung-bak)", korByTurn[98])
+    }
+
+    @Test
+    fun scheduledChangeGivesAOneTimeNamedHoneymoon() {
+        val engine = IronMillenniumEngine(NationStateFactory.createSimulationState("KOR"))
+        val policy = PolicyControls(0.22, 0.22, 0.18, 0.24, TacticalDoctrine.MANEUVER, 125.0, 25.0)
+        val honeymoon = mutableMapOf<Int, Double>()
+        repeat(100) {
+            val turn = engine.state.turn
+            if (turn == 98) engine.state.opposition = 20.0
+            engine.step(policy, gameSeed = 1L)
+            honeymoon[turn] = engine.lastStepBreakdown!!.terms.getValue("op_honeymoon")
+        }
+        assertEquals(setOf(38, 98), honeymoon.filterValues { it != 0.0 }.keys)
+        assertTrue(honeymoon.getValue(38) < 0.0 && honeymoon.getValue(38) >= -5.0, "capped at the opposition stock")
+        assertEquals(-5.0, honeymoon.getValue(98), 1e-12)
     }
 
     @Test

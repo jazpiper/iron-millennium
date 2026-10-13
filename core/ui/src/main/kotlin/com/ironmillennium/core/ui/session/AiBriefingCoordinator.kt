@@ -54,7 +54,7 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
     fun syncEra(session: SessionState, world: WorldState) {
         val extended = session.phase == SessionPhase.EXTENDED
         aiGameMaster.promptEra = if (extended) PromptEra.EXTENDED else PromptEra.CAMPAIGN
-        aiGameMaster.deniedNames = if (extended) deniedLeaderNames(world.leaders.values.toSet(), session.playerLeaderName) else emptySet()
+        aiGameMaster.deniedNames = if (extended) deniedLeaderNames(world.leaders.values.toSet()) else emptySet()
     }
 
     fun adaptPersona(engine: IronMillenniumEngine, defcon: Int, event: HistoricalEvent?, techFocusActive: Boolean): AiPersona {
@@ -73,7 +73,10 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         )
     }
 
-    /** The briefing for [turn]: the pre-generated AI report of the resolved choice if cached, else the template. */
+    /**
+     * The briefing for [turn]: the pre-generated AI report of the resolved choice if cached, else the template.
+     * [handoverNews] (session-written, never model text) is added to the world news on either path.
+     */
     fun briefing(
         turn: Int,
         engine: IronMillenniumEngine,
@@ -81,7 +84,8 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         templateHeadline: () -> String,
         lastWorldPhase: WorldPhaseResult?,
         lastActionSummary: String?,
-        sealLabel: String
+        sealLabel: String,
+        handoverNews: String? = null
     ): BriefingReportState {
         val generated = acquireGenerated(turn)
         if (generated != null) {
@@ -89,16 +93,17 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
                 AiContentKind.WORLD_NEWS,
                 listOf(generated.report.worldNews, generated.report.previousTurnEvaluation).filter { it.isNotBlank() }.joinToString("\n")
             )
+            val report = generated.report
             return BriefingReportPresenter.present(
                 state = engine.state,
-                report = generated.report,
+                report = if (handoverNews == null) report else report.copy(worldNews = "${report.worldNews}\n$handoverNews".trim()),
                 persona = persona,
                 lastActionSummary = lastActionSummary,
                 isAiGenerated = true,
                 sealLabel = sealLabel
             )
         }
-        val news = listOfNotNull(templateHeadline(), worldNewsDigest(lastWorldPhase)).joinToString("\n")
+        val news = listOfNotNull(templateHeadline(), handoverNews, worldNewsDigest(lastWorldPhase)).joinToString("\n")
         return BriefingReportPresenter.present(
             state = engine.state,
             report = null,
@@ -242,18 +247,14 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
 
     companion object {
         /**
-         * Both halves of every "한글 (Latin)" catalog leader name, except leaders still in office ([inOffice] holds
-         * world-state leader names) and the player's own leader.
+         * Both halves of every "한글 (Latin)" catalog leader name except leaders still in office ([inOffice] holds world-state
+         * leader names). The player's nation is not exempt: its leader is fictional from "continue" on (POLITICS_PLAN P2).
          */
-        fun deniedLeaderNames(inOffice: Set<String>, playerLeaderName: String): Set<String> {
-            val player = nameForms(playerLeaderName).map(::squash).toSet()
-            return LeaderProfileCatalog.PROFILES.asSequence()
+        fun deniedLeaderNames(inOffice: Set<String>): Set<String> =
+            LeaderProfileCatalog.PROFILES.asSequence()
                 .filter { it.name !in inOffice }
-                .map { nameForms(it.name) }
-                .filter { forms -> forms.none { squash(it) in player } }
-                .flatten()
+                .flatMap { nameForms(it.name) }
                 .toSet()
-        }
 
         private fun nameForms(name: String): List<String> {
             val open = name.indexOf('(')
@@ -262,7 +263,5 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
         }
-
-        private fun squash(text: String): String = text.filterNot(Char::isWhitespace).lowercase()
     }
 }

@@ -253,7 +253,7 @@ class GameSessionControllerIntegrationTest {
         while (controller.engine.state.turn < 200) controller.advanceTurn()
         assertTrue(controller.saveSession(1, "T200"))
         val termsAt200 = controller.worldState.leaderTerms
-        assertEquals(9, termsAt200.size, "every NPC major has a fictional term; the player has none")
+        assertEquals(10, termsAt200.size, "every major has a fictional term, the player's included (POLITICS_PLAN P2)")
 
         fun leadersTo260() = (200 until 260).map { controller.advanceTurn(); controller.worldState.leaders }
         val firstRun = leadersTo260()
