@@ -2,6 +2,7 @@ package com.ironmillennium.core.engine
 
 import com.ironmillennium.core.engine.model.*
 import com.ironmillennium.core.engine.nation.NationMacroeconomicTable
+import com.ironmillennium.core.engine.rules.ExtendedMacroShocks
 import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.rules.SimulationFormulas
 import com.ironmillennium.core.engine.tech.AutoResearchPolicy
@@ -126,7 +127,7 @@ class IronMillenniumEngine(
                 state.publicOpinion = max(0.0, state.publicOpinion - 0.4)
             }
         }
-        val rivalThreat = SimulationFormulas.calculateRivalThreatIndex(turn, state.rivalThreatBase)
+        val rivalThreat = SimulationFormulas.calculateRivalThreatIndex(turn, state.rivalThreatBase, state.regionalWar)
         if (turn in 36..48) {
             if (calculateCombatPower(policy.targetDoctrine) < rivalThreat) {
                 state.stability = max(0.0, state.stability - 0.5)
@@ -156,6 +157,15 @@ class IronMillenniumEngine(
         }
         if (turn in 112..113) {
             crisisShock -= SimulationConstants.SHOCK_G20_RELIEF_MONTHLY * exposure
+        }
+
+        // Extended phase: seeded recessions and commodity shocks replace the act calendar (engine-only runs use the fixed seed).
+        val extended = turn >= SimulationConstants.EXTENDED_START_TURN
+        if (extended) {
+            val macro = ExtendedMacroShocks.at(gameSeed ?: SimulationConstants.EXTERNAL_PRESSURE_SEED, state.nationIso, turn)
+            crisisShock += macro.globalDrag * exposure + macro.nationalDrag * difficulty.shockMul
+            oilShockFactor = max(oilShockFactor, macro.oilShockFactor)
+            tradeBalance -= macro.tradeLossFraction * exposure * openingMonthlyGdp
         }
         // Scheduled shock months (before coercion) also tighten the world market for rare earth and electronics.
         val worldMarketShare = if (crisisShock > 0.0 || oilShockFactor > 0.0) {
@@ -416,21 +426,26 @@ class IronMillenniumEngine(
         val techTiersGained = state.techTier - state.startTechTier
         // The business cycle is a surprise like the shocks (actual growth, not the trend); the synchronized GFC masks it.
         val cycleMonthly = if (gameSeed == null || turn in GFC_TURNS) 0.0 else businessCycleAnnual(gameSeed, state.nationIso, turn) / 12.0
+        // Extended phase: potential restarts at T120's output, its trend converges, and the output gap is pulled shut.
+        if (turn == SimulationConstants.EXTENDED_START_TURN) state.potentialGdp = state.gdp
+        val trendAnnual = if (extended) SimulationFormulas.extendedTrendGrowth(state.baseGrowth, turn) else state.baseGrowth
+        val gapPull = if (extended) SimulationConstants.EXT_GAP_CORRECTION_ANNUAL / 12.0 * ln(state.gdp / state.potentialGdp) else 0.0
         val gMonthly = SimulationFormulas.calculateMonthlyGdpGrowth(
-            basePotentialAnnual = state.baseGrowth,
+            basePotentialAnnual = trendAnnual,
             techTiersGained = techTiersGained,
             stability = state.stability,
             tradeBalanceRatio = tradeRatio,
             currentGdp = state.gdp,
             potentialGdp = state.potentialGdp,
-            crisisShock = crisisShock - cycleMonthly,
+            crisisShock = crisisShock - cycleMonthly + gapPull,
             manpower = totalManpower,
             oilDeficitRatio = oilDeficitRatio,
             growthBonusMonthly = growthBonusMonthly
         )
-        // Trend = the same growth with shocks, oil shortfall and shocked trade removed (same clamp), so the surprise is zero in calm months.
-        val gTrendMonthly = SimulationFormulas.calculateMonthlyGdpGrowth(
-            basePotentialAnnual = state.baseGrowth,
+        // Campaign trend = the same growth without shocks/oil/shocked trade. Extended trend = potential growth, so surprises sum to
+        // the bounded output gap and a lasting loss (e.g. an oil shortfall) lowers the level instead of surprising forever.
+        val gTrendMonthly = if (extended) trendAnnual / 12.0 else SimulationFormulas.calculateMonthlyGdpGrowth(
+            basePotentialAnnual = trendAnnual,
             techTiersGained = techTiersGained,
             stability = state.stability,
             tradeBalanceRatio = (state.baseTradeBalanceMonthly + state.bonusTradeMonthly) / max(1.0, monthlyGdp),
@@ -444,7 +459,7 @@ class IronMillenniumEngine(
         val newGdp = state.gdp * (1.0 + gMonthly)
         state.gdp = newGdp
         // Potential grows at the structural rate only, so growth bonuses above it raise capacityRatio and damp base growth.
-        state.potentialGdp *= 1.0 + state.baseGrowth / 12.0
+        state.potentialGdp *= 1.0 + trendAnnual / 12.0
         monthlyGdp = newGdp / 12.0
         val annualizedGrowth = gMonthly * 12.0
 
