@@ -163,7 +163,10 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         val records = phase.worldDigest.records
             .filter { it.visibility != Visibility.SECRET }
             .take(3)
-            .map { r -> "• ${r.actor} ${r.actionType}${r.target?.let { " → $it" } ?: ""}" }
+            .map { r ->
+                if (r.actionType == "LEADER_CHANGE") "• ${r.actor} 지도자 교체: ${r.leader} (${r.justification})"
+                else "• ${r.actor} ${r.actionType}${r.target?.let { " → $it" } ?: ""}"
+            }
         val feedback = phase.playerFeedbackMessages.take(3).map { "• $it" }
         val lines = records + feedback
         return if (lines.isEmpty()) null else "[국제 동향]\n" + lines.joinToString("\n")

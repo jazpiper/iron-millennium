@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "description": "Extended reign (T121+) leader succession rules. All successor names are fictional; firstElectionTurn follows each system's term calendar after 2009 (turn = (year-2000)*12 + month). ideology: 0 = dovish/multilateral, 1 = hawkish/nationalist.",
+  "nations": {
+    "USA": {
+      "system": "PRESIDENTIAL", "termMonths": 48, "termJitterMonths": 0, "maxTerms": 2, "firstElectionTurn": 157,
+      "ideologyMin": 0.30, "ideologyMax": 0.90, "ideologyDrift": 0.30,
+      "goals": ["GLOBAL_PRIMACY", "NONPROLIFERATION", "FREE_TRADE"],
+      "names": [
+        "에드윈 할로웨이 (Edwin Halloway)", "루스 앤 페넬 (Ruth Ann Pennell)", "마커스 델러헌트 (Marcus Delahunt)",
+        "캐서린 볼스테드 (Catherine Wolsted)", "시어도어 애시컴 (Theodore Ashcombe)", "로런 메릭스 (Lauren Merricks)",
+        "대니얼 오스가드 (Daniel Osgard)", "버지니아 탤벗린 (Virginia Talbot-Lynn)", "그랜트 웰퍼드 (Grant Whelford)",
+        "퍼트리샤 케이넌 (Patricia Keynan)", "월터 핀치먼 (Walter Finchman)", "엘리너 브룩시 (Eleanor Brooksey)",
+        "조너선 레이크먼 (Jonathan Rakeman)", "다이앤 코벌리 (Diane Coverley)", "새뮤얼 트렌섬 (Samuel Trentham)",
+        "헬렌 보스버그 (Helen Vossberg)"
+      ]
+    },
+    "CHN": {
+      "system": "SINGLE_PARTY", "termMonths": 60, "termJitterMonths": 0, "maxTerms": 2, "firstElectionTurn": 155,
+      "ideologyMin": 0.20, "ideologyMax": 0.65, "ideologyDrift": 0.15,
+      "goals": ["PEACEFUL_RISE", "RESOURCE_SECURITY", "TAIWAN_DETERRENCE"],
+      "names": [
+        "판위성 (Fan Yusheng)", "줘원한 (Zhuo Wenhan)", "위안즈헝 (Yuan Zhiheng)", "친사오린 (Qin Shaolin)",
+        "탕무천 (Tang Muchen)", "루정캉 (Lu Zhengkang)", "샤오징란 (Xiao Jinglan)", "궈한치 (Guo Hanqi)",
+        "셰톈위 (Xie Tianyu)", "위밍페이 (Yu Mingfei)", "펑쉬둥 (Peng Xudong)", "쩡리후이 (Zeng Lihui)",
+        "뤄젠칭 (Luo Jianqing)", "바이수항 (Bai Suhang)", "천쯔위안 (Chen Ziyuan)", "롄웨이궈 (Lian Weiguo)"
+      ]
+    },
+    "RUS": {
+      "system": "DOMINANT_PARTY", "termMonths": 72, "termJitterMonths": 0, "maxTerms": 2, "firstElectionTurn": 149,
+      "ideologyMin": 0.50, "ideologyMax": 0.95, "ideologyDrift": 0.15,
+      "goals": ["NEAR_ABROAD", "ENERGY_LEVERAGE", "ANTI_NATO_EXPANSION"],
+      "names": [
+        "아르카디 스테르냐코프 (Arkady Sternyakov)", "예브게니 크라스노루츠키 (Yevgeny Krasnolutsky)",
+        "니키타 볼호프스키 (Nikita Volkhovsky)", "타티야나 자레프스카야 (Tatiana Zarevskaya)",
+        "그리고리 토볼린 (Grigory Tobolin)", "스타니슬라프 우르만체프 (Stanislav Urmantsev)",
+        "레오니트 차갈로프 (Leonid Chagalov)", "일리야 코르사크 (Ilya Korsak)", "바딤 스베틀로프 (Vadim Svetlov)",
+        "올가 드루지니나 (Olga Druzhinina)", "표트르 야로슬라베츠 (Pyotr Yaroslavets)", "막심 오스트로긴 (Maxim Ostrogin)",
+        "콘스탄틴 베르홀라노프 (Konstantin Verkholanov)", "안톤 리소고로프 (Anton Lysogorov)",
+        "세묜 가브릴첸코 (Semyon Gavrilchenko)", "마리나 콜체바 (Marina Koltseva)"
+      ]
+    },
+    "JPN": {
+      "system": "PARLIAMENTARY", "termMonths": 36, "termJitterMonths": 12, "maxTerms": 0, "firstElectionTurn": 126,
+      "ideologyMin": 0.00, "ideologyMax": 0.55, "ideologyDrift": 0.25,
+      "goals": ["US_ALLIANCE", "ECON_RECOVERY", "ASIA_COMMUNITY"],
+      "names": [
+        "미나세 고이치 (Minase Koichi)", "시라미네 겐지 (Shiramine Kenji)", "아사기리 유코 (Asagiri Yuko)",
+        "구로즈미 다이스케 (Kurozumi Daisuke)", "하나부사 마사토 (Hanabusa Masato)", "미쓰루기 쇼헤이 (Mitsurugi Shohei)",
+        "오토나시 하루카 (Otonashi Haruka)", "이소나가 다쓰오 (Isonaga Tatsuo)", "쓰키시마 료 (Tsukishima Ryo)",
+        "기리타니 노부히코 (Kiritani Nobuhiko)", "야쓰시로 아키 (Yatsushiro Aki)", "히무로 세이지 (Himuro Seiji)",
+        "나기사와 도모에 (Nagisawa Tomoe)", "사에구사 히로키 (Saegusa Hiroki)", "아마기 슌스케 (Amagi Shunsuke)",
+        "가자미 노리코 (Kazami Noriko)"
+      ]
+    },
+    "DEU": {
+      "system": "PARLIAMENTARY", "termMonths": 48, "termJitterMonths": 0, "maxTerms": 0, "firstElectionTurn": 165,
+      "ideologyMin": 0.00, "ideologyMax": 0.40, "ideologyDrift": 0.20,
+      "goals": ["EU_INTEGRATION", "FISCAL_DISCIPLINE", "AVOID_WAR"],
+      "names": [
+        "클라우스디터 펠스만 (Klaus-Dieter Felsmann)", "우테 린덴하겐 (Ute Lindenhagen)", "마르틴 오버하우저 (Martin Oberhauser)",
+        "자비네 크뢴케 (Sabine Kroencke)", "요하네스 비터펠트 (Johannes Bitterfeld)", "레나테 홀트캄프 (Renate Holtkamp)",
+        "프리드리히 에슈베게 (Friedrich Eschwege)", "카타리나 묄렌베르크 (Katharina Moellenberg)", "토비아스 랑엔펠트 (Tobias Langenfeld)",
+        "안케 슈테르니켈 (Anke Sternickel)", "베른트 할버슈타트 (Bernd Halberstadt)", "질케 아이히발트 (Silke Eichwald)",
+        "하랄트 뵈티거 (Harald Boettiger)", "미리암 케슬라우 (Miriam Kesslau)", "콘라트 피셔링 (Konrad Fischerling)",
+        "페트라 로젠탈러 (Petra Rosenthaler)"
+      ]
+    },
+    "GBR": {
+      "system": "PARLIAMENTARY", "termMonths": 54, "termJitterMonths": 6, "maxTerms": 0, "firstElectionTurn": 125,
+      "ideologyMin": 0.20, "ideologyMax": 0.70, "ideologyDrift": 0.25,
+      "goals": ["SPECIAL_RELATIONSHIP", "FINANCIAL_STABILITY", "COUNTER_TERROR"],
+      "names": [
+        "앨리스터 펜던 (Alistair Penden)", "루시 해스커드 (Lucy Haskard)", "제임스 애슐리코트 (James Ashley-Cote)",
+        "헨리 블레드소 (Henry Bledsoe)", "피오나 맥리디 (Fiona MacReadie)", "오언 트레가스 (Owen Tregarth)",
+        "마틸다 크랜웰 (Matilda Cranwell)", "사이먼 웨더릴 (Simon Wetherill)", "해리엇 던모어 (Harriet Dunmore)",
+        "휴 펠브리지 (Hugh Felbridge)", "이머전 스톡데일 (Imogen Stockdale)", "로버트 핀즈버리 (Robert Finsbury)",
+        "엘리너 휫컴 (Eleanor Whitcombe)", "개러스 랜드레스 (Gareth Landreth)", "캐럴라인 애시그로브 (Caroline Ashgrove)",
+        "토머스 렌들섬 (Thomas Rendlesham)"
+      ]
+    },
+    "FRA": {
+      "system": "PRESIDENTIAL", "termMonths": 60, "termJitterMonths": 0, "maxTerms": 2, "firstElectionTurn": 149,
+      "ideologyMin": 0.20, "ideologyMax": 0.65, "ideologyDrift": 0.20,
+      "goals": ["EU_INTEGRATION", "MULTIPOLARITY", "UN_PRIMACY"],
+      "names": [
+        "오렐리앵 뒤페롱 (Aurelien Dupeyron)", "마리클레르 보주르 (Marie-Claire Beaujour)", "티보 랑글라드 (Thibault Lenglade)",
+        "엘로디 샤르메유 (Elodie Charmeil)", "베르트랑 오손 (Bertrand Aussonne)", "카미유 데로제 (Camille Desrozay)",
+        "질 몽베라크 (Gilles Montverac)", "상드린 발로리스 (Sandrine Vallauris)", "로랑 테시에르 (Laurent Teyssiere)",
+        "이자벨 퐁크레 (Isabelle Foncret)", "앙투안 브레비에르 (Antoine Breviere)", "클로에 사베른 (Chloe Saverne)",
+        "마티외 라루이 (Mathieu Larrouy)", "폴린 지라르데 (Pauline Girardet)", "에티엔 볼랑제 (Etienne Vaulanger)",
+        "노에미 카스텔브라크 (Noemie Castelbrac)"
+      ]
+    },
+    "IND": {
+      "system": "PARLIAMENTARY", "termMonths": 60, "termJitterMonths": 0, "maxTerms": 0, "firstElectionTurn": 173,
+      "ideologyMin": 0.15, "ideologyMax": 0.65, "ideologyDrift": 0.25,
+      "goals": ["GROWTH", "STRATEGIC_AUTONOMY", "KASHMIR_SECURITY"],
+      "names": [
+        "아르준 멜라바니 (Arjun Melavani)", "수닐 바드라나트 (Sunil Badranath)", "프리야 칸두리 (Priya Kanduri)",
+        "비크람 탈레가온카르 (Vikram Talegaonkar)", "라자슈리 데브나트 (Rajashree Devnath)", "아닐 코탈왈 (Anil Kotalwal)",
+        "미낙시 바르트왈 (Meenakshi Bartwal)", "데벤드라 치트니스 (Devendra Chitnis)", "카비타 람발리 (Kavita Rambali)",
+        "수레시 판다르카르 (Suresh Pandharkar)", "니르말 카시바르 (Nirmal Kashivar)", "아누라다 벨란카르 (Anuradha Velankar)",
+        "하리시 마트루 (Harish Matroo)", "디팍 우파랄 (Deepak Uparal)", "사비트리 나가르코트 (Savitri Nagarkot)",
+        "로히트 데사이카르 (Rohit Desaikar)"
+      ]
+    },
+    "BRA": {
+      "system": "PRESIDENTIAL", "termMonths": 48, "termJitterMonths": 0, "maxTerms": 2, "firstElectionTurn": 133,
+      "ideologyMin": 0.00, "ideologyMax": 0.40, "ideologyDrift": 0.20,
+      "goals": ["SOUTH_SOUTH", "MERCOSUR", "BRIC_BLOC"],
+      "names": [
+        "마르셀루 칸데이아스 (Marcelo Candeias)", "루시아나 테이셰이리냐 (Luciana Teixeirinha)", "에드송 타콰랄 (Edson Taquaral)",
+        "하파엘 이타포앙 (Rafael Itapoa)", "줄리아나 페드레이라 (Juliana Pedreira)", "구스타부 미란델라 (Gustavo Mirandela)",
+        "베아트리스 코룸바 (Beatriz Corumba)", "오타비우 브란달리지 (Otavio Brandalise)", "페르난다 키샤다 (Fernanda Quixada)",
+        "치아구 라고아세카 (Tiago Lagoa-Seca)", "파트리시아 아마랄리나 (Patricia Amaralina)", "호드리구 파르나미링 (Rodrigo Parnamirim)",
+        "시모니 이타베라바 (Simone Itaberaba)", "카이우 벤투렐리 (Caio Venturelli)", "라리사 몬치베르지 (Larissa Monteverde)",
+        "비니시우스 아라카치 (Vinicius Aracati)"
+      ]
+    },
+    "KOR": {
+      "system": "PRESIDENTIAL", "termMonths": 60, "termJitterMonths": 0, "maxTerms": 1, "firstElectionTurn": 158,
+      "ideologyMin": 0.00, "ideologyMax": 0.45, "ideologyDrift": 0.25,
+      "goals": ["US_ALLIANCE", "PENINSULA_STABILITY", "GROWTH"],
+      "names": [
+        "남궁현석 (Namgung Hyeon-seok)", "제갈윤서 (Jegal Yun-seo)", "선우태경 (Seonu Tae-gyeong)", "황보도윤 (Hwangbo Do-yun)",
+        "독고민재 (Dokgo Min-jae)", "서문하린 (Seomun Ha-rin)", "사공준혁 (Sagong Jun-hyeok)", "동방서율 (Dongbang Seo-yul)",
+        "탁세온 (Tak Se-on)", "편도하 (Pyeon Do-ha)", "빈서강 (Bin Seo-gang)", "기태율 (Gi Tae-yul)",
+        "봉하진 (Bong Ha-jin)", "위서준 (Wi Seo-jun)", "맹도겸 (Maeng Do-gyeom)", "견우람 (Gyeon U-ram)"
+      ]
+    }
+  }
+}

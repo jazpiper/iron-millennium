@@ -41,7 +41,8 @@ class IronMillenniumEngine(
             t <= 36 -> Act.ACT_1_FRAGILE_DAWN
             t <= 72 -> Act.ACT_2_IMPERIAL_OVERSTRETCH
             t <= 104 -> Act.ACT_3_GREAT_UNRAVELING
-            else -> Act.ACT_4_CRUCIBLE_OF_HEGEMONY
+            t <= 120 -> Act.ACT_4_CRUCIBLE_OF_HEGEMONY
+            else -> Act.EXTENDED
         }
     }
 

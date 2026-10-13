@@ -2,6 +2,7 @@ package com.ironmillennium.core.engine.world
 
 import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.rules.SimulationFormulas
+import com.ironmillennium.core.engine.world.agent.LeaderProfile
 import com.ironmillennium.core.engine.world.agent.MajorNationAgent
 import com.ironmillennium.core.engine.world.diplomacy.AllianceResponse
 import com.ironmillennium.core.engine.world.diplomacy.DiplomacyResolver
@@ -31,7 +32,7 @@ internal object NpcWarResolver {
         world: WorldState,
         relations: Map<Pair<NationId, NationId>, Double>,
         playerNation: NationId,
-        leaders: Map<NationId, String>,
+        profileOf: (NationId) -> LeaderProfile,
         liveAnchors: List<HistoricalAnchor>
     ): Outcome {
         val turn = world.turn
@@ -39,7 +40,7 @@ internal object NpcWarResolver {
         val actions = mutableListOf<ResolvedWorldAction>()
         val digest = mutableListOf<WorldDigestAssembler.CandidateDigestRecord>()
         fun record(actor: NationId, type: String, target: NationId, text: String, magnitude: Int, tag: RationaleTag) {
-            val profile = WorldAiEngine.profileFor(actor, leaders, turn)
+            val profile = profileOf(actor)
             digest += WorldDigestAssembler.CandidateDigestRecord(
                 actor = actor, actionType = type, target = target, justification = text, isHistorical = tag == RationaleTag.HISTORICAL_TREND,
                 visibility = Visibility.PUBLIC, magnitude = magnitude, rationale = listOf(tag), leaderName = profile.name, quoteSeed = profile.personaSeed
@@ -78,7 +79,7 @@ internal object NpcWarResolver {
         for (nation in NationId.MAJOR_NATIONS) {
             if (nation == playerNation || wars.any { nation in it.aggressors || nation in it.defenders }) continue
             val agent = MajorNationAgent(nation)
-            val profile = WorldAiEngine.profileFor(nation, leaders, turn)
+            val profile = profileOf(nation)
             val msSelf = world.militaryStrengths[nation] ?: 0.0
             val target = NationId.entries.firstOrNull { target ->
                 if (target == nation || target == playerNation) return@firstOrNull false
@@ -119,7 +120,7 @@ internal object NpcWarResolver {
             val joiners = world.defensePactPartners(target).filter { ally ->
                 ally != playerNation && ally != nation && ally.isMajor && wars.none { ally in it.aggressors || ally in it.defenders } &&
                     DiplomacyResolver.resolveCallToArms(
-                        ally, target, rel(ally, target), WorldAiEngine.profileFor(ally, leaders, turn).personality.treatyFidelity
+                        ally, target, rel(ally, target), profileOf(ally).personality.treatyFidelity
                     ) == AllianceResponse.HONOR_FULL
             }.sortedBy { it.ordinal }
             wars += WarState("WAR_T${turn}_${nation.name}_${target.name}", setOf(nation), linkedSetOf(target) + joiners, turn, target.region)

@@ -3,6 +3,7 @@ package com.ironmillennium.core.engine.world.diplomacy
 import com.ironmillennium.core.engine.world.ActionKey
 import com.ironmillennium.core.engine.world.CandidateAction
 import com.ironmillennium.core.engine.world.NationId
+import com.ironmillennium.core.engine.world.agent.LeaderProfile
 import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
 import kotlin.math.tanh
 
@@ -38,9 +39,9 @@ object DiplomacyResolver {
         historicalFitH: Double = 0.0,
         regionalGravity: Double = 0.80,
         fatigueCount: Int = 0,
-        turn: Int = 1
+        turn: Int = 1,
+        leader: LeaderProfile = LeaderProfileCatalog.getProfile(responder, turn)
     ): Double {
-        val leader = LeaderProfileCatalog.getProfile(responder, turn)
         val p = leader.personality
 
         val termR = 35.0 * (bilateralRelation.coerceIn(-100.0, 100.0) / 100.0)

@@ -7,7 +7,9 @@ enum class Act(val displayName: String) {
     ACT_1_FRAGILE_DAWN("Act 1: The Fragile Dawn (T1~36, 2000.01-2002.12)"),
     ACT_2_IMPERIAL_OVERSTRETCH("Act 2: Imperial Overstretch (T37~72, 2003.01-2005.12)"),
     ACT_3_GREAT_UNRAVELING("Act 3: The Great Unraveling (T73~104, 2006.01-2008.08)"),
-    ACT_4_CRUCIBLE_OF_HEGEMONY("Act 4: Crucible of Hegemony (T105~120, 2008.09-2009.12)")
+    ACT_4_CRUCIBLE_OF_HEGEMONY("Act 4: Crucible of Hegemony (T105~120, 2008.09-2009.12)"),
+    /** Extended reign past the campaign; has no act checkpoint slot. */
+    EXTENDED("Act 5: 대체 역사 (T121~, 2010.01-)")
 }
 
 enum class TacticalDoctrine {

@@ -244,6 +244,25 @@ class GameSessionControllerIntegrationTest {
     }
 
     @Test
+    fun extendedLeaderSuccessionsSurviveSaveAndLoadAtTurn200() {
+        val controller = newController(repo = GameStateRepository.openFile(tempDir.resolve("succession.db")))
+        controller.startSession("KOR", gameSeed = 31L)
+        repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
+        assertTrue(controller.worldState.leaderTerms.isEmpty(), "no succession terms inside the campaign")
+        assertTrue(controller.continueCampaign())
+        while (controller.engine.state.turn < 200) controller.advanceTurn()
+        assertTrue(controller.saveSession(1, "T200"))
+        val termsAt200 = controller.worldState.leaderTerms
+        assertEquals(9, termsAt200.size, "every NPC major has a fictional term; the player has none")
+
+        fun leadersTo260() = (200 until 260).map { controller.advanceTurn(); controller.worldState.leaders }
+        val firstRun = leadersTo260()
+        assertTrue(controller.loadSession(1))
+        assertEquals(termsAt200, controller.worldState.leaderTerms)
+        assertEquals(firstRun, leadersTo260(), "same save, same seed: the same successors")
+    }
+
+    @Test
     fun preWindowSavesWithLongerEngineHistoryLoadTheNewestWindow() {
         val controller = newController()
         controller.startSession("KOR")

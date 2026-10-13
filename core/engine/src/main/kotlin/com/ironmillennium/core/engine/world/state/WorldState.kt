@@ -2,6 +2,7 @@ package com.ironmillennium.core.engine.world.state
 
 import com.ironmillennium.core.engine.world.*
 import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
+import com.ironmillennium.core.engine.world.agent.LeaderTerm
 import com.ironmillennium.core.engine.world.diplomacy.Treaty
 import com.ironmillennium.core.engine.world.diplomacy.TreatyType
 import com.ironmillennium.core.engine.world.diplomacy.WarState
@@ -40,6 +41,8 @@ data class WorldState(
     val lastDigest: WorldDigest? = null,
     /** Ruling leader name per major nation; compared against the catalog for D_lead (§3.2). */
     val leaders: Map<NationId, String> = emptyMap(),
+    /** Extended-reign (T121+) NPC terms; empty in the campaign, derived from [leaders] when an old save lacks them. */
+    val leaderTerms: Map<NationId, LeaderTerm> = emptyMap(),
     /** Consecutive turns the player's rival relation has been in WAR_CRISIS (<= -70), §2.9. */
     val playerWarCrisisTurns: Int = 0,
     /** Consecutive WAR_CRISIS turns per NPC pair (lower ordinal first), §2.9 gate 1; pairs at 0 are absent. */

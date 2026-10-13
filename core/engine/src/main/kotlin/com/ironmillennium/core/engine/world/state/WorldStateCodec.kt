@@ -9,6 +9,7 @@ import com.ironmillennium.core.engine.world.RationaleTag
 import com.ironmillennium.core.engine.world.Region
 import com.ironmillennium.core.engine.world.Visibility
 import com.ironmillennium.core.engine.world.WorldDigest
+import com.ironmillennium.core.engine.world.agent.LeaderTerm
 import com.ironmillennium.core.engine.world.diplomacy.Treaty
 import com.ironmillennium.core.engine.world.diplomacy.TreatyType
 import com.ironmillennium.core.engine.world.diplomacy.WarState
@@ -50,6 +51,7 @@ object WorldStateCodec {
         "regionalGravity" to state.regionalGravity.entries.associate { (r, g) -> r.name to g },
         "lastDigest" to state.lastDigest?.let(::encodeDigest),
         "leaders" to encodeNationMap(state.leaders),
+        "leaderTerms" to state.leaderTerms.entries.associate { (n, t) -> n.name to encodeLeaderTerm(t) },
         "playerWarCrisisTurns" to state.playerWarCrisisTurns,
         "npcWarCrisisTurns" to encodePairMap(state.npcWarCrisisTurns)
     )
@@ -82,6 +84,8 @@ object WorldStateCodec {
                 .associate { (k, v) -> Region.valueOf(k.asString()) to v.asDouble() },
             lastDigest = tree["lastDigest"]?.let { decodeDigest(it.asMap()) },
             leaders = decodeNationMap(tree["leaders"]) { it.asString() },
+            // Absent in pre-A3 saves; the next extended world phase derives terms from [leaders].
+            leaderTerms = tree["leaderTerms"]?.let { raw -> decodeNationMap(raw) { decodeLeaderTerm(it.asMap()) } } ?: emptyMap(),
             // Absent in pre-B4 saves.
             playerWarCrisisTurns = tree["playerWarCrisisTurns"]?.asInt() ?: 0,
             // Absent in pre-T2 saves.
@@ -108,6 +112,22 @@ object WorldStateCodec {
         raw.asMap().entries.associate { (k, v) -> nation(k) to value(v) }
 
     // ---------------------------------------------------------------- records
+
+    private fun encodeLeaderTerm(t: LeaderTerm): Map<String, Any?> = linkedMapOf(
+        "name" to t.name,
+        "ideology" to t.ideology,
+        "generation" to t.generation,
+        "termsServed" to t.termsServed,
+        "nextElectionTurn" to t.nextElectionTurn
+    )
+
+    private fun decodeLeaderTerm(m: Map<*, *>): LeaderTerm = LeaderTerm(
+        name = m.string("name"),
+        ideology = m["ideology"].asDouble(),
+        generation = m.int("generation"),
+        termsServed = m.int("termsServed"),
+        nextElectionTurn = m.int("nextElectionTurn")
+    )
 
     private fun encodeTreaty(t: Treaty): Map<String, Any?> = linkedMapOf(
         "id" to t.id,
