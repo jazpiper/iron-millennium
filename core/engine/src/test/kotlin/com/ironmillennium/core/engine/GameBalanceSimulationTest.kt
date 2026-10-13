@@ -287,7 +287,9 @@ class GameBalanceSimulationTest {
         // [A11] Balanced Run Best-or-Tied Score
         assertTrue(bResult.finalScore >= max(mResult.finalScore, cResult.finalScore),
             "[A11] Balanced run score (${bResult.finalScore}) must be >= max(M: ${mResult.finalScore}, C: ${cResult.finalScore})")
-        assertEquals(HistoryGrade.S, bResult.grade, "[A11] Balanced run must achieve Grade S")
+        // BALANCE_PLAN.md A14: with stability no longer pinned at 100, S is reserved for exceptional play.
+        assertTrue(bResult.grade == HistoryGrade.A || bResult.grade == HistoryGrade.B,
+            "[A11] Balanced run must achieve Grade A or B, got ${bResult.grade} (${bResult.finalScore})")
         assertEquals(0, bResult.vulnerabilities.size, "[A11] Balanced run must have 0 severe vulnerabilities")
 
         println("==================================================================")

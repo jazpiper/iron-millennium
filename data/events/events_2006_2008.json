@@ -11,23 +11,27 @@
     },
     "choices": [
       {
-        "choice_id": "gas_strategic_stockpile_boost",
-        "label": "국가 전략 비축 가스 확충 및 장기 LNG 직도입 계약 체결",
-        "expected_impact": "에너지 공급 충격을 흡수하지만 비축 시설 건설과 도입 단가 프리미엄이 발생합니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -1200000000.0,
-          "political_power_delta": 10
-        }
-      },
-      {
         "choice_id": "gas_transit_treaty_arbitration",
         "label": "에너지 헌장 조약(ECT) 기반 국제 중재 및 파이프라인 통과선 감시단 파견",
         "expected_impact": "국제법적 중재로 분쟁을 진정시키나 러시아의 영향력을 제어하기엔 역부족입니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -200000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "gas_strategic_stockpile_boost",
+        "label": "국가 전략 비축 가스 확충 및 장기 LNG 직도입 계약 체결",
+        "expected_impact": "에너지 공급 충격을 흡수하지만 비축 시설 건설과 도입 단가 프리미엄이 발생합니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 10,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -35,9 +39,11 @@
         "label": "원자력 발전소 신규 증설 및 기저 부하 자립 로드맵 발표",
         "expected_impact": "장기적 발전 원가를 낮추나 환경단체의 반발과 초기 건설 비용이 투입됩니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -2000000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -57,25 +63,16 @@
     },
     "choices": [
       {
-        "choice_id": "lebanon_un_peacekeeping_dispatch",
-        "label": "유엔 레바논 평화유지군(UNIFIL) 동명부대 파병 및 정전 감시",
-        "expected_impact": "유엔 평화유지 활동에 기여하며 국격을 높이나 해외 파병 장병들의 피격 위험이 따릅니다.",
-        "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -600000000.0,
-          "political_power_delta": 20,
-          "military_readiness_delta": 5
-        }
-      },
-      {
         "choice_id": "lebanon_hybrid_warfare_rd",
         "label": "능동방호장치(APS) 및 로켓 요격 아이언돔급 방공망 기술 R&D 착수",
         "expected_impact": "대전차 미사일과 로켓탄을 막아내는 차세대 방호 체계를 국산화합니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -1500000000.0,
           "political_power_delta": 15,
-          "military_readiness_delta": 10
+          "military_readiness_delta": 10,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -83,9 +80,24 @@
         "label": "중동 분쟁 당사자 전면 무기 금수 및 비군사적 인도 구호 집중",
         "expected_impact": "분쟁 연루 리스크를 차단하나 방산 수출 기회를 상실합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -200000000.0,
-          "political_power_delta": 5
+          "political_power_delta": 5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "lebanon_un_peacekeeping_dispatch",
+        "label": "유엔 레바논 평화유지군(UNIFIL) 동명부대 파병 및 정전 감시",
+        "expected_impact": "유엔 평화유지 활동에 기여하며 국격을 높이나 해외 파병 장병들의 피격 위험이 따릅니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -600000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -113,17 +125,9 @@
           "stability_delta": -2,
           "money_delta": -1800000000.0,
           "political_power_delta": 20,
-          "military_readiness_delta": 20
-        }
-      },
-      {
-        "choice_id": "nuclear_unsc_1718_enforcement",
-        "label": "유엔 결의 1718호 대북 금융·해상 제재 전면 동참 및 경협 잠정 중단",
-        "expected_impact": "국제 대북 압박망을 완성하나 남북 관계가 파국으로 치닫습니다.",
-        "state_modifiers": {
-          "stability_delta": -3,
-          "money_delta": -800000000.0,
-          "political_power_delta": 15
+          "military_readiness_delta": 20,
+          "opinion_delta": -1,
+          "opposition_delta": 6
         }
       },
       {
@@ -131,9 +135,23 @@
         "label": "베이징 채널 가동 및 6자회담 2.13 합의 조기 도출 총력전",
         "expected_impact": "대화 국면으로 전환시켜 시장 패닉을 진정시키나 굴종 외교 비판을 받습니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -500000000.0,
-          "political_power_delta": -5
+          "political_power_delta": -5,
+          "opinion_delta": 4,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "nuclear_unsc_1718_enforcement",
+        "label": "유엔 결의 1718호 대북 금융·해상 제재 전면 동참 및 경협 잠정 중단",
+        "expected_impact": "국제 대북 압박망을 완성하나 남북 관계가 파국으로 치닫습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -800000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": -2,
+          "opposition_delta": 7
         }
       }
     ],
@@ -153,13 +171,15 @@
     },
     "choices": [
       {
-        "choice_id": "saddam_sectarian_peacekeeping",
-        "label": "종파 갈등 중재 외교단 파견 및 바그다드 평화 정착 지원",
-        "expected_impact": "중동 평화 중재 노력을 펼치나 현지 폭력 사태를 통제하기엔 역부족입니다.",
+        "choice_id": "saddam_regional_arms_deal",
+        "label": "안정 성향 중동 온건국가들과의 방산 안보 협력 확대",
+        "expected_impact": "자주국방 무기 수출 판로를 넓혀 재정적 이익을 거둡니다.",
         "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": -400000000.0,
-          "political_power_delta": 10
+          "stability_delta": -2,
+          "money_delta": 800000000.0,
+          "political_power_delta": 10,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -167,20 +187,24 @@
         "label": "주둔군 방호 기지 요새화 및 비전투 인력 위험 지역 철수",
         "expected_impact": "피해 발생을 최소화하나 작전 반경이 위축됩니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -300000000.0,
           "political_power_delta": 5,
-          "military_readiness_delta": 5
+          "military_readiness_delta": 5,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
-        "choice_id": "saddam_regional_arms_deal",
-        "label": "안정 성향 중동 온건국가들과의 방산 안보 협력 확대",
-        "expected_impact": "자주국방 무기 수출 판로를 넓혀 재정적 이익을 거둡니다.",
+        "choice_id": "saddam_sectarian_peacekeeping",
+        "label": "종파 갈등 중재 외교단 파견 및 바그다드 평화 정착 지원",
+        "expected_impact": "중동 평화 중재 노력을 펼치나 현지 폭력 사태를 통제하기엔 역부족입니다.",
         "state_modifiers": {
-          "stability_delta": 0,
-          "money_delta": 800000000.0,
-          "political_power_delta": 10
+          "stability_delta": -1,
+          "money_delta": -400000000.0,
+          "political_power_delta": 10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -200,14 +224,29 @@
     },
     "choices": [
       {
+        "choice_id": "asat_responsive_launch_rd",
+        "label": "신속 재발사 소형 고체 발사체 및 정찰 마이크로위성 군집 개발",
+        "expected_impact": "유사시 격추된 위성을 즉각 보충하는 우주 복원력을 확보합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -1800000000.0,
+          "political_power_delta": 10,
+          "military_readiness_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
         "choice_id": "asat_space_situational_awareness",
         "label": "우주상황인식(SSA) 레이더 망 확충 및 위성 궤도 회피 제어 기술 개발",
         "expected_impact": "국가 핵심 통신·정찰 위성을 우주 파편과 요격으로부터 보호합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -1200000000.0,
           "political_power_delta": 15,
-          "military_readiness_delta": 10
+          "military_readiness_delta": 10,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -215,20 +254,11 @@
         "label": "우주 군비경쟁 방지(PAROS) 다자 협약 제정 주도 및 외교적 규탄",
         "expected_impact": "우주의 평화적 이용 명분을 쥐나 강대국들의 군비 확장을 막기 어렵습니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -100000000.0,
-          "political_power_delta": 20
-        }
-      },
-      {
-        "choice_id": "asat_responsive_launch_rd",
-        "label": "신속 재발사 소형 고체 발사체 및 정찰 마이크로위성 군집 개발",
-        "expected_impact": "유사시 격추된 위성을 즉각 보충하는 우주 복원력을 확보합니다.",
-        "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": -1800000000.0,
-          "political_power_delta": 10,
-          "military_readiness_delta": 15
+          "political_power_delta": 20,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -252,9 +282,11 @@
         "label": "국내 시중은행 외화 유동성 전수 스트레스 테스트 및 건전성 규제",
         "expected_impact": "해외 파생상품 부실 익스포저를 선제 차단하여 금융 방파제를 쌓습니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -500000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -262,9 +294,11 @@
         "label": "기준금리 동결 및 경기 연착륙을 위한 내수 소비 진작책 유지",
         "expected_impact": "단기 경기 호황을 이어가나 장기 금융 버블 붕괴 위험을 키웁니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": 800000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -272,9 +306,11 @@
         "label": "외환시장안정기금 조성 및 통화스와프 외교 물밑 추진",
         "expected_impact": "외화 자금 이탈에 대비한 긴급 유동성 라인을 확보합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -1000000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -294,14 +330,28 @@
     },
     "choices": [
       {
+        "choice_id": "estonia_critical_infrastructure_airgap",
+        "label": "전력·원전·군 지휘통신망 외부 인터넷 완전 망분리(Air-gap)",
+        "expected_impact": "핵심 시설의 해킹을 원천 차단하지만 업무 효율성이 저하됩니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 10,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
         "choice_id": "estonia_cyber_security_command",
         "label": "국가사이버안전센터 국방 산하 격상 및 군 사이버사령부 창설",
         "expected_impact": "국가 사이버 방호 역량을 군사적 수준으로 끌어올립니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -800000000.0,
           "political_power_delta": 15,
-          "military_readiness_delta": 10
+          "military_readiness_delta": 10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -309,19 +359,11 @@
         "label": "NATO 및 다자간 사이버 방위 공동 대응 협정 체결",
         "expected_impact": "국제 사이버 방호 우산에 편입되나 주권 전산망 정보 공유 논란이 발생합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -400000000.0,
-          "political_power_delta": 20
-        }
-      },
-      {
-        "choice_id": "estonia_critical_infrastructure_airgap",
-        "label": "전력·원전·군 지휘통신망 외부 인터넷 완전 망분리(Air-gap)",
-        "expected_impact": "핵심 시설의 해킹을 원천 차단하지만 업무 효율성이 저하됩니다.",
-        "state_modifiers": {
-          "stability_delta": 4,
-          "money_delta": -1200000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 20,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -341,14 +383,15 @@
     },
     "choices": [
       {
-        "choice_id": "orchard_counter_proliferation_inspect",
-        "label": "대량살상무기 확산방지구상(PSI) 해상 봉쇄 차단 작전 참여",
-        "expected_impact": "북한·이란 등의 핵무기 부품 밀수출을 원천 봉쇄하나 국경 긴장이 고조됩니다.",
+        "choice_id": "orchard_iaea_diplomatic_probe",
+        "label": "IAEA 사찰 강화 촉구 및 핵 비확산 외교 공조 유지",
+        "expected_impact": "무력 분쟁 대신 국제기구를 통한 검증을 요구합니다.",
         "state_modifiers": {
           "stability_delta": -1,
-          "money_delta": -600000000.0,
-          "political_power_delta": 15,
-          "military_readiness_delta": 10
+          "money_delta": -100000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -356,20 +399,25 @@
         "label": "공대지 스텔스 장거리 정밀순항미사일(타우러스급) 도입 추진",
         "expected_impact": "적 종심 핵시설을 원거리에서 은밀히 파괴할 타격력을 확보합니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -2000000000.0,
           "political_power_delta": 15,
-          "military_readiness_delta": 15
+          "military_readiness_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
-        "choice_id": "orchard_iaea_diplomatic_probe",
-        "label": "IAEA 사찰 강화 촉구 및 핵 비확산 외교 공조 유지",
-        "expected_impact": "무력 분쟁 대신 국제기구를 통한 검증을 요구합니다.",
+        "choice_id": "orchard_counter_proliferation_inspect",
+        "label": "대량살상무기 확산방지구상(PSI) 해상 봉쇄 차단 작전 참여",
+        "expected_impact": "북한·이란 등의 핵무기 부품 밀수출을 원천 봉쇄하나 국경 긴장이 고조됩니다.",
         "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -100000000.0,
-          "political_power_delta": 20
+          "stability_delta": -2,
+          "money_delta": -600000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 5
         }
       }
     ],
@@ -393,19 +441,11 @@
         "label": "서해평화협력특별지대 추진 및 한반도 종전선언 4자 회담 제안",
         "expected_impact": "군사적 충돌 위험을 획기적으로 낮추고 동북아 평화 번영을 주도합니다.",
         "state_modifiers": {
-          "stability_delta": 5,
+          "stability_delta": 1,
           "money_delta": -1500000000.0,
-          "political_power_delta": 25
-        }
-      },
-      {
-        "choice_id": "summit2_economic_cooperation_priority",
-        "label": "도로·철도 연결 및 개성공단 2단계 상업적 실리 우선 추진",
-        "expected_impact": "물류망 확충을 통해 중소기업의 활로를 뚫습니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -2500000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 25,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       },
       {
@@ -413,9 +453,23 @@
         "label": "비핵화 실질 진전과 연계한 엄격한 상호주의 경제 지원 원칙 고수",
         "expected_impact": "대북 퍼주기 논란을 불식시키나 남북 합의의 즉각 이행이 지연됩니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": 0.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "summit2_economic_cooperation_priority",
+        "label": "도로·철도 연결 및 개성공단 2단계 상업적 실리 우선 추진",
+        "expected_impact": "물류망 확충을 통해 중소기업의 활로를 뚫습니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -2500000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -439,19 +493,11 @@
         "label": "서방 진영과 함께 코소보 독립 조기 공식 승인",
         "expected_impact": "대서양 동맹과의 신뢰를 다지나 러시아 및 세르비아와의 관계가 급랭합니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": 0.0,
-          "political_power_delta": 15
-        }
-      },
-      {
-        "choice_id": "kosovo_oppose_territorial_integrity",
-        "label": "국가 주권과 영토 보전 원칙 고수 및 승인 유보",
-        "expected_impact": "분리독립 선례 확산을 경계하는 비동맹권과의 관계를 보호합니다.",
-        "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": 0.0,
-          "political_power_delta": 10
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -459,9 +505,23 @@
         "label": "발칸 지역 인도적 재건 지원 및 경제 개발 기금 출연",
         "expected_impact": "외교적 승인 갈등에서 한발 물러나 실질적 재건 협력을 제공합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -300000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "kosovo_oppose_territorial_integrity",
+        "label": "국가 주권과 영토 보전 원칙 고수 및 승인 유보",
+        "expected_impact": "분리독립 선례 확산을 경계하는 비동맹권과의 관계를 보호합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -481,23 +541,15 @@
     },
     "choices": [
       {
-        "choice_id": "food_overseas_agriculture_bases",
-        "label": "해외 농업 기지 확보 및 공공 곡물비축제도 법제화",
-        "expected_impact": "중장기 곡물 자급률을 높이고 수급 불안을 해소합니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -1200000000.0,
-          "political_power_delta": 15
-        }
-      },
-      {
         "choice_id": "food_emergency_grain_subsidies",
         "label": "서민 식료품 물가 안정 긴급 보조금 지급 및 관세 면제",
         "expected_impact": "장바구니 물가 충격을 완화하여 민생을 안정시킵니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -800000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -505,9 +557,23 @@
         "label": "스마트팜 및 기후적응형 유전자변형 다수확 종자 R&D 투자",
         "expected_impact": "농업 기술 혁신을 이루나 상용화까지 시간이 필요합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -1000000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "food_overseas_agriculture_bases",
+        "label": "해외 농업 기지 확보 및 공공 곡물비축제도 법제화",
+        "expected_impact": "중장기 곡물 자급률을 높이고 수급 불안을 해소합니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -527,13 +593,15 @@
     },
     "choices": [
       {
-        "choice_id": "oil_emergency_fuel_tax_cut",
-        "label": "유류세 30% 한시 인하 및 에너지 취약계층 환급금 지급",
-        "expected_impact": "국민 물가 고통을 즉각 덜어주나 막대한 세수 결손이 발생합니다.",
+        "choice_id": "oil_strategic_reserves_release",
+        "label": "정부 비축유 방출 및 해외 자주개발 유전 생산량 풀가동",
+        "expected_impact": "시장 수급 안정을 유도하고 정유업계의 연쇄 도산을 막습니다.",
         "state_modifiers": {
-          "stability_delta": 4,
-          "money_delta": -2500000000.0,
-          "political_power_delta": 10
+          "stability_delta": 0,
+          "money_delta": -800000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -543,17 +611,21 @@
         "state_modifiers": {
           "stability_delta": -2,
           "money_delta": 1000000000.0,
-          "political_power_delta": -10
+          "political_power_delta": -10,
+          "opinion_delta": -4,
+          "opposition_delta": 6
         }
       },
       {
-        "choice_id": "oil_strategic_reserves_release",
-        "label": "정부 비축유 방출 및 해외 자주개발 유전 생산량 풀가동",
-        "expected_impact": "시장 수급 안정을 유도하고 정유업계의 연쇄 도산을 막습니다.",
+        "choice_id": "oil_emergency_fuel_tax_cut",
+        "label": "유류세 30% 한시 인하 및 에너지 취약계층 환급금 지급",
+        "expected_impact": "국민 물가 고통을 즉각 덜어주나 막대한 세수 결손이 발생합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -800000000.0,
-          "political_power_delta": 15
+          "stability_delta": 0,
+          "money_delta": -2500000000.0,
+          "political_power_delta": 10,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       }
     ],
@@ -577,19 +649,11 @@
         "label": "정상급 축하 사절단 파견 및 한·중·일 동북아 번영 대화 가동",
         "expected_impact": "대중국 외교 관계를 최고조로 끌어올리고 역내 경협을 심화합니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -300000000.0,
-          "political_power_delta": 25
-        }
-      },
-      {
-        "choice_id": "olympics_national_brand_marketing",
-        "label": "올림픽 특수를 겨냥한 국가 첨단 IT·문화 상품 글로벌 마케팅",
-        "expected_impact": "글로벌 소비자들에게 국가 브랜드를 각인시켜 수출 실적을 거둡니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": 1200000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 25,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -597,9 +661,23 @@
         "label": "인권 및 환경 가치 준수 촉구와 비정치적 선수단 참가 한정",
         "expected_impact": "자유민주주의 원칙을 지키나 베이징의 외교적 불쾌감을 삽니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": 0.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "olympics_national_brand_marketing",
+        "label": "올림픽 특수를 겨냥한 국가 첨단 IT·문화 상품 글로벌 마케팅",
+        "expected_impact": "글로벌 소비자들에게 국가 브랜드를 각인시켜 수출 실적을 거둡니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": 1200000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -624,20 +702,12 @@
         "label": "러시아 침략 규탄 동참 및 동유럽 방어 기여금 공여",
         "expected_impact": "대서양 동맹국들과의 연대를 다지나 러시아와의 무역 및 에너지 협력이 마비됩니다.",
         "state_modifiers": {
-          "stability_delta": -1,
+          "stability_delta": -2,
           "money_delta": -800000000.0,
           "political_power_delta": 20,
-          "military_readiness_delta": 10
-        }
-      },
-      {
-        "choice_id": "georgia_pragmatic_neutral_stance",
-        "label": "조기 휴전 지지 및 대러 에너지 협력 지속 유지",
-        "expected_impact": "경제적 실리를 지키나 서방 동맹국들로부터 기회주의적 태도라는 비판을 받습니다.",
-        "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": 500000000.0,
-          "political_power_delta": -10
+          "military_readiness_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 5
         }
       },
       {
@@ -645,10 +715,24 @@
         "label": "정규군 기계화 전단 화력 증강 및 자주국방 전력 긴급 배치",
         "expected_impact": "힘에 의한 현상변경에 굴복하지 않는 철통같은 독자 방위력을 건설합니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -2500000000.0,
           "political_power_delta": 25,
-          "military_readiness_delta": 20
+          "military_readiness_delta": 20,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "georgia_pragmatic_neutral_stance",
+        "label": "조기 휴전 지지 및 대러 에너지 협력 지속 유지",
+        "expected_impact": "경제적 실리를 지키나 서방 동맹국들로부터 기회주의적 태도라는 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": 500000000.0,
+          "political_power_delta": -10,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],

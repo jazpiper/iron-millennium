@@ -46,6 +46,8 @@ data class NationDefinition(
     val inflation: Double,
     val unemployment: Double,
     val tradeBalance: Double,
+    /** `economy.trade_exposure`: global-shock multiplier from 2008 trade openness (1.0 when absent). */
+    val tradeExposure: Double,
     val armyDivisions: Int,
     val navyFleets: Int,
     val airWings: Int,

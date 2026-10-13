@@ -145,6 +145,19 @@ object CrisisModalPresenter {
             )
         }
 
+        // Opposition pressure is a cost: a rise is shown as negative.
+        val oppDelta = (modifiers["opposition_delta"] as? Number)?.toInt() ?: 0
+        if (oppDelta != 0) {
+            chips.add(
+                ModifierDiffChipState(
+                    label = "야당 압력",
+                    deltaFormatted = if (oppDelta > 0) "+$oppDelta" else "$oppDelta",
+                    unit = "",
+                    isPositive = oppDelta < 0
+                )
+            )
+        }
+
         val milReadiness = (modifiers["military_readiness_delta"] as? Number)?.toInt() ?: 0
         if (milReadiness != 0) {
             chips.add(

@@ -301,7 +301,7 @@ class AdversarialChallenger2Phase3StressTest {
     // =========================================================================
 
     @Test
-    @DisplayName("Playthrough 2.1 — 120-Turn Empirical Playthroughs: KOR, USA, JPN, RUS Grade A/S")
+    @DisplayName("Playthrough 2.1 — 120-Turn Empirical Playthroughs: KOR, USA, JPN in A..B, RUS in B..C, nobody S")
     fun test120TurnPlaythroughsKoreaUsaJapanRussia() {
         val testNations = listOf("KOR", "USA", "JPN", "RUS")
 
@@ -311,7 +311,8 @@ class AdversarialChallenger2Phase3StressTest {
                 gameStateRepository = GameStateRepository("jdbc:sqlite::memory:"),
                 audioService = MockAudioEngineService()
             )
-            session.startSession(nationCode)
+            // B4: coercion dice follow the game seed, so a fixed seed keeps the score assertions deterministic.
+            session.startSession(nationCode, gameSeed = 42L)
 
             val initialGdp = session.engine.state.gdp
             assertTrue(initialGdp > 0.0, "Initial GDP for $nationCode must be positive")
@@ -355,10 +356,12 @@ class AdversarialChallenger2Phase3StressTest {
 
             val scorecard = session.sessionState.value.finalScorecard
             assertNotNull(scorecard, "$nationCode scorecard must be generated")
-            assertTrue(scorecard!!.totalScore >= 750.0, "$nationCode score must be >= 750.0 for Grade A/S (actual: ${scorecard.totalScore})")
+            // BALANCE_PLAN.md B5 strict grading: default play is never S and centres on B; RUS ends in the GFC trough
+            // with an empty treasury and is one of the harness's C nations (C share target 10-30%).
+            val allowed = if (nationCode == "RUS") setOf(HistoryGrade.B, HistoryGrade.C) else setOf(HistoryGrade.A, HistoryGrade.B)
             assertTrue(
-                scorecard.grade == HistoryGrade.S || scorecard.grade == HistoryGrade.A,
-                "$nationCode must achieve Grade A or S, but got ${scorecard.grade} with score ${scorecard.totalScore}"
+                scorecard!!.grade in allowed,
+                "$nationCode must land in $allowed, but got ${scorecard.grade} with score ${scorecard.totalScore}"
             )
         }
     }

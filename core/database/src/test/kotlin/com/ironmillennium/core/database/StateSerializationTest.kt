@@ -6,9 +6,11 @@ import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.model.TacticalDoctrine
+import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.tech.ActiveResearchProject
 import com.ironmillennium.core.engine.tech.ResearchManager
 import org.junit.jupiter.api.Assertions.*
+import org.json.JSONObject
 import org.junit.jupiter.api.Test
 
 class StateSerializationTest {
@@ -121,17 +123,20 @@ class StateSerializationTest {
             stability = 41.5,
             publicOpinion = 37.25,
             techTier = 3,
+            startTechTier = 2,
             isAtWar = true,
             warMonths = 4,
             nationIso = "JPN",
             baseGrowth = 0.012,
             baseTradeBalanceMonthly = -350_000_000.0,
+            tradeExposure = 0.76,
             bonusGrowthAnnual = 0.004,
             bonusCombatPower = 120.0,
             bonusDeterrence = 0.15,
             bonusTradeMonthly = 75_000_000.0,
             electronicsShortage = 0.35,
-            politicalPowerOffset = -12.5
+            politicalPowerOffset = -12.5,
+            opposition = 17.25
         )
         original.forces["CARRIER_STRIKE_GROUP"] = 1
         original.unlockedUnitCodes.add("CARRIER_STRIKE_GROUP")
@@ -147,6 +152,86 @@ class StateSerializationTest {
         // Data-class equality covers every constructor field, so a newly added field that is not persisted fails here.
         assertEquals(original, restored)
         assertEquals(original.politicalPower, restored.politicalPower, 1e-9)
+    }
+
+    @Test
+    fun saveWithoutOppositionStockLoadsWithZeroOpposition() {
+        val record = StateSerialization.serializeSimulationState(
+            slotId = 2, state = SimulationState(opposition = 9.0), nationId = "KOR", nationName = "대한민국",
+            leaderName = "김대중", ideology = "민주주의", defconLevel = 4
+        )
+        val legacyDomestic = JSONObject(record.domesticJson).apply { remove("opposition") }.toString()
+        val restored = StateSerialization.toSimulationState(record.copy(domesticJson = legacyDomestic))
+        assertEquals(0.0, restored.opposition, 0.0)
+        assertEquals(StateSerialization.toSimulationState(record).opposition, 9.0, 0.0)
+    }
+
+    @Test
+    fun saveWithoutB3FieldsKeepsTheTargetStateValues() {
+        val record = StateSerialization.serializeSimulationState(
+            slotId = 2, state = SimulationState(startTechTier = 2, tradeExposure = 1.3), nationId = "KOR", nationName = "대한민국",
+            leaderName = "김대중", ideology = "민주주의", defconLevel = 4
+        )
+        val legacyEconomy = JSONObject(record.economyJson).apply { remove("tradeExposure") }.toString()
+        val legacyIntel = JSONObject(record.intelligenceJson).apply { remove("startTechTier") }.toString()
+        // Restores go into a factory-built state, so a legacy save keeps the nation's own start tier and exposure.
+        val target = SimulationState(startTechTier = 3, tradeExposure = 0.71)
+        StateSerialization.deserializeSimulationState(record.copy(economyJson = legacyEconomy, intelligenceJson = legacyIntel), target)
+        assertEquals(3, target.startTechTier)
+        assertEquals(0.71, target.tradeExposure, 0.0)
+        val current = StateSerialization.toSimulationState(record)
+        assertEquals(2, current.startTechTier)
+        assertEquals(1.3, current.tradeExposure, 0.0)
+    }
+
+    @Test
+    fun legacySaveWithoutModelRevisionReDerivesModelFields() {
+        val policy = PolicyControls(
+            defenseShare = 0.22, infraShare = 0.22, rdShare = 0.18, socialShare = 0.24,
+            targetDoctrine = TacticalDoctrine.MANEUVER, oilImportTarget = 125.0, steelImportTarget = 25.0
+        )
+        val played = IronMillenniumEngine(NationStateFactory.createSimulationState("KOR"))
+        repeat(24) { played.step(policy) }
+        val record = StateSerialization.serializeSimulationState(
+            slotId = 1, state = played.state, nationId = "KOR", nationName = "대한민국",
+            leaderName = "김대중", ideology = "민주주의", defconLevel = 4
+        )
+        // Pre-B2/B3 fixture: no marker, no initialDebtRatio, old 2.5x potential and 3.5-anchored natural rate.
+        val legacyEconomy = JSONObject(record.economyJson).apply {
+            remove("modelRevision")
+            remove("initialDebtRatio")
+            put("potentialGdp", played.state.gdp * 2.5)
+            put("naturalUnemployment", 3.5)
+            put("debt", played.state.debt * 3.0)
+        }.toString()
+
+        val fresh = NationStateFactory.createSimulationState("KOR")
+        val target = NationStateFactory.createSimulationState("KOR")
+        StateSerialization.deserializeSimulationState(record.copy(economyJson = legacyEconomy), target)
+
+        assertEquals(played.state.turn, target.turn)
+        assertEquals(played.state.potentialGdp, target.potentialGdp, played.state.potentialGdp * 1e-12)
+        assertEquals(fresh.naturalUnemployment, target.naturalUnemployment, 0.0)
+        assertEquals(fresh.debt / fresh.gdp, target.initialDebtRatio, 0.0)
+        assertEquals(played.state.debt * 3.0, target.debt, 0.0)
+    }
+
+    @Test
+    fun currentSaveKeepsItsModelFieldsEvenWhenTheyDifferFromTheFactory() {
+        val state = NationStateFactory.createSimulationState("KOR").apply {
+            turn = 40
+            potentialGdp = 1.23e12
+            naturalUnemployment = 5.5
+            initialDebtRatio = 0.42
+        }
+        val record = StateSerialization.serializeSimulationState(
+            slotId = 1, state = state, nationId = "KOR", nationName = "대한민국",
+            leaderName = "김대중", ideology = "민주주의", defconLevel = 4
+        )
+        assertEquals(StateSerialization.MODEL_REVISION, JSONObject(record.economyJson).getInt("modelRevision"))
+        val target = NationStateFactory.createSimulationState("KOR")
+        StateSerialization.deserializeSimulationState(record, target)
+        assertEquals(state, target)
     }
 
     @Test

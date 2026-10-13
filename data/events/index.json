@@ -2351,5 +2351,6 @@
       "image_fallback_key": "fallback_domestic",
       "choices_count": 3
     }
-  ]
+  ],
+  "balance_revision": "b2-v1"
 }

@@ -315,6 +315,27 @@ class MajorNationAgent(
 
         if (!gateTriggered) return false
 
+        val uWar = warUtility(
+            target, turn, profile, isTargetNuclearArmed, predictedCombatGain, defensePactCountOfDefender,
+            p5InterventionRisk, upkeepRatio, if (activeWarAnchor) regionalGravity * 2.0 else 0.0
+        )
+        val thresholdWar = 1.50 + 1.00 * (1.0 - profile.personality.aggression) - (if (turn >= 105) 0.50 else 0.0)
+
+        return uWar >= thresholdWar
+    }
+
+    /** §2.9 U_war; the WAR_CRISIS path against the player declares when it is >= 0 instead of passing θ_war. */
+    fun warUtility(
+        target: NationId,
+        turn: Int,
+        profile: LeaderProfile,
+        isTargetNuclearArmed: Boolean? = null,
+        predictedCombatGain: Double = 0.50,
+        defensePactCountOfDefender: Int = 0,
+        p5InterventionRisk: Double = 0.20,
+        upkeepRatio: Double = 0.10,
+        anchorTerm: Double = 0.0
+    ): Double {
         // Nuclear state deterrence penalty:
         // NukePenalty = 2.50 for established nuclear powers
         val isNuclearState = isTargetNuclearArmed ?: (target in NUCLEAR_STATES)
@@ -328,12 +349,8 @@ class MajorNationAgent(
         val act4Bonus = if (turn >= 105) 0.25 else 0.0
         val escalation = (defensePactCountOfDefender * 0.40 + p5InterventionRisk * 0.60).coerceAtMost(2.0)
         val cost = upkeepRatio.coerceIn(0.0, 1.5)
-        val anchorTerm = if (activeWarAnchor) regionalGravity * 2.0 else 0.0
 
-        val uWar = (w.wSec * predictedCombatGain) - (w.wRisk * escalation) - cost - nukePenalty + anchorTerm + act4Bonus
-        val thresholdWar = 1.50 + 1.00 * (1.0 - profile.personality.aggression) - (if (turn >= 105) 0.50 else 0.0)
-
-        return uWar >= thresholdWar
+        return (w.wSec * predictedCombatGain) - (w.wRisk * escalation) - cost - nukePenalty + anchorTerm + act4Bonus
     }
 
     private companion object {

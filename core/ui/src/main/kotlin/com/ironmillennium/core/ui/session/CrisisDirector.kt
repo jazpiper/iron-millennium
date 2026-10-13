@@ -104,6 +104,7 @@ class CrisisDirector(private val eventRepository: EventRepository) {
         val money = (modifiers["money_delta"] as? Number)?.toDouble() ?: 0.0
         val pp = (modifiers["political_power_delta"] as? Number)?.toDouble() ?: 0.0
         val op = (modifiers["opinion_delta"] as? Number)?.toDouble() ?: 0.0
+        val opposition = (modifiers["opposition_delta"] as? Number)?.toDouble() ?: 0.0
         val readiness = (modifiers["military_readiness_delta"] as? Number)?.toDouble() ?: 0.0
         val flag = modifiers["add_flag"] as? String
 
@@ -115,6 +116,7 @@ class CrisisDirector(private val eventRepository: EventRepository) {
         }
         if (pp != 0.0) adjustPoliticalPower(state, pp)
         if (op != 0.0) state.publicOpinion = max(0.0, min(100.0, state.publicOpinion + op))
+        if (opposition != 0.0) state.opposition = max(0.0, state.opposition + opposition)
         if (readiness != 0.0) state.supplyLevel = max(0.0, min(100.0, state.supplyLevel + readiness))
         if (!flag.isNullOrBlank()) flags.add(flag)
     }

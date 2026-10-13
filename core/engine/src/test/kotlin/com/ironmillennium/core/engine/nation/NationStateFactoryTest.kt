@@ -3,6 +3,7 @@ package com.ironmillennium.core.engine.nation
 import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.TacticalDoctrine
+import com.ironmillennium.core.engine.rules.SimulationConstants
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.*
 import kotlin.math.abs
@@ -22,7 +23,7 @@ class NationStateFactoryTest {
             assertNotNull(state, "State for $iso should not be null")
             assertTrue(state.gdp > 0.0, "$iso GDP must be positive: ${state.gdp}")
             assertTrue(state.debt >= 0.0, "$iso debt must be non-negative: ${state.debt}")
-            assertEquals(state.gdp * 2.5, state.potentialGdp, 1.0, "$iso potentialGdp must be gdp * 2.5")
+            assertEquals(state.gdp * SimulationConstants.POTENTIAL_GDP_START_MULTIPLIER, state.potentialGdp, 1.0, "$iso potentialGdp must start at the multiplier")
             assertTrue(state.money > 0.0, "$iso money must be positive: ${state.money}")
             assertTrue(state.stability in 0.0..100.0, "$iso stability must be in 0..100: ${state.stability}")
             assertTrue(state.publicOpinion in 0.0..100.0, "$iso publicOpinion must be in 0..100: ${state.publicOpinion}")

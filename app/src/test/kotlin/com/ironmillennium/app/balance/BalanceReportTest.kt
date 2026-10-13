@@ -1,0 +1,44 @@
+package com.ironmillennium.app.balance
+
+import com.ironmillennium.core.engine.nation.NationStateFactory
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import java.io.File
+
+/**
+ * Balance measurement, excluded from `test`; run with `./gradlew :app:balanceReport`.
+ * Parameters: -Pbalance.nations=KOR,USA -Pbalance.seeds=1,7 -Pbalance.from=1 -Pbalance.to=120 -Pbalance.mode=auto|worstStability.
+ */
+@Tag("balance")
+class BalanceReportTest {
+
+    private fun prop(key: String): String? = System.getProperty("balance.$key")?.takeIf { it.isNotBlank() }
+
+    private fun config(): BalanceConfig {
+        val nations = prop("nations")?.takeIf { !it.equals("all", ignoreCase = true) }?.split(",")?.map { it.trim().uppercase() }
+            ?: NationStateFactory.listPlayableNations().map { it.id.uppercase() }
+        val seeds = prop("seeds")?.split(",")?.map { it.trim().toLong() } ?: listOf(1L, 7L, 42L, 99L, 2026L)
+        return BalanceConfig(
+            nations, seeds, prop("from")?.toInt() ?: 1, prop("to")?.toInt() ?: 120,
+            AutoPlayerMode.parse(prop("mode") ?: "auto")
+        )
+    }
+
+    @Test
+    fun report() {
+        val config = config()
+        val outDir = File(prop("outDir") ?: "build/balance").also { it.mkdirs() }
+        outDir.listFiles { f -> f.name.startsWith("run_") }?.forEach { it.delete() }
+        val started = System.nanoTime()
+        val runs = config.nations.flatMap { nation -> config.seeds.map { seed -> BalanceRunner.run(nation, seed, config.from, config.to, config.mode) } }
+        for (run in runs) {
+            File(outDir, "run_${run.nation}_${run.seed}_${config.mode.name.lowercase()}.csv").writeText(BalanceMetrics.renderCsv(run))
+        }
+        val summary = BalanceMetrics.renderMarkdown(config, runs, BalanceMetrics.evaluate(runs, config.mode))
+        File(outDir, "summary.md").writeText(summary)
+        println(summary)
+        println("Balance report: ${runs.size} runs in ${(System.nanoTime() - started) / 1_000_000_000}s, written to ${outDir.absolutePath}")
+        assertTrue(runs.all { it.rows.isNotEmpty() }, "a run recorded no turns; check balance.from/balance.to")
+    }
+}

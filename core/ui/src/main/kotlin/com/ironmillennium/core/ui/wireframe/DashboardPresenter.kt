@@ -145,7 +145,7 @@ object DashboardPresenter {
             activeDoctrine = "MANEUVER"
         )
 
-        val rivalThreat = SimulationFormulas.calculateRivalThreatIndex(state.turn)
+        val rivalThreat = SimulationFormulas.calculateRivalThreatIndex(state.turn, state.rivalThreatBase)
         val deterrenceRatio = SimulationFormulas.calculateDeterrenceRatio(
             combatPower = combatPower,
             alliesCount = state.alliesCount,

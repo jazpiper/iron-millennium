@@ -4,6 +4,7 @@ import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.model.TacticalDoctrine
+import com.ironmillennium.core.engine.model.WarTarget
 import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.world.diplomacy.Treaty
 import com.ironmillennium.core.engine.world.diplomacy.TreatyType
@@ -45,9 +46,9 @@ class TurnEngineCouplingTest {
         }
     }
 
-    // First turn whose fixed external-pressure draws fire a coercion event of the abandonment type at max pressure.
+    // First turn whose game-seed (42) pressure draws fire a coercion event of the abandonment type at max pressure.
     private val abandonmentTurn = (1..120).first { t ->
-        val rng = DeterministicRng.fromSeed(SimulationConstants.EXTERNAL_PRESSURE_SEED, t.toLong())
+        val rng = IronMillenniumEngine.pressureRng(42L, t)
         rng.nextDouble() < SimulationConstants.COERCION_P_MAX && rng.nextDouble() >= 0.80
     }
 
@@ -111,6 +112,72 @@ class TurnEngineCouplingTest {
         assertEquals(setOf(NationId.JPN), engine.worldState.defensePactPartners(NationId.KOR))
         assertEquals(1, engine.playerEngine.state.alliesCount)
         assertEquals(1, playerPactCount(engine.worldState, NationId.JPN))
+    }
+
+    // First seed-42 turn whose pressure draws fire a coercion event at max pressure.
+    private val coercionTurn = (1..120).first { t -> IronMillenniumEngine.pressureRng(42L, t).nextDouble() < SimulationConstants.COERCION_P_MAX }
+
+    @Test
+    fun playerAlliedWithEveryMajorHasNoRival() {
+        val initial = WorldState.initial(coercionTurn)
+        val pact = Treaty("TRT_TEST_GRAND_ALLIANCE", TreatyType.DEFENSE_PACT, NationId.MAJOR_NATIONS.toSet(), 1)
+        val world = initial.copy(activeTreaties = initial.activeTreaties + pact)
+        assertNull(world.rivalOf(NationId.KOR))
+
+        // The world phase keeps the grand alliance, so every step runs the no-rival paths.
+        val engine = TurnEngine(
+            playerEngine = IronMillenniumEngine(SimulationState(turn = coercionTurn).apply { bonusDeterrence = -100.0 }),
+            worldState = world,
+            gameSeed = 42L,
+            worldPhase = WorldPhaseRunner { w, o, s, p, g ->
+                WorldAiEngine.runWorldPhase(w, o, s, p, g).let { r ->
+                    val treaties = r.updatedWorldState.activeTreaties
+                    r.copy(updatedWorldState = r.updatedWorldState.copy(activeTreaties = if (pact in treaties) treaties else treaties + pact))
+                }
+            }
+        )
+        assertEquals(0.0, engine.playerEngine.state.rivalRelation, 0.0)
+        val first = engine.step(policy)
+        assertTrue(first.snapshot.coercionEvent.isNotEmpty(), "coercion turn must fire")
+        assertNull(first.declaredWar)
+        assertNull(engine.worldState.rivalOf(NationId.KOR))
+        assertEquals(0.0, engine.playerEngine.state.rivalRelation, 0.0)
+        assertEquals(0, engine.worldState.playerWarCrisisTurns)
+        repeat(3) { assertNull(engine.step(policy).declaredWar) }
+    }
+
+    @Test
+    fun coercionInTheArmisticeTurnSurvivesTheTruceLift() {
+        val initial = WorldState.initial(coercionTurn)
+        // RUS is the rival and sits above the truce floor, so the truce lift must start from the coerced value.
+        val others = NationId.MAJOR_NATIONS.filter { it != NationId.KOR && it != NationId.RUS }
+        val world = initial.copy(
+            relations = initial.relations +
+                others.flatMap { listOf((it to NationId.KOR) to 20.0, (NationId.KOR to it) to 20.0) } +
+                mapOf((NationId.RUS to NationId.KOR) to -25.0, (NationId.KOR to NationId.RUS) to -25.0)
+        )
+        val phaseOutputs = mutableListOf<WorldState>()
+        val engine = TurnEngine(
+            playerEngine = IronMillenniumEngine(SimulationState(turn = coercionTurn).apply { bonusDeterrence = -100.0 }),
+            worldState = world,
+            gameSeed = 42L,
+            worldPhase = WorldPhaseRunner { w, o, s, p, g ->
+                WorldAiEngine.runWorldPhase(w, o, s, p, g).also { phaseOutputs.add(it.updatedWorldState) }
+            }
+        )
+
+        val result = engine.step(policy, activeWarTarget = WarTarget(forcePeace = true, targetNationId = "RUS"))
+        assertFalse(result.snapshot.isAtWar)
+        assertTrue(result.snapshot.coercionEvent.isNotEmpty(), "coercion turn must fire")
+        val phase = phaseOutputs.single()
+        assertEquals(NationId.RUS, phase.rivalOf(NationId.KOR))
+        val expected = maxOf(
+            phase.getRelation(NationId.RUS, NationId.KOR) + SimulationConstants.COERCION_RIVAL_RELATION_DELTA,
+            SimulationConstants.TRUCE_RIVAL_RELATION
+        )
+        assertTrue(expected < phase.getRelation(NationId.RUS, NationId.KOR), "fixture must leave room for the coercion hit")
+        assertEquals(expected, engine.worldState.getRelation(NationId.RUS, NationId.KOR), 1e-9)
+        assertEquals(expected, engine.worldState.getRelation(NationId.KOR, NationId.RUS), 1e-9)
     }
 
     @Test

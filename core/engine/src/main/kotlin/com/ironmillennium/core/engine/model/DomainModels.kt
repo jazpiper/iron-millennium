@@ -1,5 +1,6 @@
 package com.ironmillennium.core.engine.model
 
+import com.ironmillennium.core.engine.rules.SimulationConstants
 import java.util.Collections
 
 enum class Act(val displayName: String) {
@@ -153,8 +154,11 @@ data class PolicyControls(
 data class SimulationState(
     var turn: Int = 1,
     var gdp: Double = 570000000000.0,
-    var potentialGdp: Double = 1500000000000.0,
+    // Capacity level; starts at POTENTIAL_GDP_START_MULTIPLIER × GDP and grows at baseGrowth each month
+    var potentialGdp: Double = gdp * SimulationConstants.POTENTIAL_GDP_START_MULTIPLIER,
     var debt: Double = 105450000000.0,
+    // Campaign-start debt/GDP; the ending scorecard's debt penalty is measured from it, so saves persist it
+    var initialDebtRatio: Double = debt / gdp,
     var money: Double = 85000000000.0,
     var taxRate: Double = 0.22,
     var unemployment: Double = 4.0,
@@ -163,6 +167,8 @@ data class SimulationState(
     var publicOpinion: Double = 68.0,
     var supplyLevel: Double = 90.0,
     var techTier: Int = 1,
+    // Tier at campaign start (already priced into baseGrowth); only tiers above it add GDP growth
+    var startTechTier: Int = 1,
     var corruptionTier: Int = 1,
     var industrialTier: Int = 3,
     var isAtWar: Boolean = false,
@@ -182,6 +188,12 @@ data class SimulationState(
     var tributePaid: Double = 0.0,
     var deterrenceGapMonths: Int = 0,
     var severeGapMonths: Int = 0,
+    // T1 rival threat (0 = derive from the starting combat power when the engine is built).
+    var rivalThreatBase: Double = 0.0,
+    // Last step's deterrence ratio, and the world coupling's rival relation / regional-war flag: DEFCON threat band inputs.
+    var deterrenceRatio: Double = 1.0,
+    var rivalRelation: Double = 0.0,
+    var regionalWar: Boolean = false,
     val forces: MutableMap<String, Int> = mutableMapOf(
         "INFANTRY_DIV" to 18,
         "MECHANIZED_DIV" to 6,
@@ -209,9 +221,11 @@ data class SimulationState(
     ),
     val nationIso: String = "KOR",
     var baseGrowth: Double = 0.045,
-    // Nation's structural unemployment (%); KOR legacy value 3.5. Opinion judges unemployment relative to it.
-    var naturalUnemployment: Double = 3.5,
+    // Nation's structural unemployment (%), equal to the start rate as in NationStateFactory. Opinion judges unemployment relative to it.
+    var naturalUnemployment: Double = 4.0,
     var baseTradeBalanceMonthly: Double = 1_200_000_000.0,
+    // Scales global shocks (GDP drag and trade loss) by trade openness, in [0.5, 1.3]
+    var tradeExposure: Double = 1.0,
     // Accumulated national-project rewards (NationalProjectCatalog.applyRewards)
     var bonusGrowthAnnual: Double = 0.0,
     var bonusCombatPower: Double = 0.0,
@@ -221,7 +235,9 @@ data class SimulationState(
     var electronicsShortage: Double = 0.0,
     val unlockedUnitCodes: MutableSet<String> = UnitRegistry.defaultUnlockedUnits(forces),
     // Political capital gained/spent by decisions, on top of the stability/opinion-derived base
-    var politicalPowerOffset: Double = 0.0
+    var politicalPowerOffset: Double = 0.0,
+    // Opposition pressure stock: hard choices and war add to it, it decays monthly and drags stability
+    var opposition: Double = 0.0
 ) {
     val politicalPower: Double get() = (stability * 0.8 + publicOpinion * 0.2 + politicalPowerOffset).coerceAtLeast(0.0)
 }
@@ -261,6 +277,18 @@ data class TurnSnapshot(
     val coercionProbability: Double,
     val coercionEvent: String
 )
+
+/**
+ * Named per-term diagnostics of one step (signed opinion changes plus related drivers such as fiscalPush);
+ * new terms are added to [terms] and flow into the balance CSV without harness changes.
+ * [opinionUnclamped] is public opinion before the 0..100 clamp.
+ */
+data class StepBreakdown(
+    val terms: Map<String, Double>,
+    val opinionUnclamped: Double
+) {
+    val opinionClamped: Boolean get() = opinionUnclamped < 0.0 || opinionUnclamped > 100.0
+}
 
 data class ScorecardResult(
     val totalScore: Double,

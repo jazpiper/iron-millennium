@@ -16,9 +16,11 @@
         "label": "미 연준(Fed) 양자 통화스와프 체결 및 은행 외채 전액 지급보증",
         "expected_impact": "외환위기 전이를 막고 시장 패닉을 잠재우나 막대한 국가 재정 채무 위험을 떠안습니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -2500000000.0,
-          "political_power_delta": 25
+          "political_power_delta": 25,
+          "opinion_delta": 4,
+          "opposition_delta": 0
         }
       },
       {
@@ -26,9 +28,11 @@
         "label": "국가 비상 추경 편성 및 기간산업 긴급 유동성 수혈 펀드 가동",
         "expected_impact": "기업 연쇄 부도를 막고 고용 충격을 완화하지만 국가 채무 비율이 급등합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -4000000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       },
       {
@@ -36,9 +40,11 @@
         "label": "부실 금융기관 과감한 정리 및 긴축 재정 체질 개선",
         "expected_impact": "도덕적 해이를 막고 재정 건전성을 지키나 단기 실업률과 경기 침체가 극대화됩니다.",
         "state_modifiers": {
-          "stability_delta": -6,
+          "stability_delta": -2,
           "money_delta": 1000000000.0,
-          "political_power_delta": -15
+          "political_power_delta": -15,
+          "opinion_delta": -6,
+          "opposition_delta": 10
         }
       }
     ],
@@ -62,19 +68,11 @@
         "label": "G20 트로이카 의장단 참여 및 차기 정상회의 유치 결단",
         "expected_impact": "신흥국과 선진국의 가교 역할을 맡아 국가적 외교 위상을 선진국 반열로 끌어올립니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -800000000.0,
-          "political_power_delta": 30
-        }
-      },
-      {
-        "choice_id": "g20_imf_quota_expansion",
-        "label": "IMF 신흥국 특별인출권(SDR) 배정 확대 및 글로벌 안전망 기여",
-        "expected_impact": "국제 금융기구 내 발언권을 대폭 확대합니다.",
-        "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -1500000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 30,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -82,9 +80,23 @@
         "label": "새로운 무역장벽 도입 동결(Standstill) 공약 선도 및 수출 보호",
         "expected_impact": "보호무역 확산을 막아 국가 제조업 수출 판로를 사수합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": 1000000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "g20_imf_quota_expansion",
+        "label": "IMF 신흥국 특별인출권(SDR) 배정 확대 및 글로벌 안전망 기여",
+        "expected_impact": "국제 금융기구 내 발언권을 대폭 확대합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -108,9 +120,11 @@
         "label": "스마트 파워 외교 조조 및 기후·원전 다자 협력 강화",
         "expected_impact": "새 행정부와의 정책 코드를 선제 일치시켜 미래지향적 포괄 동맹을 구축합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -500000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -118,10 +132,12 @@
         "label": "핵우산 재확인 및 전시작전통제권 전환 조건부 신중론 제기",
         "expected_impact": "안보 공백 우려를 불식시키나 워싱턴과의 협상에서 진통을 겪습니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -300000000.0,
           "political_power_delta": 15,
-          "military_readiness_delta": 10
+          "military_readiness_delta": 10,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -129,9 +145,11 @@
         "label": "북핵 대화 재개 주도 및 동북아 평화 포괄 협상안 조기 타결",
         "expected_impact": "한반도 긴장 완화를 모색하나 북한의 도발에 따른 역풍 가능성이 있습니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -200000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -151,13 +169,28 @@
     },
     "choices": [
       {
+        "choice_id": "gaza_middle_east_trade_corridor",
+        "label": "홍해·수에즈 해상 통항로 호위 및 자국 상선 안전 호송",
+        "expected_impact": "국가 원유 수송선의 안전을 지켜내나 전비 지출이 늘어납니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -600000000.0,
+          "political_power_delta": 10,
+          "military_readiness_delta": 5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
         "choice_id": "gaza_un_humanitarian_relief",
         "label": "유엔 긴급구호단 참여 및 가자 난민 긴급 의약품 항공 공수",
         "expected_impact": "국제 인도주의 규범을 수호하고 아랍권과의 우호 관계를 지킵니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -400000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -165,20 +198,11 @@
         "label": "양측의 무력 사용 중단 촉구 및 교전 불간섭 원칙 유지",
         "expected_impact": "외교적 마찰을 피하나 소극적이라는 국내외 비판을 받습니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": 0.0,
-          "political_power_delta": 5
-        }
-      },
-      {
-        "choice_id": "gaza_middle_east_trade_corridor",
-        "label": "홍해·수에즈 해상 통항로 호위 및 자국 상선 안전 호송",
-        "expected_impact": "국가 원유 수송선의 안전을 지켜내나 전비 지출이 늘어납니다.",
-        "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -600000000.0,
-          "political_power_delta": 10,
-          "military_readiness_delta": 5
+          "political_power_delta": 5,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -198,23 +222,27 @@
     },
     "choices": [
       {
-        "choice_id": "reset_support_arms_reduction",
-        "label": "글로벌 핵군축 지지 선언 및 핵안보정상회의 유치 결단",
-        "expected_impact": "비핵 평화 국가로서의 국제적 위상을 최고조로 끌어올립니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -300000000.0,
-          "political_power_delta": 25
-        }
-      },
-      {
         "choice_id": "reset_russia_energy_partnership",
         "label": "시베리아 천연가스관 연결 및 대러 삼각 경협 실리 추진",
         "expected_impact": "에너지 비용을 획기적으로 낮출 인프라 협상을 가동합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -1200000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "reset_support_arms_reduction",
+        "label": "글로벌 핵군축 지지 선언 및 핵안보정상회의 유치 결단",
+        "expected_impact": "비핵 평화 국가로서의 국제적 위상을 최고조로 끌어올립니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -300000000.0,
+          "political_power_delta": 25,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -222,10 +250,12 @@
         "label": "단기적 해빙에 편승하지 않고 전통적 방위 공약 불변 원칙 유지",
         "expected_impact": "안보 긴장의 끈을 놓지 않고 만약의 정세 역전에 대비합니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": 0.0,
           "political_power_delta": 10,
-          "military_readiness_delta": 5
+          "military_readiness_delta": 5,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -249,9 +279,11 @@
         "label": "국민 30%분 타미플루 조기 확보 및 국산 백신 긴급 상용화 지원",
         "expected_impact": "백신 주권을 세워 사회적 공포를 완벽히 통제합니다.",
         "state_modifiers": {
-          "stability_delta": 5,
+          "stability_delta": 1,
           "money_delta": -1000000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       },
       {
@@ -259,9 +291,11 @@
         "label": "전국 휴교령 및 대규모 공공 집회·행사 전면 통제",
         "expected_impact": "바이러스 확산 속도를 억제하나 자영업 및 서비스 소비가 침체됩니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -800000000.0,
-          "political_power_delta": 5
+          "political_power_delta": 5,
+          "opinion_delta": -2,
+          "opposition_delta": 0
         }
       },
       {
@@ -269,9 +303,11 @@
         "label": "WHO와 개도국을 위한 백신 무상 공여 기금 출자",
         "expected_impact": "인도주의 보건 외교로 국격을 드높입니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -400000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -292,6 +328,19 @@
     "is_black_swan": true,
     "choices": [
       {
+        "choice_id": "nuclear2_strategic_patience_containment",
+        "label": "도발에 보상 없는 '전략적 인내' 확립 및 독자 국방력 자립 가속화",
+        "expected_impact": "원칙적 대북 억지망을 구축하고 타격 체계 국산화에 박차를 가합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 15,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
         "choice_id": "nuclear2_psi_full_participation",
         "label": "대량살상무기 확산방지구상(PSI) 전면 정식 가입 및 서해 방호 강화",
         "expected_impact": "핵 밀수를 차단하는 국제 대열에 동참하나 북한의 서해 무력 보복 선언에 직면합니다.",
@@ -299,7 +348,9 @@
           "stability_delta": -2,
           "money_delta": -1000000000.0,
           "political_power_delta": 25,
-          "military_readiness_delta": 20
+          "military_readiness_delta": 20,
+          "opinion_delta": -2,
+          "opposition_delta": 6
         }
       },
       {
@@ -307,21 +358,12 @@
         "label": "유엔 결의 1874호 의거 북한 의심 선박 공해상 검색 권한 집행",
         "expected_impact": "철저한 해상 차단망을 가동해 대북 무기 거래망을 궤멸시킵니다.",
         "state_modifiers": {
-          "stability_delta": 0,
+          "stability_delta": -2,
           "money_delta": -600000000.0,
           "political_power_delta": 20,
-          "military_readiness_delta": 15
-        }
-      },
-      {
-        "choice_id": "nuclear2_strategic_patience_containment",
-        "label": "도발에 보상 없는 '전략적 인내' 확립 및 독자 국방력 자립 가속화",
-        "expected_impact": "원칙적 대북 억지망을 구축하고 타격 체계 국산화에 박차를 가합니다.",
-        "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -1500000000.0,
-          "political_power_delta": 15,
-          "military_readiness_delta": 15
+          "military_readiness_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -345,9 +387,11 @@
         "label": "신흥국들과의 통화스와프 체결 및 무역 결제 통화 다변화",
         "expected_impact": "달러 유동성 위기 리스크를 분산하고 신흥 시장 수출 판로를 다변화합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": 1500000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -355,9 +399,11 @@
         "label": "기존 브레턴우즈 체제 및 기축통화 달러 결제 질서 유지 지지",
         "expected_impact": "서방 금융 시장과의 신뢰를 다지나 신흥국들의 견제를 받습니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": 500000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -365,9 +411,11 @@
         "label": "브릭스 국가들과의 핵심 광물·원자재 장기 공급 파트너십",
         "expected_impact": "희토류, 철광석, 원유 등 국가 기간 자원 공급선을 안정적으로 확보합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -1000000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -387,13 +435,27 @@
     },
     "choices": [
       {
+        "choice_id": "dubai_cut_speculative_real_estate",
+        "label": "부동산 PF 및 해외 고위험 대체투자 전면 감사 및 축소",
+        "expected_impact": "도덕적 해이를 근절하고 금융 자본을 실물 제조업으로 유도합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 0
+        }
+      },
+      {
         "choice_id": "dubai_overseas_builder_emergency_loan",
         "label": "중동 진출 건설사 및 플랜트 수주 기업 긴급 외화 보증 지원",
         "expected_impact": "국내 대형 건설사들의 연쇄 유동성 부도를 선제 방어합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -1200000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -401,19 +463,11 @@
         "label": "아부다비 왕가와의 직통 외교를 통한 미수금 전액 회수 협상",
         "expected_impact": "풍부한 오일머니를 쥔 아부다비의 보증을 얻어내 손실을 전액 만회합니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": 500000000.0,
-          "political_power_delta": 20
-        }
-      },
-      {
-        "choice_id": "dubai_cut_speculative_real_estate",
-        "label": "부동산 PF 및 해외 고위험 대체투자 전면 감사 및 축소",
-        "expected_impact": "도덕적 해이를 근절하고 금융 자본을 실물 제조업으로 유도합니다.",
-        "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": 0.0,
-          "political_power_delta": 10
+          "political_power_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -433,23 +487,15 @@
     },
     "choices": [
       {
-        "choice_id": "copenhagen_pledge_green_growth",
-        "label": "온실가스 자발적 감축 목표 채택 및 글로벌 녹색성장 선도국 선언",
-        "expected_impact": "친환경 기술 수출과 글로벌 소프트파워를 극대화하며 영예로운 통치를 완성합니다.",
-        "state_modifiers": {
-          "stability_delta": 5,
-          "money_delta": -1500000000.0,
-          "political_power_delta": 30
-        }
-      },
-      {
         "choice_id": "copenhagen_protect_national_competitiveness",
         "label": "국가 산업 경쟁력 보호 최우선 및 단계적 유연 감축 노선",
         "expected_impact": "제조업 기반을 튼튼히 보존하여 120턴 최종 경제 스코어를 극대화합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": 2000000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -457,9 +503,23 @@
         "label": "개도국 대상 첨단 기후 방재 기술 이전 및 녹색기후기금 창설 주도",
         "expected_impact": "선진국과 신흥국을 잇는 글로벌 중견국 거버넌스를 확립합니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -1000000000.0,
-          "political_power_delta": 35
+          "political_power_delta": 35,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "copenhagen_pledge_green_growth",
+        "label": "온실가스 자발적 감축 목표 채택 및 글로벌 녹색성장 선도국 선언",
+        "expected_impact": "친환경 기술 수출과 글로벌 소프트파워를 극대화하며 영예로운 통치를 완성합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 30,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],

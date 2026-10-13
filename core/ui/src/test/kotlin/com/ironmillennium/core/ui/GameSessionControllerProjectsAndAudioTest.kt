@@ -8,6 +8,7 @@ import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.project.NationalProjectCatalog
+import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.ui.audio.AudioClipId
 import com.ironmillennium.core.ui.audio.MockAudioEngineService
 import com.ironmillennium.core.ui.session.GameSessionController
@@ -68,7 +69,8 @@ class GameSessionControllerProjectsAndAudioTest {
         assertEquals("김대중", korState.playerLeaderName)
         assertEquals(570_000_000_000.0, controller.engine.state.gdp)
         assertEquals(105_450_000_000.0, controller.engine.state.debt)
-        assertTrue(controller.engine.state.potentialGdp >= controller.engine.state.gdp * 2.0)
+        // BALANCE_PLAN B3: potential starts at the start GDP (was 2.5x, which left capacity damping inert).
+        assertEquals(controller.engine.state.gdp * SimulationConstants.POTENTIAL_GDP_START_MULTIPLIER, controller.engine.state.potentialGdp, 1.0)
         assertTrue(controller.engine.state.forces.containsKey("INFANTRY_DIV"))
 
         // 2. United States (USA)
@@ -284,25 +286,35 @@ class GameSessionControllerProjectsAndAudioTest {
 
     @Test
     fun testProjectCompletionAndRewardsApplication() {
-        controller.startSession("KOR")
         val projId = "PROJ_HIGH_SPEED_RAIL"
+        // Twin session with the same project still running: isolates the reward from the month's opinion/stability drift.
+        val twin = GameSessionController(
+            eventRepository = eventRepo,
+            gameStateRepository = GameStateRepository("jdbc:sqlite::memory:"),
+            audioService = MockAudioEngineService()
+        )
+        twin.startSession("KOR", gameSeed = 7L)
+        assertTrue(twin.startProject(projId))
+        controller.startSession("KOR", gameSeed = 7L)
         assertTrue(controller.startProject(projId))
 
         // Fast-forward remaining months to 1
         controller.projects.restore(listOf(controller.activeProjects[0].copy(remainingMonths = 1)), controller.completedProjectIds, 0)
 
-        val stabBefore = controller.engine.state.stability
-        val opBefore = controller.engine.state.publicOpinion
-
         controller.advanceTurn()
+        twin.advanceTurn()
 
         // Project should be removed and marked completed
         assertTrue(controller.activeProjects.isEmpty())
         assertTrue(controller.completedProjectIds.contains(projId))
 
-        // High Speed Rail awards: Stability +5.0, Public Opinion +8.0, flag_proj_hsr_completed
-        assertTrue(controller.engine.state.stability >= stabBefore + 4.5)
-        assertTrue(controller.engine.state.publicOpinion >= opBefore + 7.5)
+        // High Speed Rail awards Stability +5.0 and Opinion +8.0 before the step; one month of mean reversion then trims opinion.
+        assertTrue(controller.engine.state.stability >= twin.engine.state.stability + 4.5)
+        assertTrue(
+            controller.engine.state.publicOpinion >=
+                twin.engine.state.publicOpinion + 8.0 * (1.0 - SimulationConstants.OPINION_MEAN_REVERSION) - 1e-6
+        )
+        twin.close()
         assertTrue(controller.activeEventFlags.contains("flag_proj_hsr_completed"))
 
         // Completed project should not reappear in available projects

@@ -29,4 +29,15 @@ class DefconCalculatorTest {
         assertEquals(3, DefconCalculator.of(SimulationState(stability = 40.0)))
         assertEquals(1, DefconCalculator.of(SimulationState(stability = 80.0, isAtWar = true)))
     }
+
+    @Test
+    fun threatBandCapsTheStabilityBand() {
+        assertEquals(5, DefconCalculator.of(80.0, isAtWar = false, deterrenceRatio = 1.0))
+        assertEquals(4, DefconCalculator.of(80.0, isAtWar = false, deterrenceRatio = 0.99))
+        assertEquals(3, DefconCalculator.of(80.0, isAtWar = false, deterrenceRatio = 0.69))
+        assertEquals(2, DefconCalculator.of(80.0, isAtWar = false, rivalRelation = -70.0))
+        assertEquals(2, DefconCalculator.of(80.0, isAtWar = false, regionalWar = true))
+        assertEquals(1, DefconCalculator.of(15.0, isAtWar = false, deterrenceRatio = 0.5))
+        assertEquals(3, DefconCalculator.of(SimulationState(stability = 75.0, deterrenceRatio = 0.6)))
+    }
 }

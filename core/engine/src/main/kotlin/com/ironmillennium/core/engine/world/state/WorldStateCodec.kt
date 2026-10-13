@@ -49,7 +49,8 @@ object WorldStateCodec {
         "globalGravity" to state.globalGravity,
         "regionalGravity" to state.regionalGravity.entries.associate { (r, g) -> r.name to g },
         "lastDigest" to state.lastDigest?.let(::encodeDigest),
-        "leaders" to encodeNationMap(state.leaders)
+        "leaders" to encodeNationMap(state.leaders),
+        "playerWarCrisisTurns" to state.playerWarCrisisTurns
     )
 
     fun decode(tree: Map<String, Any?>): WorldState {
@@ -79,7 +80,9 @@ object WorldStateCodec {
             regionalGravity = tree["regionalGravity"].asMap().entries
                 .associate { (k, v) -> Region.valueOf(k.asString()) to v.asDouble() },
             lastDigest = tree["lastDigest"]?.let { decodeDigest(it.asMap()) },
-            leaders = decodeNationMap(tree["leaders"]) { it.asString() }
+            leaders = decodeNationMap(tree["leaders"]) { it.asString() },
+            // Absent in pre-B4 saves.
+            playerWarCrisisTurns = tree["playerWarCrisisTurns"]?.asInt() ?: 0
         )
     }
 

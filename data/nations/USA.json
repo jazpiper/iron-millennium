@@ -22,7 +22,8 @@
     "gdp_growth": 4.1,
     "inflation": 3.4,
     "unemployment": 4.0,
-    "trade_balance": -30000000000
+    "trade_balance": -30000000000,
+    "trade_exposure": 0.71
   },
   "military": {
     "army_divisions": 32,

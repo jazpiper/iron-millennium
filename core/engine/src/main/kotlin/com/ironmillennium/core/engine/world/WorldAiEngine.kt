@@ -694,7 +694,7 @@ object WorldAiEngine {
             if (!historical.isDemocracy || regGravity >= 0.5) historical.name else incumbent
         }
 
-    private fun profileFor(nation: NationId, leaders: Map<NationId, String>, turn: Int): LeaderProfile {
+    internal fun profileFor(nation: NationId, leaders: Map<NationId, String>, turn: Int): LeaderProfile {
         val name = leaders[nation]
         return LeaderProfileCatalog.PROFILES.firstOrNull { it.nation == nation && it.name == name }
             ?: LeaderProfileCatalog.getProfile(nation, turn)

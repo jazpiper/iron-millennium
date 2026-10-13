@@ -71,7 +71,7 @@ class Tier3CrossFeatureCombinationsTest {
         // Baseline growth rate without techs
         val baselineGrowth = SimulationFormulas.calculateMonthlyGdpGrowth(
             basePotentialAnnual = 0.052,
-            techTier = 1,
+            techTiersGained = 0,
             stability = state.stability,
             tradeBalanceRatio = 0.0,
             currentGdp = state.gdp,

@@ -88,6 +88,10 @@ class GameSessionController(
     /** Active war target (if wartime combat is ongoing). */
     var activeWarTarget: WarTarget? = null
 
+    /** War declared or ended in the last turn (Korean, user-facing); shown in the next briefing, then cleared. */
+    var warNotice: String? = null
+        private set
+
     var activeIdeology: String = "민주주의"
         private set
 
@@ -283,7 +287,7 @@ class GameSessionController(
             val label = modal.choices.firstOrNull { it.choiceId == modal.selectedChoiceId }?.label ?: modal.selectedChoiceId
             "- 직전 위기 결단: $label 조치 채택 및 현장 집행 착수."
         }
-        return listOfNotNull(lastCmd, lastChoice).joinToString("\n").ifBlank { null }
+        return listOfNotNull(warNotice, lastCmd, lastChoice).joinToString("\n").ifBlank { null }
     }
 
     /** Signs and acknowledges the monthly confidential briefing dossier. */
@@ -390,6 +394,7 @@ class GameSessionController(
             throw e
         }
         var snapshot = result.snapshot
+        updateWarTarget(result)
         if (wasRegimeCollapsed) {
             engine.state.stability = 0.0
             snapshot = snapshot.copy(stability = 0.0)
@@ -442,6 +447,26 @@ class GameSessionController(
         research.afterStep(engine)
         return result
     }
+
+    /** The engine ends a war by armistice (APS 100) or forced peace; the rival's WAR_CRISIS can open one (§2.9). */
+    private fun updateWarTarget(result: TurnEngineResult) {
+        warNotice = null
+        val ended = activeWarTarget
+        if (ended != null && !result.snapshot.isAtWar) {
+            activeWarTarget = null
+            warNotice = "- 휴전 협정 발효: ${enemyName(ended)}과(와)의 전쟁이 ${TurnClock.dotted(result.snapshot.turn)}에 종결되었습니다."
+        }
+        val declared = result.declaredWar
+        if (declared != null && activeWarTarget == null) {
+            activeWarTarget = declared
+            // The engine only sets isAtWar at its next step; set it now so this turn's DEFCON, audio and flags see the war.
+            engine.state.isAtWar = true
+            warNotice = "- 긴급: ${enemyName(declared)}이(가) 우리나라에 선전포고했습니다. 전시 체제(DEFCON 1)로 전환합니다."
+        }
+    }
+
+    private fun enemyName(target: WarTarget): String =
+        target.targetNationId?.let { NationId.fromString(it)?.displayName ?: it } ?: "적국"
 
     private fun commitCompletedTurn(completedTurn: Int) {
         val modal = _crisisState.value
@@ -633,6 +658,7 @@ class GameSessionController(
 
         val extras = loaded.extras
         resetTransientTurnState()
+        warNotice = extras?.warNotice
         restoreSimulation(loaded, restored, world, current = null)
         activeIdeology = meta.ideology
         identity = NationIdentity.of(iso, meta.playerNationName, NationIdentity.loadDefinition(iso))
@@ -759,7 +785,8 @@ class GameSessionController(
                 turnCrisis = TurnCrisis(crisisTurn, modal?.eventId, modal?.selectedChoiceId),
                 pendingOrders = pendingOrders,
                 worldFeedback = lastWorldPhase?.playerFeedbackMessages,
-                unOutcomes = lastWorldPhase?.unResolutionOutcomes.orEmpty()
+                unOutcomes = lastWorldPhase?.unResolutionOutcomes.orEmpty(),
+                warNotice = warNotice
             ),
             cabinet = if (identity.persistCabinet) identity.ministers.values else null
         )
@@ -780,6 +807,7 @@ class GameSessionController(
     private fun resetTransientTurnState() {
         pendingOrders = PlayerOrders()
         lastWorldPhase = null
+        warNotice = null
         briefings.reset()
         _commandState.value = _commandState.value.copy(lastFeedback = null)
     }

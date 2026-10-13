@@ -11,23 +11,15 @@
     },
     "choices": [
       {
-        "choice_id": "kor_expand_reunions",
-        "label": "이산가족 면회소 상설화 및 서신 교환·화상 상봉 정례화 추진",
-        "expected_impact": "남북 인도주의 협력을 제도화하여 국민적 지지를 얻으나 대북 쌀·비료 지원 예산이 수반됩니다.",
-        "state_modifiers": {
-          "stability_delta": 4,
-          "money_delta": -400000000.0,
-          "political_power_delta": 15
-        }
-      },
-      {
         "choice_id": "kor_demand_pow_abductee_reciprocity",
         "label": "국군포로 및 납북자 생사 확인을 전제조건으로 상호주의 엄격 적용",
         "expected_impact": "보수 여론의 지지를 얻으나 북측의 반발로 후속 상봉 행사가 무기한 연기될 위험이 있습니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": 0.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 0
         }
       },
       {
@@ -35,9 +27,23 @@
         "label": "적십자사 중심의 순수 민간 채널 위임 및 정치적 논란 분리",
         "expected_impact": "정치적 부담을 덜어내며 안정적인 상봉 행사를 이어갑니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -200000000.0,
-          "political_power_delta": 5
+          "political_power_delta": 5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "kor_expand_reunions",
+        "label": "이산가족 면회소 상설화 및 서신 교환·화상 상봉 정례화 추진",
+        "expected_impact": "남북 인도주의 협력을 제도화하여 국민적 지지를 얻으나 대북 쌀·비료 지원 예산이 수반됩니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -400000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -57,13 +63,15 @@
     },
     "choices": [
       {
-        "choice_id": "kor_demand_sofa_revision",
-        "label": "한미 SOFA 전면 개정 요구 및 수평적 동맹 외교 천명",
-        "expected_impact": "국민적 자존감과 정치력을 결집하나 워싱턴의 불신과 주한미군 감축 위협을 촉발합니다.",
+        "choice_id": "kor_joint_investigation_statute",
+        "label": "한미 합동조사위원회 상설화 및 형사관할권 예외 제한 조항 신설",
+        "expected_impact": "여론과 동맹 사이에서 실리적 절충점을 도출합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -200000000.0,
-          "political_power_delta": 25
+          "stability_delta": -1,
+          "money_delta": -100000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -71,19 +79,23 @@
         "label": "한미 안보동맹 우선 확인 및 실무 차원의 운용 개선 합의",
         "expected_impact": "안보 공백을 차단하나 촛불 민심의 거센 저항과 정권 지지율 하락에 직면합니다.",
         "state_modifiers": {
-          "stability_delta": -3,
+          "stability_delta": -2,
           "money_delta": 0.0,
-          "political_power_delta": -15
+          "political_power_delta": -15,
+          "opinion_delta": -4,
+          "opposition_delta": 7
         }
       },
       {
-        "choice_id": "kor_joint_investigation_statute",
-        "label": "한미 합동조사위원회 상설화 및 형사관할권 예외 제한 조항 신설",
-        "expected_impact": "여론과 동맹 사이에서 실리적 절충점을 도출합니다.",
+        "choice_id": "kor_demand_sofa_revision",
+        "label": "한미 SOFA 전면 개정 요구 및 수평적 동맹 외교 천명",
+        "expected_impact": "국민적 자존감과 정치력을 결집하나 워싱턴의 불신과 주한미군 감축 위협을 촉발합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -100000000.0,
-          "political_power_delta": 15
+          "stability_delta": 0,
+          "money_delta": -200000000.0,
+          "political_power_delta": 25,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       }
     ],
@@ -107,9 +119,11 @@
         "label": "국책 기반시설 전액 선투자 및 중소 제조기업 입주 특혜 금융",
         "expected_impact": "중소제조업의 한계 돌파구를 열고 군사적 완충지대를 확보하나 막대한 국고가 투입됩니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -1200000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -117,9 +131,11 @@
         "label": "북핵 진행 상황과 연계한 엄격한 단계별 시범단지 위주 추진",
         "expected_impact": "정치적 리스크를 통제하나 사업 추진 동력이 약화됩니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -300000000.0,
-          "political_power_delta": 5
+          "political_power_delta": 5,
+          "opinion_delta": -2,
+          "opposition_delta": 0
         }
       },
       {
@@ -127,9 +143,11 @@
         "label": "외국계 기업 유치 및 다국적 공단 전환을 통한 안보 볼모화 방지",
         "expected_impact": "공단의 국제화를 통해 북한의 일방적 폐쇄 리스크를 원천 봉쇄합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -600000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -149,6 +167,18 @@
     },
     "choices": [
       {
+        "choice_id": "kor_reject_dispatch_un_condition",
+        "label": "유엔 평화유지군 전환 전까지 파병 전면 유보 및 거부",
+        "expected_impact": "국민 여론의 지지를 얻으나 미국과의 주한미군 재배치 협상에서 막대한 압박을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": 200000000.0,
+          "political_power_delta": -20,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
         "choice_id": "kor_dispatch_peace_reconstruction",
         "label": "자이툰 부대 파병 가결 및 쿠르드 지역 민군작전(재건·의료) 전념",
         "expected_impact": "한미동맹을 굳건히 다지고 전후 재건 진출 발판을 마련하나 국내 진보 진영의 거센 반발을 삽니다.",
@@ -156,17 +186,9 @@
           "stability_delta": -2,
           "money_delta": -800000000.0,
           "political_power_delta": 15,
-          "military_readiness_delta": 10
-        }
-      },
-      {
-        "choice_id": "kor_reject_dispatch_un_condition",
-        "label": "유엔 평화유지군 전환 전까지 파병 전면 유보 및 거부",
-        "expected_impact": "국민 여론의 지지를 얻으나 미국과의 주한미군 재배치 협상에서 막대한 압박을 받습니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": 200000000.0,
-          "political_power_delta": -20
+          "military_readiness_delta": 10,
+          "opinion_delta": -3,
+          "opposition_delta": 6
         }
       },
       {
@@ -174,9 +196,11 @@
         "label": "병력을 500명 이하 의료·수송 지원단으로 대폭 축소 파견",
         "expected_impact": "비용과 국내 반발을 줄이는 절충안이나 동맹국으로부터 미온적이라는 평가를 받습니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -300000000.0,
-          "political_power_delta": 5
+          "political_power_delta": 5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -196,24 +220,28 @@
     },
     "choices": [
       {
-        "choice_id": "kor_direct_negotiation_release",
-        "label": "국정원 직통 대면 협상 및 연내 동의·다산부대 철군 이행으로 전원 석방",
-        "expected_impact": "잔여 인질 21명을 무사 구출하나 테러범과의 직접 협상 선례로 국제적 논란을 부릅니다.",
-        "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -400000000.0,
-          "political_power_delta": 10
-        }
-      },
-      {
         "choice_id": "kor_special_forces_raid_plan",
         "label": "미 특수전사령부 공조 707특임대 현지 파견 무력 구출 작전 검토",
         "expected_impact": "테러 굴복을 거부하는 강경 노선을 세우나 인질들의 전원 희생 위험을 감수해야 합니다.",
         "state_modifiers": {
-          "stability_delta": -4,
+          "stability_delta": -2,
           "money_delta": -600000000.0,
           "political_power_delta": 15,
-          "military_readiness_delta": 10
+          "military_readiness_delta": 10,
+          "opinion_delta": -4,
+          "opposition_delta": 8
+        }
+      },
+      {
+        "choice_id": "kor_direct_negotiation_release",
+        "label": "국정원 직통 대면 협상 및 연내 동의·다산부대 철군 이행으로 전원 석방",
+        "expected_impact": "잔여 인질 21명을 무사 구출하나 테러범과의 직접 협상 선례로 국제적 논란을 부릅니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -400000000.0,
+          "political_power_delta": 10,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       },
       {
@@ -221,9 +249,11 @@
         "label": "위험 국가 여행금지국 지정(여권법 개정) 및 민간 무단 출국 엄벌",
         "expected_impact": "재발 방지를 위한 제도적 안전장치를 확립합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -100000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 3,
+          "opposition_delta": 0
         }
       }
     ],
@@ -243,23 +273,27 @@
     },
     "choices": [
       {
-        "choice_id": "kor_renegotiate_beef_30months",
-        "label": "미국과의 추가 협상으로 30개월령 이상 쇠고기 수입 전면 차단 관철",
-        "expected_impact": "국민적 불신을 누그러뜨리고 국정을 정상화하나 대미 통상 관계에서 추가 양보를 요구받습니다.",
-        "state_modifiers": {
-          "stability_delta": 4,
-          "money_delta": -500000000.0,
-          "political_power_delta": 20
-        }
-      },
-      {
         "choice_id": "kor_enforce_law_and_order",
         "label": "불법 도심 집회 엄정 대처 및 명박산성 차벽 설치로 법치 확립",
         "expected_impact": "보수 지지층을 결집하나 국민적 저항과 민심 이반이 걷잡을 수 없이 격화됩니다.",
         "state_modifiers": {
-          "stability_delta": -6,
+          "stability_delta": -2,
           "money_delta": -200000000.0,
-          "political_power_delta": -15
+          "political_power_delta": -15,
+          "opinion_delta": -6,
+          "opposition_delta": 10
+        }
+      },
+      {
+        "choice_id": "kor_renegotiate_beef_30months",
+        "label": "미국과의 추가 협상으로 30개월령 이상 쇠고기 수입 전면 차단 관철",
+        "expected_impact": "국민적 불신을 누그러뜨리고 국정을 정상화하나 대미 통상 관계에서 추가 양보를 요구받습니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -500000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": 4,
+          "opposition_delta": 0
         }
       },
       {
@@ -267,9 +301,11 @@
         "label": "한우 농가 피해 전액 보전 직불금 신설 및 원산지 표시제 의무화",
         "expected_impact": "축산 농가의 반발을 달래고 먹거리 불안을 해소하나 국가 재정이 소요됩니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -1200000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": 3,
+          "opposition_delta": 0
         }
       }
     ],
@@ -289,13 +325,15 @@
     },
     "choices": [
       {
-        "choice_id": "usa_patriot_sign_full",
-        "label": "애국법 즉각 서명 및 국토안보부(DHS) 창설로 통합 지휘 체계 구축",
-        "expected_impact": "대테러 첩보 역량을 극대화하나 민권 단체의 반발과 소송전에 직면합니다.",
+        "choice_id": "usa_patriot_narrow_focus",
+        "label": "해외 정보기관 간 정보 공유 개선에만 국한하고 국내 사찰 배제",
+        "expected_impact": "자유주의적 가치를 지키나 FBI와 CIA의 권한 갈등이 지속됩니다.",
         "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -2000000000.0,
-          "political_power_delta": 25
+          "stability_delta": -1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 5,
+          "opinion_delta": -2,
+          "opposition_delta": 0
         }
       },
       {
@@ -303,19 +341,23 @@
         "label": "도청·구금 권한에 엄격한 일몰조항(Sunset) 및 사법부 감시 삽입",
         "expected_impact": "시민권 침해 우려를 완화하며 초당적 합의를 형성합니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -1000000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
-        "choice_id": "usa_patriot_narrow_focus",
-        "label": "해외 정보기관 간 정보 공유 개선에만 국한하고 국내 사찰 배제",
-        "expected_impact": "자유주의적 가치를 지키나 FBI와 CIA의 권한 갈등이 지속됩니다.",
+        "choice_id": "usa_patriot_sign_full",
+        "label": "애국법 즉각 서명 및 국토안보부(DHS) 창설로 통합 지휘 체계 구축",
+        "expected_impact": "대테러 첩보 역량을 극대화하나 민권 단체의 반발과 소송전에 직면합니다.",
         "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": -500000000.0,
-          "political_power_delta": 5
+          "stability_delta": 0,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 25,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -335,13 +377,15 @@
     },
     "choices": [
       {
-        "choice_id": "usa_sarbanes_oxley_strict",
-        "label": "사베인스-옥슬리법 통과 및 최고경영진 회계부정 형사처벌 강화",
-        "expected_impact": "시장 투명성을 복원하나 기업들의 준법 감시 비용이 급증합니다.",
+        "choice_id": "usa_sec_enforcement_funding",
+        "label": "증권거래위원회(SEC) 수사인력 2배 증원 및 금융사기 특별수사본부 가동",
+        "expected_impact": "금융 범죄 수사 역량을 획기적으로 높입니다.",
         "state_modifiers": {
-          "stability_delta": 4,
-          "money_delta": -500000000.0,
-          "political_power_delta": 20
+          "stability_delta": 0,
+          "money_delta": -800000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       },
       {
@@ -349,19 +393,23 @@
         "label": "과잉 규제 방지 및 민간 신용평가기관 자율 정화 유도",
         "expected_impact": "기업 친화적 기조를 유지하나 국민들의 부패 척결 요구에 역행합니다.",
         "state_modifiers": {
-          "stability_delta": -3,
+          "stability_delta": -2,
           "money_delta": 500000000.0,
-          "political_power_delta": -15
+          "political_power_delta": -15,
+          "opinion_delta": -4,
+          "opposition_delta": 7
         }
       },
       {
-        "choice_id": "usa_sec_enforcement_funding",
-        "label": "증권거래위원회(SEC) 수사인력 2배 증원 및 금융사기 특별수사본부 가동",
-        "expected_impact": "금융 범죄 수사 역량을 획기적으로 높입니다.",
+        "choice_id": "usa_sarbanes_oxley_strict",
+        "label": "사베인스-옥슬리법 통과 및 최고경영진 회계부정 형사처벌 강화",
+        "expected_impact": "시장 투명성을 복원하나 기업들의 준법 감시 비용이 급증합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -800000000.0,
-          "political_power_delta": 15
+          "stability_delta": 0,
+          "money_delta": -500000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": 3,
+          "opposition_delta": 0
         }
       }
     ],
@@ -381,14 +429,28 @@
     },
     "choices": [
       {
+        "choice_id": "usa_aumf_deterrence_containment",
+        "label": "비행금지구역 감시와 경제 제재만 유지하는 스마트 봉쇄 노선",
+        "expected_impact": "전면전의 수렁을 피하나 네오콘과 군산복합체의 거센 반발을 삽니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": 1000000000.0,
+          "political_power_delta": -20,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
         "choice_id": "usa_aumf_unilateral_mobilization",
         "label": "유엔 추가 결의 없이 다국적 연합군 독자 편성 및 페르시아만 전진 배치",
         "expected_impact": "군사 작전 주도권을 쥐고 신속한 정권 교체를 노리나 외교적 고립을 자초합니다.",
         "state_modifiers": {
-          "stability_delta": -1,
+          "stability_delta": -2,
           "money_delta": -3000000000.0,
           "political_power_delta": 20,
-          "military_readiness_delta": 15
+          "military_readiness_delta": 15,
+          "opinion_delta": -2,
+          "opposition_delta": 5
         }
       },
       {
@@ -396,19 +458,11 @@
         "label": "유엔 안보리 사찰단(UNMOVIC) 최종 현장 검증을 거쳐 개전 명분 확보",
         "expected_impact": "국제적 명분을 축적하나 기습 효과가 상실되고 전비가 낭비됩니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -1000000000.0,
-          "political_power_delta": 15
-        }
-      },
-      {
-        "choice_id": "usa_aumf_deterrence_containment",
-        "label": "비행금지구역 감시와 경제 제재만 유지하는 스마트 봉쇄 노선",
-        "expected_impact": "전면전의 수렁을 피하나 네오콘과 군산복합체의 거센 반발을 삽니다.",
-        "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": 1000000000.0,
-          "political_power_delta": -20
+          "political_power_delta": 15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -432,9 +486,11 @@
         "label": "지휘부 지휘책임 엄벌 및 제네바 협약 엄격 준수 선언",
         "expected_impact": "도덕적 신뢰를 일부 회복하나 군부 사기가 저하됩니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -300000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       },
       {
@@ -442,9 +498,11 @@
         "label": "일탈한 하급 병사들의 개인 범죄로 규정하고 신속한 군사재판 종결",
         "expected_impact": "국방부 고위층을 보호하나 아랍권의 반미 분노가 극에 달합니다.",
         "state_modifiers": {
-          "stability_delta": -4,
+          "stability_delta": -2,
           "money_delta": 0.0,
-          "political_power_delta": -15
+          "political_power_delta": -15,
+          "opinion_delta": -4,
+          "opposition_delta": 8
         }
       },
       {
@@ -452,9 +510,11 @@
         "label": "중동 공공외교 방송국(알후라 등) 예산 증액 및 인도적 학교 건설",
         "expected_impact": "공공외교로 이미지를 개선하려 시도하나 비용이 소요됩니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -600000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -474,24 +534,28 @@
     },
     "choices": [
       {
-        "choice_id": "usa_surge_full_deployment",
-        "label": "5개 전투여단 전진 배치 및 수니파 부족 지원금 직불제 가동",
-        "expected_impact": "폭력 사태를 획기적으로 진정시키나 막대한 추가 전비와 병력 피로가 가중됩니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -3500000000.0,
-          "political_power_delta": 20,
-          "military_readiness_delta": 15
-        }
-      },
-      {
         "choice_id": "usa_surge_iraq_study_group",
         "label": "이라크 연구그룹(ISG) 권고 수용: 단계적 철군 및 이란·시리아와의 외교 협상",
         "expected_impact": "전쟁 비용을 절감하나 미군의 조기 패퇴라는 인상을 남깁니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": 1500000000.0,
-          "political_power_delta": -10
+          "political_power_delta": -10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "usa_surge_full_deployment",
+        "label": "5개 전투여단 전진 배치 및 수니파 부족 지원금 직불제 가동",
+        "expected_impact": "폭력 사태를 획기적으로 진정시키나 막대한 추가 전비와 병력 피로가 가중됩니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -3500000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -499,10 +563,12 @@
         "label": "대규모 지상군 대신 무인기(드론) 표적 암살 및 특수부대 중심 전환",
         "expected_impact": "인명 피해를 줄이며 테러 지도부를 제거하나 민간인 오폭 논란을 낳습니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -1200000000.0,
           "political_power_delta": 15,
-          "military_readiness_delta": 10
+          "military_readiness_delta": 10,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -522,23 +588,15 @@
     },
     "choices": [
       {
-        "choice_id": "usa_tarp_direct_capital_injection",
-        "label": "대형 은행 우선주 직접 매입으로 자본 확충 및 신용 경색 해소",
-        "expected_impact": "금융 시스템을 구원하나 '월가 구제금융, 메인스트리트 방치'라는 포퓰리즘 분노를 낳습니다.",
-        "state_modifiers": {
-          "stability_delta": -2,
-          "money_delta": -7000000000.0,
-          "political_power_delta": 20
-        }
-      },
-      {
         "choice_id": "usa_tarp_homeowner_mortgage_relief",
         "label": "주택압류 위기 가계 모기지 재조정 및 중산층 직접 구제 결합",
         "expected_impact": "사회적 갈등을 치유하고 주거 안정을 지키나 재정 회수율이 낮아집니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -8500000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 7,
+          "opposition_delta": 0
         }
       },
       {
@@ -546,9 +604,23 @@
         "label": "구제금융 거부 및 부실 금융기관 시장 자율 청산 방임",
         "expected_impact": "자본주의 원칙을 지키나 전 세계 신용 시스템의 연쇄 붕괴를 초래합니다.",
         "state_modifiers": {
-          "stability_delta": -10,
+          "stability_delta": -2,
           "money_delta": 0.0,
-          "political_power_delta": -30
+          "political_power_delta": -30,
+          "opinion_delta": -7,
+          "opposition_delta": 14
+        }
+      },
+      {
+        "choice_id": "usa_tarp_direct_capital_injection",
+        "label": "대형 은행 우선주 직접 매입으로 자본 확충 및 신용 경색 해소",
+        "expected_impact": "금융 시스템을 구원하나 '월가 구제금융, 메인스트리트 방치'라는 포퓰리즘 분노를 낳습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -7000000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 6
         }
       }
     ],
@@ -568,14 +640,28 @@
     },
     "choices": [
       {
+        "choice_id": "chn_listen_to_words_watch_actions",
+        "label": "'청기언 관기행(聽其言 觀其行)' 관망 및 92공식 수용 압박",
+        "expected_impact": "원칙을 견지하면서도 불필요한 충돌을 회피합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
         "choice_id": "chn_cross_strait_deterrence",
         "label": "대만 대안 난징군구 미사일 기지 확충 및 해상 합동 훈련 시위",
         "expected_impact": "군사적 억지력을 과시하나 미국 항모 전단의 개입과 양안 긴장을 고조시킵니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -800000000.0,
           "political_power_delta": 20,
-          "military_readiness_delta": 15
+          "military_readiness_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -583,19 +669,11 @@
         "label": "대만 기업가(대만상인) 투자 세제 특혜 및 대만 경제 흡수 노선",
         "expected_impact": "경제적 상호의존을 심화시켜 평화적 통합 기반을 다집니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": 1200000000.0,
-          "political_power_delta": 15
-        }
-      },
-      {
-        "choice_id": "chn_listen_to_words_watch_actions",
-        "label": "'청기언 관기행(聽其言 觀其行)' 관망 및 92공식 수용 압박",
-        "expected_impact": "원칙을 견지하면서도 불필요한 충돌을 회피합니다.",
-        "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": 0.0,
-          "political_power_delta": 10
+          "political_power_delta": 15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -619,9 +697,11 @@
         "label": "창어(달 탐사) 및 톈궁(독자 우주정거장) 프로젝트 전폭 승인",
         "expected_impact": "우주 기술 패권을 향해 박차를 가하며 국가적 자긍심을 극대화합니다.",
         "state_modifiers": {
-          "stability_delta": 5,
+          "stability_delta": 1,
           "money_delta": -2500000000.0,
-          "political_power_delta": 30
+          "political_power_delta": 30,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       },
       {
@@ -629,10 +709,12 @@
         "label": "베이더우(BDS) 위성항법 및 군용 조기경보 정찰망 전력화 우선",
         "expected_impact": "대함탄도미사일(ASBM) 표적 획득 등 반접근·지역거부(A2/AD) 역량을 완성합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -1800000000.0,
           "political_power_delta": 20,
-          "military_readiness_delta": 20
+          "military_readiness_delta": 20,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -640,9 +722,11 @@
         "label": "제3세계 위성 대리 발사 및 상업용 우주 수출 시장 개척",
         "expected_impact": "기술 투자를 조기 상업화하여 외화를 획득합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": 1000000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -662,14 +746,28 @@
     },
     "choices": [
       {
+        "choice_id": "chn_anti_secession_lien_chan_visit",
+        "label": "국민당 롄잔 주석 방중 성사 및 국공합작 평화 플랫폼 구축",
+        "expected_impact": "역사적 국공 대화를 열어 민진당 정권을 정치적으로 고립시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": 200000000.0,
+          "political_power_delta": 30,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
         "choice_id": "chn_anti_secession_hawkish",
         "label": "대만 독립 시 무조건 무력 개입 명문화 및 해상 봉쇄 교리 완성",
         "expected_impact": "확고한 군사적 레드라인을 긋고 대만 독립 세력을 영구 마비시킵니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -1000000000.0,
           "political_power_delta": 25,
-          "military_readiness_delta": 15
+          "military_readiness_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -677,19 +775,11 @@
         "label": "평화통일 혜택 조항 병기 및 농산물 무관세 수입 등 유화책 병행",
         "expected_impact": "대만 내부 여론을 갈라치며 강경 법안의 대외적 충격을 완화합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -400000000.0,
-          "political_power_delta": 15
-        }
-      },
-      {
-        "choice_id": "chn_anti_secession_lien_chan_visit",
-        "label": "국민당 롄잔 주석 방중 성사 및 국공합작 평화 플랫폼 구축",
-        "expected_impact": "역사적 국공 대화를 열어 민진당 정권을 정치적으로 고립시킵니다.",
-        "state_modifiers": {
-          "stability_delta": 4,
-          "money_delta": 200000000.0,
-          "political_power_delta": 30
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -709,23 +799,15 @@
     },
     "choices": [
       {
-        "choice_id": "chn_anti_japan_channel_nationalism",
-        "label": "애국주의 여론 용인 및 유엔 안보리 상임이사국 일본 진출 저지",
-        "expected_impact": "국민적 단결을 과시하고 일본의 외교적 확장을 분쇄합니다.",
-        "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -500000000.0,
-          "political_power_delta": 20
-        }
-      },
-      {
         "choice_id": "chn_anti_japan_cool_down_protests",
         "label": "공안 투입 도심 시위 질서 회복 및 일제 상업 자산 보호",
         "expected_impact": "외국인 투자 이탈을 막고 경제 안정을 지키나 '친일 굴욕' 비판을 받습니다.",
         "state_modifiers": {
-          "stability_delta": -1,
+          "stability_delta": -2,
           "money_delta": 1000000000.0,
-          "political_power_delta": -10
+          "political_power_delta": -10,
+          "opinion_delta": -2,
+          "opposition_delta": 5
         }
       },
       {
@@ -733,9 +815,23 @@
         "label": "희토류 및 정밀 자원 대일 수출 통관 검사 지연으로 실력 행사",
         "expected_impact": "일본 첨단 전자업계의 급소를 찔러 비대칭 무역 우위를 각인시킵니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -300000000.0,
-          "political_power_delta": 25
+          "political_power_delta": 25,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "chn_anti_japan_channel_nationalism",
+        "label": "애국주의 여론 용인 및 유엔 안보리 상임이사국 일본 진출 저지",
+        "expected_impact": "국민적 단결을 과시하고 일본의 외교적 확장을 분쇄합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -759,9 +855,11 @@
         "label": "무장경찰 신속 투입 엄정 진압 및 서구 미디어 왜곡 선전 반격",
         "expected_impact": "체제 안정을 신속히 회복하나 올림픽 보이콧 위협과 국제적 비난에 직면합니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -600000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -769,9 +867,11 @@
         "label": "티베트 민생 인프라 칭짱철도 연계 대규모 자금 투입 및 관광 진흥",
         "expected_impact": "경제적 번영으로 갈등을 치유하려 시도하며 막대한 재정을 지출합니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -1500000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       },
       {
@@ -779,9 +879,11 @@
         "label": "달라이 라마 특사와의 비공개 대화 창구 가동으로 긴장 완화",
         "expected_impact": "서구권의 올림픽 개막식 불참 압박을 누그러뜨립니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": 0.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -801,13 +903,27 @@
     },
     "choices": [
       {
+        "choice_id": "chn_sichuan_tofu_dreg_investigation",
+        "label": "붕괴 학교 건물 '두부 부실공사' 철저 수사 및 부패 관리 엄벌",
+        "expected_impact": "학부모들의 슬픔을 달래고 공직 기강을 확립하나 관료 사회의 동요를 낳습니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -500000000.0,
+          "political_power_delta": 10,
+          "opinion_delta": -1,
+          "opposition_delta": 0
+        }
+      },
+      {
         "choice_id": "chn_sichuan_all_out_reconstruction",
         "label": "국가 총동원 체제 가동 및 동부 연안 성·시의 피해 지역 1:1 결연 재건",
         "expected_impact": "사회주의 집중제의 역량을 과시하며 재건을 조기 완수하나 막대한 재정이 투입됩니다.",
         "state_modifiers": {
-          "stability_delta": 6,
+          "stability_delta": 1,
           "money_delta": -4000000000.0,
-          "political_power_delta": 30
+          "political_power_delta": 30,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       },
       {
@@ -815,19 +931,11 @@
         "label": "해외 구조대 및 글로벌 언론 취재 전면 개방으로 투명성 제고",
         "expected_impact": "국제사회의 찬사와 원조를 이끌어내며 올림픽 전 국가 이미지를 쇄신합니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": 1000000000.0,
-          "political_power_delta": 25
-        }
-      },
-      {
-        "choice_id": "chn_sichuan_tofu_dreg_investigation",
-        "label": "붕괴 학교 건물 '두부 부실공사' 철저 수사 및 부패 관리 엄벌",
-        "expected_impact": "학부모들의 슬픔을 달래고 공직 기강을 확립하나 관료 사회의 동요를 낳습니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -500000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 25,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -851,21 +959,12 @@
         "label": "체첸의 체첸화(카디로프 일가 지원) 및 친모스크바 자치정권 수립",
         "expected_impact": "정규군 희생을 줄이며 치안을 안정화하나 현지 사병화 위험을 떠안습니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -800000000.0,
           "political_power_delta": 25,
-          "military_readiness_delta": 10
-        }
-      },
-      {
-        "choice_id": "rus_federal_direct_rule",
-        "label": "연방 직접 군정 통치 및 반군 잔당 전면 소탕",
-        "expected_impact": "연방 통제권을 확고히 세우나 장기 게릴라전에 군비가 소모됩니다.",
-        "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": -1500000000.0,
-          "political_power_delta": 20,
-          "military_readiness_delta": 15
+          "military_readiness_delta": 10,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -873,9 +972,24 @@
         "label": "북캅카스 경제 재건 펀드 가동 및 유전 인프라 국유화",
         "expected_impact": "에너지 자원을 확보하여 전비 부담을 상쇄합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": 500000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "rus_federal_direct_rule",
+        "label": "연방 직접 군정 통치 및 반군 잔당 전면 소탕",
+        "expected_impact": "연방 통제권을 확고히 세우나 장기 게릴라전에 군비가 소모됩니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 15,
+          "opinion_delta": -2,
+          "opposition_delta": 0
         }
       }
     ],
@@ -895,13 +1009,15 @@
     },
     "choices": [
       {
-        "choice_id": "rus_consolidate_state_media",
-        "label": "국가 미디어 지주회사 설립 및 공공 TV 방송망 연방 통제 일원화",
-        "expected_impact": "국정 지지도를 굳건히 다지나 서방의 언론 탄압 비판을 받습니다.",
+        "choice_id": "rus_independent_press_window",
+        "label": "일부 인쇄 매체 및 인터넷 독립 언론의 비판 활동 허용",
+        "expected_impact": "대외적 명분을 일부 유지하며 사회적 불만을 배출합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -400000000.0,
-          "political_power_delta": 25
+          "stability_delta": -1,
+          "money_delta": 0.0,
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -909,19 +1025,23 @@
         "label": "정치 불개입을 조건으로 순응하는 올리가르히들의 기득권 인정",
         "expected_impact": "경제 혼란을 방지하나 재벌과의 타협이라는 한계를 남깁니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": 600000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
-        "choice_id": "rus_independent_press_window",
-        "label": "일부 인쇄 매체 및 인터넷 독립 언론의 비판 활동 허용",
-        "expected_impact": "대외적 명분을 일부 유지하며 사회적 불만을 배출합니다.",
+        "choice_id": "rus_consolidate_state_media",
+        "label": "국가 미디어 지주회사 설립 및 공공 TV 방송망 연방 통제 일원화",
+        "expected_impact": "국정 지지도를 굳건히 다지나 서방의 언론 탄압 비판을 받습니다.",
         "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": 0.0,
-          "political_power_delta": 15
+          "stability_delta": 0,
+          "money_delta": -400000000.0,
+          "political_power_delta": 25,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -941,23 +1061,27 @@
     },
     "choices": [
       {
-        "choice_id": "rus_rosneft_energy_nationalization",
-        "label": "유코스 핵심 자산 로스네프트 흡수 합병 및 에너지 국가 통제 완성",
-        "expected_impact": "국가 에너지 패권을 쥐고 국고 수입을 극대화하나 외국인 투자 기피를 낳습니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": 4000000000.0,
-          "political_power_delta": 30
-        }
-      },
-      {
         "choice_id": "rus_compromise_tax_settlement",
         "label": "체납 세금 전액 징수 후 경영권 유지 허용하는 조건부 타협",
         "expected_impact": "외국인 투자 신뢰를 지키나 올리가르히 굴복의 상징성이 퇴색합니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": 2000000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "rus_rosneft_energy_nationalization",
+        "label": "유코스 핵심 자산 로스네프트 흡수 합병 및 에너지 국가 통제 완성",
+        "expected_impact": "국가 에너지 패권을 쥐고 국고 수입을 극대화하나 외국인 투자 기피를 낳습니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": 4000000000.0,
+          "political_power_delta": 30,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -965,9 +1089,11 @@
         "label": "에너지 초과 수익 전액 국가안정화기금(국부펀드)으로 적립",
         "expected_impact": "외환위기 방파제를 쌓고 미래 세대를 위한 재정 안전판을 구축합니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": 1500000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -991,9 +1117,11 @@
         "label": "헌법상 자국민 해외 인도 불가 원칙 고수 및 혐의 전면 부인",
         "expected_impact": "국가 주권과 정보기관을 보호하나 영국과의 외교관 맞추방 사태를 맞습니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -200000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -1001,9 +1129,11 @@
         "label": "해외 정보작전 내부 통제 규찰 및 비공식 물밑 외교 수습",
         "expected_impact": "서방과의 파국을 피하며 첩보망 노출을 차단합니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -100000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -1011,10 +1141,12 @@
         "label": "대서방 비대칭 사이버 정보 수집망 확충 및 방첩망 강화",
         "expected_impact": "서방의 정보전에 맞설 디지털 방어선을 굳건히 구축합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -600000000.0,
           "political_power_delta": 15,
-          "military_readiness_delta": 10
+          "military_readiness_delta": 10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1034,24 +1166,15 @@
     },
     "choices": [
       {
-        "choice_id": "rus_suspend_cfe_treaty",
-        "label": "유럽재래식무기감축조약(CFE) 이행 유예 선언 및 서부국경 재무장",
-        "expected_impact": "NATO의 팽창에 강력한 군사적 제동을 걸며 대러 억지력을 재확립합니다.",
-        "state_modifiers": {
-          "stability_delta": 4,
-          "money_delta": -1500000000.0,
-          "political_power_delta": 30,
-          "military_readiness_delta": 20
-        }
-      },
-      {
         "choice_id": "rus_pipeline_diplomacy_europe",
         "label": "노르트스트림 가스관 추진으로 독일·서유럽과의 경제적 결속 가속",
         "expected_impact": "유럽을 에너지 상호의존으로 묶어 NATO 내부의 균열을 유도합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": 2000000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -1059,9 +1182,24 @@
         "label": "중국과의 군사 합동훈련 확대 및 포괄적 전략 파트너십 결속",
         "expected_impact": "동방의 든든한 후방을 확보하여 양면 전선 압박을 해소합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -500000000.0,
-          "political_power_delta": 25
+          "political_power_delta": 25,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "rus_suspend_cfe_treaty",
+        "label": "유럽재래식무기감축조약(CFE) 이행 유예 선언 및 서부국경 재무장",
+        "expected_impact": "NATO의 팽창에 강력한 군사적 제동을 걸며 대러 억지력을 재확립합니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 30,
+          "military_readiness_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1081,13 +1219,27 @@
     },
     "choices": [
       {
+        "choice_id": "rus_tandem_welfare_spending",
+        "label": "국가 연금 30% 전격 인상 및 공공부문 임금 인상으로 민심 결집",
+        "expected_impact": "대중적 지지를 굳건히 다지나 재정 지출 부담이 증가합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -2500000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
         "choice_id": "rus_tandem_modernization_drive",
         "label": "스콜코보 첨단 하이테크 단지 조성 및 법치주의·경제 다변화 드라이브",
         "expected_impact": "원자재 의존을 탈피하는 기술 혁신을 꾀하며 지식인층을 포용합니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -1800000000.0,
-          "political_power_delta": 25
+          "political_power_delta": 25,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -1095,20 +1247,12 @@
         "label": "국방·외교·정보기관에 대한 총리실의 확고한 통수권 유지",
         "expected_impact": "정권의 연속성과 강대국 정책을 흔들림 없이 수호합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -500000000.0,
           "political_power_delta": 25,
-          "military_readiness_delta": 10
-        }
-      },
-      {
-        "choice_id": "rus_tandem_welfare_spending",
-        "label": "국가 연금 30% 전격 인상 및 공공부문 임금 인상으로 민심 결집",
-        "expected_impact": "대중적 지지를 굳건히 다지나 재정 지출 부담이 증가합니다.",
-        "state_modifiers": {
-          "stability_delta": 5,
-          "money_delta": -2500000000.0,
-          "political_power_delta": 20
+          "military_readiness_delta": 10,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1132,19 +1276,11 @@
         "label": "국회 조기 해산 및 총선거를 통한 국민적 정당성 신속 확보",
         "expected_impact": "정치적 정통성을 세우나 의석수 감소의 정치적 타격을 감수해야 합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -300000000.0,
-          "political_power_delta": 15
-        }
-      },
-      {
-        "choice_id": "jpn_fiscal_stimulus_spending",
-        "label": "공공사업 중심의 초대형 보정예산 편성으로 지방 경기 부양",
-        "expected_impact": "자민당 전통 표밭을 결집하나 국가 재정적자가 악화됩니다.",
-        "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": -2000000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -1152,9 +1288,23 @@
         "label": "IT 기본법 제정 및 초고속 광통신망 전국 조기 보급 착수",
         "expected_impact": "미래 산업의 기틀을 마련하며 위기를 혁신의 기회로 바꿉니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -1000000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "jpn_fiscal_stimulus_spending",
+        "label": "공공사업 중심의 초대형 보정예산 편성으로 지방 경기 부양",
+        "expected_impact": "자민당 전통 표밭을 결집하나 국가 재정적자가 악화됩니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 10,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1174,23 +1324,15 @@
     },
     "choices": [
       {
-        "choice_id": "jpn_bad_debt_disposal",
-        "label": "대형 은행 부실채권 전면 외과수술 정리 및 공적자금 투입",
-        "expected_impact": "금융 시스템을 건전화하나 단기 기업 도산과 실업이 증가합니다.",
-        "state_modifiers": {
-          "stability_delta": -2,
-          "money_delta": -3000000000.0,
-          "political_power_delta": 25
-        }
-      },
-      {
         "choice_id": "jpn_postal_privatization_blueprint",
         "label": "우정 3사업(우편·저금·간이보험) 민영화 로드맵 법제화 추진",
         "expected_impact": "관료 독점 금융을 민간에 풀어 경제 활력을 불어넣으나 당내 저항이 격화됩니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": 1000000000.0,
-          "political_power_delta": 30
+          "political_power_delta": 30,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -1198,9 +1340,23 @@
         "label": "구조개혁 속도 조절 및 고령화 사회 복지 안전망 예산 배려",
         "expected_impact": "사회적 충격을 누그러뜨리나 개혁의 참신함이 퇴색합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -1200000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "jpn_bad_debt_disposal",
+        "label": "대형 은행 부실채권 전면 외과수술 정리 및 공적자금 투입",
+        "expected_impact": "금융 시스템을 건전화하나 단기 기업 도산과 실업이 증가합니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_delta": -3000000000.0,
+          "political_power_delta": 25,
+          "opinion_delta": -3,
+          "opposition_delta": 6
         }
       }
     ],
@@ -1220,13 +1376,15 @@
     },
     "choices": [
       {
-        "choice_id": "jpn_yasukuni_annual_ritual",
-        "label": "내정 간섭 불수용 원칙 및 매년 정례 참배 공약 관철",
-        "expected_impact": "보수 결집을 극대화하나 중·한과의 고위급 외교 채널이 완전 단절됩니다.",
+        "choice_id": "jpn_economic_decoupling_diplomacy",
+        "label": "정치와 경제를 분리하는 정경분리 노선으로 통상 관계 보호",
+        "expected_impact": "수출입 무역 피해를 최소화하는 현실주의적 줄타기를 시도합니다.",
         "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": -500000000.0,
-          "political_power_delta": 25
+          "stability_delta": -1,
+          "money_delta": 500000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -1234,19 +1392,23 @@
         "label": "국립 치도리가후치 전몰자 묘원 참배로 대체 및 무종교 추도시설 검토",
         "expected_impact": "이웃국들과의 외교 갈등을 진정시키나 당내 우파 세력의 반발을 삽니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -200000000.0,
-          "political_power_delta": -10
+          "political_power_delta": -10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
-        "choice_id": "jpn_economic_decoupling_diplomacy",
-        "label": "정치와 경제를 분리하는 정경분리 노선으로 통상 관계 보호",
-        "expected_impact": "수출입 무역 피해를 최소화하는 현실주의적 줄타기를 시도합니다.",
+        "choice_id": "jpn_yasukuni_annual_ritual",
+        "label": "내정 간섭 불수용 원칙 및 매년 정례 참배 공약 관철",
+        "expected_impact": "보수 결집을 극대화하나 중·한과의 고위급 외교 채널이 완전 단절됩니다.",
         "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": 500000000.0,
-          "political_power_delta": 15
+          "stability_delta": -1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 25,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1270,9 +1432,11 @@
         "label": "조일평양선언 이행 및 수교 협상 지속 추진 (경제협력 차관 제공)",
         "expected_impact": "동북아 외교의 대돌파구를 마련하려 하나 유족회와 여론의 격렬한 분노에 부딪힙니다.",
         "state_modifiers": {
-          "stability_delta": -5,
+          "stability_delta": -2,
           "money_delta": -1500000000.0,
-          "political_power_delta": -20
+          "political_power_delta": -20,
+          "opinion_delta": -6,
+          "opposition_delta": 9
         }
       },
       {
@@ -1280,9 +1444,11 @@
         "label": "납치 문제 미해결 시 수교 불가 및 독자 대북 제재 법안 제정",
         "expected_impact": "국민적 여론을 대변하며 정치적 지지를 굳히나 북일 관계가 장기 동결됩니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -200000000.0,
-          "political_power_delta": 30
+          "political_power_delta": 30,
+          "opinion_delta": 3,
+          "opposition_delta": 0
         }
       },
       {
@@ -1290,9 +1456,11 @@
         "label": "납치 문제를 6자회담 의제로 공식 상정하여 국제적 압박망 공조",
         "expected_impact": "미국 등 우방국의 공식 지지를 확보하여 협상 지렛대를 높입니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -100000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1312,14 +1480,29 @@
     },
     "choices": [
       {
+        "choice_id": "jpn_defense_agency_ministry_upgrade",
+        "label": "자위대 활동 확대를 계기로 방위청의 '방위성' 승격 법안 통과",
+        "expected_impact": "국가안보 거버넌스를 보통국가 체제로 한 단계 격상시킵니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 25,
+          "military_readiness_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
+        }
+      },
+      {
         "choice_id": "jpn_samawah_water_purification_aid",
         "label": "비전투 인도적 급수·의료 활동 엄수 및 네덜란드군 경호 연계",
         "expected_impact": "헌법 위반 논란을 회피하고 단 한 명의 사상자도 없이 동맹에 기여합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -1000000000.0,
           "political_power_delta": 20,
-          "military_readiness_delta": 10
+          "military_readiness_delta": 10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -1327,20 +1510,11 @@
         "label": "치안 악화 시 즉각 철수 수칙 수립 및 자위대 파견 조기 종료",
         "expected_impact": "헌법 평화주의 가치를 수호하나 워싱턴의 깊은 실망을 부릅니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": 300000000.0,
-          "political_power_delta": -15
-        }
-      },
-      {
-        "choice_id": "jpn_defense_agency_ministry_upgrade",
-        "label": "자위대 활동 확대를 계기로 방위청의 '방위성' 승격 법안 통과",
-        "expected_impact": "국가안보 거버넌스를 보통국가 체제로 한 단계 격상시킵니다.",
-        "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": -500000000.0,
-          "political_power_delta": 25,
-          "military_readiness_delta": 15
+          "political_power_delta": -15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1360,13 +1534,27 @@
     },
     "choices": [
       {
+        "choice_id": "jpn_fiscal_reconstruction_target",
+        "label": "기초재정수지(Primary Balance) 흑자화 국가 목표 법제화",
+        "expected_impact": "국채 발행을 억제하고 세계 최고 수준의 국가부채 비율을 안정화시킵니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": 1200000000.0,
+          "political_power_delta": 25,
+          "opinion_delta": -1,
+          "opposition_delta": 0
+        }
+      },
+      {
         "choice_id": "jpn_postal_privatization_all_out",
         "label": "총선 압승 바탕 우정공사 4분할 민영화 법안 원안 강행 통과",
         "expected_impact": "350조 엔 규모의 우정 금융 자금을 시장에 개방하여 국가 개혁의 정점을 찍습니다.",
         "state_modifiers": {
-          "stability_delta": 6,
+          "stability_delta": 1,
           "money_delta": 2500000000.0,
-          "political_power_delta": 40
+          "political_power_delta": 40,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       },
       {
@@ -1374,19 +1562,11 @@
         "label": "당내 반대파 복당 허용 및 지방 우체국 네트워크 보존 타협안",
         "expected_impact": "지방 민심의 이탈을 막으나 개혁 동력이 약화됩니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -500000000.0,
-          "political_power_delta": 10
-        }
-      },
-      {
-        "choice_id": "jpn_fiscal_reconstruction_target",
-        "label": "기초재정수지(Primary Balance) 흑자화 국가 목표 법제화",
-        "expected_impact": "국채 발행을 억제하고 세계 최고 수준의 국가부채 비율을 안정화시킵니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": 1200000000.0,
-          "political_power_delta": 25
+          "political_power_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1406,13 +1586,15 @@
     },
     "choices": [
       {
-        "choice_id": "deu_flood_solidarity_fund",
-        "label": "국가 연대 세금 감면 연기 및 100억 유로 재건 긴급 기금 조성",
-        "expected_impact": "수해 지역을 신속히 복구하고 정권 지지도를 끌어올리나 감세 공약이 후퇴합니다.",
+        "choice_id": "deu_flood_eu_solidarity_request",
+        "label": "유엔 및 EU 연대기금 긴급 지원 신청으로 재정 부담 분산",
+        "expected_impact": "국가 부채 증가를 억제하며 유럽 차원의 공조를 이끌어냅니다.",
         "state_modifiers": {
-          "stability_delta": 4,
-          "money_delta": -1200000000.0,
-          "political_power_delta": 25
+          "stability_delta": -1,
+          "money_delta": 400000000.0,
+          "political_power_delta": 10,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -1420,19 +1602,23 @@
         "label": "하천 제방 복원 대신 천연 범람원 복원 및 생태 치수 대전환",
         "expected_impact": "녹색당과의 연정을 공고히 하고 미래 기후 재난 방어력을 높입니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -800000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
-        "choice_id": "deu_flood_eu_solidarity_request",
-        "label": "유엔 및 EU 연대기금 긴급 지원 신청으로 재정 부담 분산",
-        "expected_impact": "국가 부채 증가를 억제하며 유럽 차원의 공조를 이끌어냅니다.",
+        "choice_id": "deu_flood_solidarity_fund",
+        "label": "국가 연대 세금 감면 연기 및 100억 유로 재건 긴급 기금 조성",
+        "expected_impact": "수해 지역을 신속히 복구하고 정권 지지도를 끌어올리나 감세 공약이 후퇴합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": 400000000.0,
-          "political_power_delta": 10
+          "stability_delta": 0,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 25,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1452,23 +1638,27 @@
     },
     "choices": [
       {
-        "choice_id": "deu_firm_antiwar_paris_axis",
-        "label": "프랑스 시라크 대통령과 파리-베를린 반전 축 결성 및 유엔 거부권 지지",
-        "expected_impact": "유럽 주도의 다자주의 외교를 선도하나 워싱턴과의 안보 관계가 동결됩니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": 0.0,
-          "political_power_delta": 30
-        }
-      },
-      {
         "choice_id": "deu_quiet_logistics_aid",
         "label": "지상군 불파견을 유지하되 독일 내 미군 기지 영공 통과 및 군수 기지 허용",
         "expected_impact": "원칙을 지키면서도 파국적 동맹 파탄을 막는 실리적 타협을 이룹니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -200000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "deu_firm_antiwar_paris_axis",
+        "label": "프랑스 시라크 대통령과 파리-베를린 반전 축 결성 및 유엔 거부권 지지",
+        "expected_impact": "유럽 주도의 다자주의 외교를 선도하나 워싱턴과의 안보 관계가 동결됩니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": 0.0,
+          "political_power_delta": 30,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -1476,10 +1666,12 @@
         "label": "이라크 대신 아프가니스탄(ISAF) 북부 평화재건 임무 병력 증파",
         "expected_impact": "동맹국에 대한 성의를 보여주며 나토 내 지분을 사수합니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -500000000.0,
           "political_power_delta": 20,
-          "military_readiness_delta": 5
+          "military_readiness_delta": 5,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1499,13 +1691,15 @@
     },
     "choices": [
       {
-        "choice_id": "deu_agenda_full_speed",
-        "label": "노동 유연화 및 실업부조 축소 개혁 원안 추진으로 경제 체질 쇄신",
-        "expected_impact": "장기 제조업 수출 경쟁력을 복원하나 좌파 정당 분당과 당내 이탈을 부릅니다.",
+        "choice_id": "deu_agenda_hightech_mittelsand",
+        "label": "독일 강소기업(히든 챔피언) R&D 세제 지원 및 인더스트리 인프라 확충",
+        "expected_impact": "중소 정밀제조업의 글로벌 지배력을 공고히 다집니다.",
         "state_modifiers": {
-          "stability_delta": -3,
-          "money_delta": 1500000000.0,
-          "political_power_delta": 20
+          "stability_delta": 0,
+          "money_delta": -1000000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       },
       {
@@ -1513,19 +1707,23 @@
         "label": "직업 재교육 훈련 예산 2배 증액 및 조기 은퇴자 연금 보전 타협",
         "expected_impact": "노조와의 정면충돌을 피하나 재정 지출 절감 효과가 반감됩니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -600000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
-        "choice_id": "deu_agenda_hightech_mittelsand",
-        "label": "독일 강소기업(히든 챔피언) R&D 세제 지원 및 인더스트리 인프라 확충",
-        "expected_impact": "중소 정밀제조업의 글로벌 지배력을 공고히 다집니다.",
+        "choice_id": "deu_agenda_full_speed",
+        "label": "노동 유연화 및 실업부조 축소 개혁 원안 추진으로 경제 체질 쇄신",
+        "expected_impact": "장기 제조업 수출 경쟁력을 복원하나 좌파 정당 분당과 당내 이탈을 부릅니다.",
         "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -1000000000.0,
-          "political_power_delta": 15
+          "stability_delta": -2,
+          "money_delta": 1500000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": -4,
+          "opposition_delta": 7
         }
       }
     ],
@@ -1545,13 +1743,15 @@
     },
     "choices": [
       {
-        "choice_id": "deu_hartz_enforce_actively",
-        "label": "원칙적 법 집행 및 적극적 구직활동 의무화로 복지 의존도 척결",
-        "expected_impact": "실업률을 급격히 떨어뜨리며 고용 기적을 낳으나 노동시장 양극화를 심화시킵니다.",
+        "choice_id": "deu_hartz_snap_election_gamble",
+        "label": "노르트라인베스트팔렌 주선거 패배 후 연방의회 조기 해산 승부수",
+        "expected_impact": "국민 신임을 다시 묻는 정면 돌파를 감행합니다.",
         "state_modifiers": {
-          "stability_delta": -4,
-          "money_delta": 2000000000.0,
-          "political_power_delta": 15
+          "stability_delta": -1,
+          "money_delta": -300000000.0,
+          "political_power_delta": 25,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -1559,19 +1759,23 @@
         "label": "저임금 취약계층 주거비 보조 및 미니잡(Mini-job) 세제 혜택 신설",
         "expected_impact": "사회적 안전판을 보강하여 민생 불안을 완화합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -800000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 3,
+          "opposition_delta": 0
         }
       },
       {
-        "choice_id": "deu_hartz_snap_election_gamble",
-        "label": "노르트라인베스트팔렌 주선거 패배 후 연방의회 조기 해산 승부수",
-        "expected_impact": "국민 신임을 다시 묻는 정면 돌파를 감행합니다.",
+        "choice_id": "deu_hartz_enforce_actively",
+        "label": "원칙적 법 집행 및 적극적 구직활동 의무화로 복지 의존도 척결",
+        "expected_impact": "실업률을 급격히 떨어뜨리며 고용 기적을 낳으나 노동시장 양극화를 심화시킵니다.",
         "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": -300000000.0,
-          "political_power_delta": 25
+          "stability_delta": -2,
+          "money_delta": 2000000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": -4,
+          "opposition_delta": 8
         }
       }
     ],
@@ -1591,13 +1795,15 @@
     },
     "choices": [
       {
-        "choice_id": "deu_nord_stream_lock_in",
-        "label": "노르트스트림 프로젝트 전액 보증 승인 및 값싼 러시아 에너지 확보",
-        "expected_impact": "독일 화학·중공업에 저렴한 천연가스를 안정 공급하나 폴란드와 발트국의 불신을 삽니다.",
+        "choice_id": "deu_eu_energy_grid_integration",
+        "label": "EU 역내 전력망 연계 및 동유럽 역방향 가스 공급 보장 조약",
+        "expected_impact": "동유럽 이웃국들의 안보 우려를 달래는 유럽적 해법을 제시합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": 2500000000.0,
-          "political_power_delta": 20
+          "stability_delta": -1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -1605,19 +1811,23 @@
         "label": "기민·사민 대연정 합의: 부가세 3%p 인상 및 재정 건전화 우선",
         "expected_impact": "정치적 안정을 꾀하고 국가 채무를 대폭 줄여나갑니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": 1500000000.0,
-          "political_power_delta": 25
+          "political_power_delta": 25,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
-        "choice_id": "deu_eu_energy_grid_integration",
-        "label": "EU 역내 전력망 연계 및 동유럽 역방향 가스 공급 보장 조약",
-        "expected_impact": "동유럽 이웃국들의 안보 우려를 달래는 유럽적 해법을 제시합니다.",
+        "choice_id": "deu_nord_stream_lock_in",
+        "label": "노르트스트림 프로젝트 전액 보증 승인 및 값싼 러시아 에너지 확보",
+        "expected_impact": "독일 화학·중공업에 저렴한 천연가스를 안정 공급하나 폴란드와 발트국의 불신을 삽니다.",
         "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -500000000.0,
-          "political_power_delta": 20
+          "stability_delta": 0,
+          "money_delta": 2500000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1641,9 +1851,11 @@
         "label": "500억 유로 정부 보증 투입 및 금융시장안정기금(SoFFin) 설치",
         "expected_impact": "독일 금융 시스템의 붕괴를 막고 국민 패닉을 종식하나 막대한 잠재 채무를 떠안습니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -4000000000.0,
-          "political_power_delta": 30
+          "political_power_delta": 30,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -1651,9 +1863,11 @@
         "label": "조업단축 지원금(쿠르츠아르바이트) 대폭 확대로 해고 없는 위기 극복",
         "expected_impact": "숙련 기술 인력을 공장에 보존하여 위기 후 폭발적 수출 반등의 기틀을 마련합니다.",
         "state_modifiers": {
-          "stability_delta": 5,
+          "stability_delta": 1,
           "money_delta": -2000000000.0,
-          "political_power_delta": 25
+          "political_power_delta": 25,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -1661,9 +1875,11 @@
         "label": "헌법에 '국가 채무 제동 장치(Schuldenbremse)' 명문화 결의",
         "expected_impact": "향후 재정적자를 원천 차단하는 철의 규율을 세웁니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": 1000000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": -2,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1687,9 +1903,11 @@
         "label": "반경 3km 내 가축 전면 살처분 차단봉쇄 및 축산 농가 전액 보상",
         "expected_impact": "전염병을 최단기간에 종식시키나 참혹한 광경으로 국민 여론의 비탄을 삽니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -1500000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -1697,9 +1915,11 @@
         "label": "살처분 대신 긴급 링 백신 접종 도입 및 육류 수출 일시 포기",
         "expected_impact": "동물 생명을 보호하나 육류 청정국 지위 회복이 늦어집니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -800000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -1707,9 +1927,11 @@
         "label": "시골 호텔·관광업 종사자 특별 구제 금융 및 농촌 부흥책",
         "expected_impact": "농촌 경제의 연쇄 파산을 방어합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -600000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1729,14 +1951,15 @@
     },
     "choices": [
       {
-        "choice_id": "gbr_special_relationship_priority",
-        "label": "미영 '특수관계' 수호 및 의회 표결 설득으로 이라크 공동 참전 강행",
-        "expected_impact": "워싱턴과의 최우선 동맹을 지켜내나 '부시의 푸들'이라는 영구적 정치적 낙인을 입습니다.",
+        "choice_id": "gbr_middle_east_road_map_concession",
+        "label": "이라크 참전의 대가로 미국의 이스라엘-팔레스타인 평화 로드맵 착수 관철",
+        "expected_impact": "중동 평화 중재 지분을 획득하여 참전의 외교적 명분을 확보합니다.",
         "state_modifiers": {
-          "stability_delta": -5,
-          "money_delta": -1200000000.0,
-          "political_power_delta": 20,
-          "military_readiness_delta": 15
+          "stability_delta": -1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 25,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -1744,19 +1967,24 @@
         "label": "유엔 안보리 2차 결의안 없는 군사행동 불참 최후통첩",
         "expected_impact": "국민 여론을 존중하나 미국과의 동맹 관계가 전례 없는 위기에 봉착합니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": 500000000.0,
-          "political_power_delta": -15
+          "political_power_delta": -15,
+          "opinion_delta": 4,
+          "opposition_delta": 0
         }
       },
       {
-        "choice_id": "gbr_middle_east_road_map_concession",
-        "label": "이라크 참전의 대가로 미국의 이스라엘-팔레스타인 평화 로드맵 착수 관철",
-        "expected_impact": "중동 평화 중재 지분을 획득하여 참전의 외교적 명분을 확보합니다.",
+        "choice_id": "gbr_special_relationship_priority",
+        "label": "미영 '특수관계' 수호 및 의회 표결 설득으로 이라크 공동 참전 강행",
+        "expected_impact": "워싱턴과의 최우선 동맹을 지켜내나 '부시의 푸들'이라는 영구적 정치적 낙인을 입습니다.",
         "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": -500000000.0,
-          "political_power_delta": 25
+          "stability_delta": -2,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 15,
+          "opinion_delta": -5,
+          "opposition_delta": 9
         }
       }
     ],
@@ -1780,9 +2008,11 @@
         "label": "허턴 사법조사위 전권 부여 및 내각 회의록 전면 공개",
         "expected_impact": "투명성을 증명하려 하나 총리실의 신인도와 도덕성에 치명적 상처를 입습니다.",
         "state_modifiers": {
-          "stability_delta": -3,
+          "stability_delta": -2,
           "money_delta": -200000000.0,
-          "political_power_delta": -20
+          "political_power_delta": -20,
+          "opinion_delta": -3,
+          "opposition_delta": 7
         }
       },
       {
@@ -1790,9 +2020,11 @@
         "label": "BBC 보도의 결함과 취재 윤리 집중 공격으로 미디어 전선 형성",
         "expected_impact": "BBC 회장과 사장의 사임을 이끌어내며 단기 위기를 넘깁니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": 0.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -1800,9 +2032,11 @@
         "label": "합동정보위원회(JIC) 개혁 및 정치권의 첩보 왜곡 원천 차단 입법",
         "expected_impact": "국가 정보 시스템의 신뢰성을 재구축합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -400000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1822,23 +2056,27 @@
     },
     "choices": [
       {
-        "choice_id": "gbr_aviation_security_revolution",
-        "label": "기내 100ml 액체류 제한 및 전신 투시 스캐너 공항 전면 도입",
-        "expected_impact": "항공 테러를 완벽히 차단하나 승객 탑승 지연과 보안 비용이 폭증합니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -800000000.0,
-          "political_power_delta": 20
-        }
-      },
-      {
         "choice_id": "gbr_prevent_counter_extremism_funding",
         "label": "지역사회 이슬람 청년 극단화 방지 '프리벤트(Prevent)' 프로그램 예산 3배 증액",
         "expected_impact": "자생적 테러 모의를 뿌리 뽑으나 무슬림 공동체 감시 논란을 부릅니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -500000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "gbr_aviation_security_revolution",
+        "label": "기내 100ml 액체류 제한 및 전신 투시 스캐너 공항 전면 도입",
+        "expected_impact": "항공 테러를 완벽히 차단하나 승객 탑승 지연과 보안 비용이 폭증합니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -800000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -1846,9 +2084,11 @@
         "label": "파이브 아이즈(Five Eyes) 5개국 통신 감청 실시간 공유 고도화",
         "expected_impact": "글로벌 첩보 동맹의 중심축으로서의 입지를 다집니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -300000000.0,
-          "political_power_delta": 25
+          "political_power_delta": 25,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1868,13 +2108,15 @@
     },
     "choices": [
       {
-        "choice_id": "gbr_brown_snap_election_gamble",
-        "label": "취임 직후 높은 지지율 바탕 조기 총선 실시로 독자적 신임 획득",
-        "expected_impact": "승리 시 5년의 안정적 임기를 확보하나 야당의 보수당 바람에 패배할 위험이 있습니다.",
+        "choice_id": "gbr_brown_city_of_london_champion",
+        "label": "런던 금융가(City of London) 규제 완화 및 글로벌 금융허브 강화",
+        "expected_impact": "단기 금융 서비스업 호황을 구가하나 금융위기 취약성을 키웁니다.",
         "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": -300000000.0,
-          "political_power_delta": 20
+          "stability_delta": -1,
+          "money_delta": 1500000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -1882,19 +2124,23 @@
         "label": "총선 연기 및 헌정 개혁과 보건의료(NHS) 공공서비스 쇄신 집중",
         "expected_impact": "차분한 국정 운영을 꾀하나 '우유부단한 지도자'라는 비판을 받습니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -600000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
-        "choice_id": "gbr_brown_city_of_london_champion",
-        "label": "런던 금융가(City of London) 규제 완화 및 글로벌 금융허브 강화",
-        "expected_impact": "단기 금융 서비스업 호황을 구가하나 금융위기 취약성을 키웁니다.",
+        "choice_id": "gbr_brown_snap_election_gamble",
+        "label": "취임 직후 높은 지지율 바탕 조기 총선 실시로 독자적 신임 획득",
+        "expected_impact": "승리 시 5년의 안정적 임기를 확보하나 야당의 보수당 바람에 패배할 위험이 있습니다.",
         "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": 1500000000.0,
-          "political_power_delta": 15
+          "stability_delta": -1,
+          "money_delta": -300000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1914,13 +2160,15 @@
     },
     "choices": [
       {
-        "choice_id": "gbr_northern_rock_nationalization",
-        "label": "노던록 은행 전격 국유화 및 예금 전액 정부 보증",
-        "expected_impact": "패닉을 조기 차단하나 은행 부실 자산을 국가 세금으로 떠안게 됩니다.",
+        "choice_id": "gbr_boe_liquidity_window_open",
+        "label": "잉글랜드은행 할인창구 전면 개방 및 시중은행 유동성 무제한 공급",
+        "expected_impact": "단기 자금 시장을 진정시킵니다.",
         "state_modifiers": {
-          "stability_delta": 4,
-          "money_delta": -2500000000.0,
-          "political_power_delta": 25
+          "stability_delta": 0,
+          "money_delta": -1500000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -1930,17 +2178,21 @@
         "state_modifiers": {
           "stability_delta": -2,
           "money_delta": -500000000.0,
-          "political_power_delta": -10
+          "political_power_delta": -10,
+          "opinion_delta": -4,
+          "opposition_delta": 6
         }
       },
       {
-        "choice_id": "gbr_boe_liquidity_window_open",
-        "label": "잉글랜드은행 할인창구 전면 개방 및 시중은행 유동성 무제한 공급",
-        "expected_impact": "단기 자금 시장을 진정시킵니다.",
+        "choice_id": "gbr_northern_rock_nationalization",
+        "label": "노던록 은행 전격 국유화 및 예금 전액 정부 보증",
+        "expected_impact": "패닉을 조기 차단하나 은행 부실 자산을 국가 세금으로 떠안게 됩니다.",
         "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -1500000000.0,
-          "political_power_delta": 15
+          "stability_delta": 0,
+          "money_delta": -2500000000.0,
+          "political_power_delta": 25,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       }
     ],
@@ -1964,19 +2216,11 @@
         "label": "좌파 정당들과의 '공화국 전선' 구축 및 압도적 결선 승리 견인",
         "expected_impact": "시라크가 82% 득표로 극우를 꺾으나 정권 지지층의 성격이 복잡해집니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": 0.0,
-          "political_power_delta": 30
-        }
-      },
-      {
-        "choice_id": "fra_law_and_order_immigration_reform",
-        "label": "불법 이민 단속 및 치안 강경책 일부 수용으로 우파 표심 흡수",
-        "expected_impact": "보수 유권자들을 만족시키나 좌파 진영의 반발을 삽니다.",
-        "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -400000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 30,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -1984,9 +2228,23 @@
         "label": "'사회적 분열(Fracture sociale)' 치유를 위한 청년 일자리 특별 예산",
         "expected_impact": "극우화의 근본 원인인 실업과 소외를 치유합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -1000000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "fra_law_and_order_immigration_reform",
+        "label": "불법 이민 단속 및 치안 강경책 일부 수용으로 우파 표심 흡수",
+        "expected_impact": "보수 유권자들을 만족시키나 좌파 진영의 반발을 삽니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -400000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2006,23 +2264,15 @@
     },
     "choices": [
       {
-        "choice_id": "fra_stand_firm_gaullist_sovereignty",
-        "label": "드골주의 자주 외교 원칙 고수 및 부시 행정부의 일방주의 결사 저지",
-        "expected_impact": "프랑스의 국제적 도덕적 위상을 최고조로 높이나 대미 무역 및 안보 제재를 감수합니다.",
-        "state_modifiers": {
-          "stability_delta": 5,
-          "money_delta": -500000000.0,
-          "political_power_delta": 40
-        }
-      },
-      {
         "choice_id": "fra_middle_ground_inspection_timeline",
         "label": "무기 사찰 기한 3개월 연장 및 평화적 해제를 위한 수정 결의안 중재",
         "expected_impact": "파국을 피하는 외교적 타협을 모색합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": 0.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -2030,9 +2280,23 @@
         "label": "프랑코포니(아프리카·중동) 동맹 결속 및 다극 체제 연대 확장",
         "expected_impact": "글로벌 남방 국가들과의 전략적 파트너십을 다집니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -300000000.0,
-          "political_power_delta": 25
+          "political_power_delta": 25,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "fra_stand_firm_gaullist_sovereignty",
+        "label": "드골주의 자주 외교 원칙 고수 및 부시 행정부의 일방주의 결사 저지",
+        "expected_impact": "프랑스의 국제적 도덕적 위상을 최고조로 높이나 대미 무역 및 안보 제재를 감수합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 40,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2052,13 +2316,15 @@
     },
     "choices": [
       {
-        "choice_id": "fra_national_heatwave_plan",
-        "label": "'카니퀼(폭염) 국가 비상 행동 계획' 수립 및 요양원 에어컨 설치 의무화",
-        "expected_impact": "방재 체계를 현대화하여 미래 폭염 사망률을 원천 차단합니다.",
+        "choice_id": "fra_hospital_emergency_staff_surge",
+        "label": "국립 공공병원 응급실 전담 간호·의료 인력 5,000명 긴급 증원",
+        "expected_impact": "공공 의료 시스템의 붕괴를 막고 의료 신뢰를 회복합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -800000000.0,
-          "political_power_delta": 15
+          "stability_delta": 0,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       },
       {
@@ -2066,19 +2332,23 @@
         "label": "연대의 날(공휴일 무급 근로) 제정으로 노인 복지 재원 20억 유로 확충",
         "expected_impact": "복지 재정을 안정적으로 마련하나 노동계의 휴일 박탈 반발에 직면합니다.",
         "state_modifiers": {
-          "stability_delta": -1,
+          "stability_delta": -2,
           "money_delta": 1500000000.0,
-          "political_power_delta": 10
+          "political_power_delta": 10,
+          "opinion_delta": -3,
+          "opposition_delta": 5
         }
       },
       {
-        "choice_id": "fra_hospital_emergency_staff_surge",
-        "label": "국립 공공병원 응급실 전담 간호·의료 인력 5,000명 긴급 증원",
-        "expected_impact": "공공 의료 시스템의 붕괴를 막고 의료 신뢰를 회복합니다.",
+        "choice_id": "fra_national_heatwave_plan",
+        "label": "'카니퀼(폭염) 국가 비상 행동 계획' 수립 및 요양원 에어컨 설치 의무화",
+        "expected_impact": "방재 체계를 현대화하여 미래 폭염 사망률을 원천 차단합니다.",
         "state_modifiers": {
-          "stability_delta": 4,
-          "money_delta": -1200000000.0,
-          "political_power_delta": 20
+          "stability_delta": 0,
+          "money_delta": -800000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2098,14 +2368,15 @@
     },
     "choices": [
       {
-        "choice_id": "fra_evacuate_and_maintain_sovereignty",
-        "label": "프랑스 교민 8,000명 긴급 공수 철수 및 항구 거점 방어선 사수",
-        "expected_impact": "자국민을 안전하게 탈출시키며 아프리카 내 군사 거점을 지킵니다.",
+        "choice_id": "fra_african_union_mediation_handover",
+        "label": "아프리카연합(AU)에 평화유지 임무 조기 이양 및 군사 개입 점진 철수",
+        "expected_impact": "아프리카 늪에서의 출구전략을 모색합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -500000000.0,
-          "political_power_delta": 15,
-          "military_readiness_delta": 10
+          "stability_delta": -1,
+          "money_delta": 200000000.0,
+          "political_power_delta": 5,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -2113,20 +2384,25 @@
         "label": "그바그보 정권에 대한 무력 제재 및 유엔 안보리 결의로 정권 교체 압박",
         "expected_impact": "아프리카에서 프랑스의 결단력을 과시하나 신식민주의 비판을 받습니다.",
         "state_modifiers": {
-          "stability_delta": 0,
+          "stability_delta": -2,
           "money_delta": -1000000000.0,
           "political_power_delta": 20,
-          "military_readiness_delta": 15
+          "military_readiness_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
-        "choice_id": "fra_african_union_mediation_handover",
-        "label": "아프리카연합(AU)에 평화유지 임무 조기 이양 및 군사 개입 점진 철수",
-        "expected_impact": "아프리카 늪에서의 출구전략을 모색합니다.",
+        "choice_id": "fra_evacuate_and_maintain_sovereignty",
+        "label": "프랑스 교민 8,000명 긴급 공수 철수 및 항구 거점 방어선 사수",
+        "expected_impact": "자국민을 안전하게 탈출시키며 아프리카 내 군사 거점을 지킵니다.",
         "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": 200000000.0,
-          "political_power_delta": 5
+          "stability_delta": -1,
+          "money_delta": -500000000.0,
+          "political_power_delta": 15,
+          "military_readiness_delta": 10,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2150,19 +2426,11 @@
         "label": "라파랭 총리 문책 사임 및 드 빌팽 총리 임명으로 국정 수습",
         "expected_impact": "정국을 신속히 재정비하나 국민적 분열을 근본 치유하기엔 역부족입니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -200000000.0,
-          "political_power_delta": 15
-        }
-      },
-      {
-        "choice_id": "fra_simplified_lisbon_treaty_reboot",
-        "label": "초국가적 상징(국가·국기)을 뺀 실무적 '리스본 미니 조약' 로드맵 제안",
-        "expected_impact": "유럽 통합의 불씨를 되살려 독일과 함께 EU의 주도권을 되찾습니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": 0.0,
-          "political_power_delta": 25
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -2170,9 +2438,23 @@
         "label": "국가 전략 산업 인수합병 차단('경제 애국주의') 법제화",
         "expected_impact": "자국 기간기업들을 보호하나 단일시장 원칙 위반 논란을 빚습니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": 500000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "fra_simplified_lisbon_treaty_reboot",
+        "label": "초국가적 상징(국가·국기)을 뺀 실무적 '리스본 미니 조약' 로드맵 제안",
+        "expected_impact": "유럽 통합의 불씨를 되살려 독일과 함께 EU의 주도권을 되찾습니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": 0.0,
+          "political_power_delta": 25,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2192,16 +2474,6 @@
     },
     "choices": [
       {
-        "choice_id": "fra_banlieue_marshall_plan",
-        "label": "교외 도시 재생 및 청년 고용 차별 철폐 '방리유 마셜 플랜' 50억 유로 투입",
-        "expected_impact": "사회 통합의 근본 해결책을 마련하나 막대한 재정이 수반됩니다.",
-        "state_modifiers": {
-          "stability_delta": 4,
-          "money_delta": -2500000000.0,
-          "political_power_delta": 20
-        }
-      },
-      {
         "choice_id": "fra_banlieue_zero_tolerance_policing",
         "label": "사르코지 내무장관의 '고압청소기(Kärcher)' 무관용 치안 법집행 관철",
         "expected_impact": "폭동을 조기에 완전 진압하나 이민자 사회의 영구적 분노와 분열을 낳습니다.",
@@ -2209,7 +2481,21 @@
           "stability_delta": -2,
           "money_delta": -600000000.0,
           "political_power_delta": 15,
-          "military_readiness_delta": 5
+          "military_readiness_delta": 5,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "fra_banlieue_marshall_plan",
+        "label": "교외 도시 재생 및 청년 고용 차별 철폐 '방리유 마셜 플랜' 50억 유로 투입",
+        "expected_impact": "사회 통합의 근본 해결책을 마련하나 막대한 재정이 수반됩니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -2500000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": 3,
+          "opposition_delta": 0
         }
       },
       {
@@ -2217,9 +2503,11 @@
         "label": "공립학교 라이시테(정교분리) 엄격 교육 및 공화국 시민 의무 강화",
         "expected_impact": "프랑스 공화주의 정체성을 수호합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -300000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2239,13 +2527,16 @@
     },
     "choices": [
       {
-        "choice_id": "ind_gujarat_disaster_management_act",
-        "label": "재난관리청(NDMA) 창설 및 내진 설계 법제화로 공공 인프라 혁신",
-        "expected_impact": "미래 방재 역량을 현대화하고 국가 복원력을 구축합니다.",
+        "choice_id": "ind_gujarat_communal_peace_patrol",
+        "label": "종교 간 갈등 방지를 위한 군 치안 순찰대 긴급 배치",
+        "expected_impact": "재난 속 힌두-무슬림 간의 소요 확산을 차단합니다.",
         "state_modifiers": {
-          "stability_delta": 4,
-          "money_delta": -1200000000.0,
-          "political_power_delta": 25
+          "stability_delta": 0,
+          "money_delta": -300000000.0,
+          "political_power_delta": 10,
+          "military_readiness_delta": 5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -2253,20 +2544,23 @@
         "label": "세계은행 차관 및 해외 인도계 디아스포라 재건 펀드 대대적 유치",
         "expected_impact": "국고 부담을 줄이며 산업 공단을 성공적으로 복구합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": 800000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
-        "choice_id": "ind_gujarat_communal_peace_patrol",
-        "label": "종교 간 갈등 방지를 위한 군 치안 순찰대 긴급 배치",
-        "expected_impact": "재난 속 힌두-무슬림 간의 소요 확산을 차단합니다.",
+        "choice_id": "ind_gujarat_disaster_management_act",
+        "label": "재난관리청(NDMA) 창설 및 내진 설계 법제화로 공공 인프라 혁신",
+        "expected_impact": "미래 방재 역량을 현대화하고 국가 복원력을 구축합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -300000000.0,
-          "political_power_delta": 10,
-          "military_readiness_delta": 5
+          "stability_delta": 0,
+          "money_delta": -1200000000.0,
+          "political_power_delta": 25,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2286,24 +2580,28 @@
     },
     "choices": [
       {
-        "choice_id": "ind_parliament_total_mobilization",
-        "label": "국경 50만 전군 총동원령 선포 및 파키스탄과의 영공·외교 단절",
-        "expected_impact": "전면전 불사의 강력한 결의를 과시하며 파키스탄에 테러 척결을 강박합니다.",
-        "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -2500000000.0,
-          "political_power_delta": 30,
-          "military_readiness_delta": 25
-        }
-      },
-      {
         "choice_id": "ind_parliament_diplomatic_coercion",
         "label": "미국과 유엔을 통한 파키스탄 테러지원 제재 외교적 총력전",
         "expected_impact": "국제사회의 파키스탄 압박을 이끌어내며 확전 위험을 통제합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -400000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "ind_parliament_total_mobilization",
+        "label": "국경 50만 전군 총동원령 선포 및 파키스탄과의 영공·외교 단절",
+        "expected_impact": "전면전 불사의 강력한 결의를 과시하며 파키스탄에 테러 척결을 강박합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -2500000000.0,
+          "political_power_delta": 30,
+          "military_readiness_delta": 25,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -2311,10 +2609,12 @@
         "label": "RAW(인도 대외정보국) 대테러 특수공작팀을 통한 비공식 보복 타격",
         "expected_impact": "전면전 없이 적 테러 수뇌부를 응징합니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -600000000.0,
           "political_power_delta": 20,
-          "military_readiness_delta": 10
+          "military_readiness_delta": 10,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2334,25 +2634,29 @@
     },
     "choices": [
       {
-        "choice_id": "ind_parakram_hold_strike_order",
-        "label": "선제공격 보류하되 장기 소모전 배치 유지로 무샤라프 양보 관철",
-        "expected_impact": "파키스탄으로부터 국경 너머 테러 차단 서약을 얻어내나 막대한 군사 유지비가 소모됩니다.",
-        "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -2000000000.0,
-          "political_power_delta": 25,
-          "military_readiness_delta": 20
-        }
-      },
-      {
         "choice_id": "ind_parakram_cold_start_doctrine",
         "label": "'콜드 스타트(Cold Start)' 신속 결전 교리 연구 및 군 현대화 착수",
         "expected_impact": "동원 시간을 단축하는 차세대 기동 군제 개편에 박차를 가합니다.",
         "state_modifiers": {
-          "stability_delta": 1,
+          "stability_delta": -1,
           "money_delta": -1500000000.0,
           "political_power_delta": 20,
-          "military_readiness_delta": 15
+          "military_readiness_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "ind_parakram_hold_strike_order",
+        "label": "선제공격 보류하되 장기 소모전 배치 유지로 무샤라프 양보 관철",
+        "expected_impact": "파키스탄으로부터 국경 너머 테러 차단 서약을 얻어내나 막대한 군사 유지비가 소모됩니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -2000000000.0,
+          "political_power_delta": 25,
+          "military_readiness_delta": 20,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -2360,9 +2664,11 @@
         "label": "국제사회의 안보 보장을 바탕으로 단계적 국경 병력 철수 단행",
         "expected_impact": "경제적 소모를 멈추고 주식시장과 외환 안정을 회복합니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": 800000000.0,
-          "political_power_delta": -10
+          "political_power_delta": -10,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2386,19 +2692,11 @@
         "label": "농촌 고용 100일 보장법(NREGA) 제정으로 농민 복지 대대적 확충",
         "expected_impact": "농촌 빈곤을 완화하고 사회 안정을 다지나 재정 지출 부담이 증가합니다.",
         "state_modifiers": {
-          "stability_delta": 5,
+          "stability_delta": 1,
           "money_delta": -2000000000.0,
-          "political_power_delta": 25
-        }
-      },
-      {
-        "choice_id": "ind_it_services_export_boom",
-        "label": "방갈로르 IT 아웃소싱 및 소프트웨어 서비스 수출 드라이브",
-        "expected_impact": "세계의 백오피스로서 첨단 지식 서비스 수출을 견인합니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": 2500000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 25,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -2406,9 +2704,23 @@
         "label": "민관합력(PPP) 골든 쿼드릴래터럴 국가 고속도로망 건설 완공",
         "expected_impact": "인도 대륙 4대 메트로폴리스를 연결하는 물류 동맥을 완성합니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -1500000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "ind_it_services_export_boom",
+        "label": "방갈로르 IT 아웃소싱 및 소프트웨어 서비스 수출 드라이브",
+        "expected_impact": "세계의 백오피스로서 첨단 지식 서비스 수출을 견인합니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": 2500000000.0,
+          "political_power_delta": 20,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2432,20 +2744,11 @@
         "label": "좌파 연정 파기를 무릅쓰고 의회 신임투표 통과로 핵 협정 최종 비준",
         "expected_impact": "대미 전략 파트너십을 완성하고 에너지 자립의 전기를 마련하나 정국 파란을 겪습니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": -800000000.0,
-          "political_power_delta": 35
-        }
-      },
-      {
-        "choice_id": "ind_strategic_autonomy_defense",
-        "label": "전략적 자율성 수호: 러시아제 무기 도입 및 군사용 증식로 분리 거부",
-        "expected_impact": "국방 자주성을 확고히 지키나 워싱턴과의 합의가 표류합니다.",
-        "state_modifiers": {
-          "stability_delta": 1,
-          "money_delta": 0.0,
-          "political_power_delta": 20,
-          "military_readiness_delta": 10
+          "political_power_delta": 35,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
@@ -2453,9 +2756,24 @@
         "label": "국내 풍부한 토륨 매장량 기반 3단계 토륨 원전 독자 R&D 매진",
         "expected_impact": "해외 의존 없는 궁극의 미래 에너지 안보 기술을 개척합니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -1500000000.0,
-          "political_power_delta": 25
+          "political_power_delta": 25,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "ind_strategic_autonomy_defense",
+        "label": "전략적 자율성 수호: 러시아제 무기 도입 및 군사용 증식로 분리 거부",
+        "expected_impact": "국방 자주성을 확고히 지키나 워싱턴과의 합의가 표류합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": 0.0,
+          "political_power_delta": 20,
+          "military_readiness_delta": 10,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2479,20 +2797,12 @@
         "label": "국립수사국(NIA) 창설 및 해안경비대 레이더 해양 감시망 전면 구축",
         "expected_impact": "대테러 수사 역량을 미 FBI 수준으로 혁신하여 재발을 막습니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -1200000000.0,
           "political_power_delta": 30,
-          "military_readiness_delta": 15
-        }
-      },
-      {
-        "choice_id": "ind_mumbai_diplomatic_isolation_pakistan",
-        "label": "파키스탄 평화 대화 전면 중단 및 배후 테러범 처벌 국제 압박",
-        "expected_impact": "국제 외교전에서 주도권을 쥐며 파키스탄을 압박합니다.",
-        "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -200000000.0,
-          "political_power_delta": 25
+          "military_readiness_delta": 15,
+          "opinion_delta": 3,
+          "opposition_delta": 0
         }
       },
       {
@@ -2500,10 +2810,24 @@
         "label": "파키스탄령 카슈미르 내 테러 훈련 캠프 공군 정밀 타격 단행",
         "expected_impact": "단호한 보복 의지를 천명하나 핵 확전 위험이 최고조에 달합니다.",
         "state_modifiers": {
-          "stability_delta": -4,
+          "stability_delta": -2,
           "money_delta": -1000000000.0,
           "political_power_delta": 20,
-          "military_readiness_delta": 20
+          "military_readiness_delta": 20,
+          "opinion_delta": -5,
+          "opposition_delta": 8
+        }
+      },
+      {
+        "choice_id": "ind_mumbai_diplomatic_isolation_pakistan",
+        "label": "파키스탄 평화 대화 전면 중단 및 배후 테러범 처벌 국제 압박",
+        "expected_impact": "국제 외교전에서 주도권을 쥐며 파키스탄을 압박합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -200000000.0,
+          "political_power_delta": 25,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2527,19 +2851,11 @@
         "label": "천연가스 화력발전소 긴급 비상 건설 및 수력 일변도 탈피",
         "expected_impact": "전력 부족을 조기에 극복하나 막대한 건설 채무를 지게 됩니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -2000000000.0,
-          "political_power_delta": 20
-        }
-      },
-      {
-        "choice_id": "bra_energy_efficiency_quota_ration",
-        "label": "전력 소비 쿼터 보너스·페널티 시장 제도 도입으로 민간 절전 유도",
-        "expected_impact": "정부 예산 지출을 아끼며 국민적 절전을 달성합니다.",
-        "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": -300000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 20,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       },
       {
@@ -2549,7 +2865,21 @@
         "state_modifiers": {
           "stability_delta": -2,
           "money_delta": -3500000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "bra_energy_efficiency_quota_ration",
+        "label": "전력 소비 쿼터 보너스·페널티 시장 제도 도입으로 민간 절전 유도",
+        "expected_impact": "정부 예산 지출을 아끼며 국민적 절전을 달성합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_delta": -300000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2569,13 +2899,15 @@
     },
     "choices": [
       {
-        "choice_id": "bra_lula_orthodox_macroeconomics",
-        "label": "중앙은행 총재에 월가 출신 메이렐리스 임명 및 재정 흑자 목표 달성",
-        "expected_impact": "시장 신뢰를 완벽히 획득하며 헤알화를 안정시키나 좌파 강경파의 반발을 삽니다.",
+        "choice_id": "bra_lula_fome_zero_launch",
+        "label": "'기아 제로(Fome Zero)' 빈곤 퇴치 긴급 프로그램 선포",
+        "expected_impact": "서민층의 절대적 지지를 얻으며 사회적 통합을 다집니다.",
         "state_modifiers": {
-          "stability_delta": 5,
-          "money_delta": 2000000000.0,
-          "political_power_delta": 30
+          "stability_delta": 0,
+          "money_delta": -800000000.0,
+          "political_power_delta": 25,
+          "opinion_delta": 4,
+          "opposition_delta": 0
         }
       },
       {
@@ -2583,19 +2915,23 @@
         "label": "IMF 차관 거부 및 대외 부채 재협상 선언으로 국익 우선",
         "expected_impact": "민족주의 세력을 결집하나 외환위기 도미노와 자본 탈출에 직면합니다.",
         "state_modifiers": {
-          "stability_delta": -8,
+          "stability_delta": -2,
           "money_delta": -3000000000.0,
-          "political_power_delta": -20
+          "political_power_delta": -20,
+          "opinion_delta": -8,
+          "opposition_delta": 12
         }
       },
       {
-        "choice_id": "bra_lula_fome_zero_launch",
-        "label": "'기아 제로(Fome Zero)' 빈곤 퇴치 긴급 프로그램 선포",
-        "expected_impact": "서민층의 절대적 지지를 얻으며 사회적 통합을 다집니다.",
+        "choice_id": "bra_lula_orthodox_macroeconomics",
+        "label": "중앙은행 총재에 월가 출신 메이렐리스 임명 및 재정 흑자 목표 달성",
+        "expected_impact": "시장 신뢰를 완벽히 획득하며 헤알화를 안정시키나 좌파 강경파의 반발을 삽니다.",
         "state_modifiers": {
-          "stability_delta": 4,
-          "money_delta": -800000000.0,
-          "political_power_delta": 25
+          "stability_delta": 1,
+          "money_delta": 2000000000.0,
+          "political_power_delta": 30,
+          "opinion_delta": 5,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2619,19 +2955,11 @@
         "label": "지원 대상 1,100만 가구로 조기 확대 및 디지털 직불카드 지급",
         "expected_impact": "빈곤율을 획기적으로 낮추고 내수 소비를 폭발시키나 복지 예산이 고정화됩니다.",
         "state_modifiers": {
-          "stability_delta": 6,
+          "stability_delta": 1,
           "money_delta": -1800000000.0,
-          "political_power_delta": 30
-        }
-      },
-      {
-        "choice_id": "bra_bolsa_vocational_graduation",
-        "label": "직업 훈련 이수를 조건으로 지원 기간 제한(자립형 졸업제) 도입",
-        "expected_impact": "만성적 복지 의존을 방지하고 노동 공급을 늘립니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -600000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 30,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       },
       {
@@ -2639,9 +2967,23 @@
         "label": "복지와 연계한 가족농 식자재 공공급식 직거래 납품 계약 체결",
         "expected_impact": "영세 농민의 소득을 보장하며 식량 자급을 돕습니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -800000000.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "bra_bolsa_vocational_graduation",
+        "label": "직업 훈련 이수를 조건으로 지원 기간 제한(자립형 졸업제) 도입",
+        "expected_impact": "만성적 복지 의존을 방지하고 노동 공급을 늘립니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -600000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2661,24 +3003,15 @@
     },
     "choices": [
       {
-        "choice_id": "bra_minustah_cité_soleil_pacification",
-        "label": "시테 솔레이 갱단 소탕 및 빈민가 평화 정착 작전 완수",
-        "expected_impact": "브라질군의 작전 능력을 국제적으로 입증하고 안보리 진출 명분을 다집니다.",
-        "state_modifiers": {
-          "stability_delta": 3,
-          "money_delta": -600000000.0,
-          "political_power_delta": 30,
-          "military_readiness_delta": 15
-        }
-      },
-      {
         "choice_id": "bra_minustah_brazilian_football_diplomacy",
         "label": "브라질 축구 국가대표팀(호나우두 등) 아이티 친선경기 평화 외교",
         "expected_impact": "축구 소프트파워로 전 세계 미디어의 찬사를 받습니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -200000000.0,
-          "political_power_delta": 25
+          "political_power_delta": 25,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -2686,9 +3019,24 @@
         "label": "유엔 평화유지 예산 전액 환급 요구 및 파병 병력 규모 적정화",
         "expected_impact": "국고 낭비를 막으며 안보 기여를 지속합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": 100000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "bra_minustah_cité_soleil_pacification",
+        "label": "시테 솔레이 갱단 소탕 및 빈민가 평화 정착 작전 완수",
+        "expected_impact": "브라질군의 작전 능력을 국제적으로 입증하고 안보리 진출 명분을 다집니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_delta": -600000000.0,
+          "political_power_delta": 30,
+          "military_readiness_delta": 15,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2712,9 +3060,11 @@
         "label": "측근 핵심 인사 전격 출당 및 연방검찰 독립 수사 전권 보장",
         "expected_impact": "대통령 본인의 청렴 이미지를 방어하며 정국을 돌파합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
+          "stability_delta": -1,
           "money_delta": 0.0,
-          "political_power_delta": 20
+          "political_power_delta": 20,
+          "opinion_delta": 1,
+          "opposition_delta": 0
         }
       },
       {
@@ -2724,7 +3074,9 @@
         "state_modifiers": {
           "stability_delta": -2,
           "money_delta": -200000000.0,
-          "political_power_delta": 15
+          "political_power_delta": 15,
+          "opinion_delta": -3,
+          "opposition_delta": 6
         }
       },
       {
@@ -2732,9 +3084,11 @@
         "label": "정당 공영제 및 선거자금 투명화 정치개혁 법안 제정",
         "expected_impact": "부패의 구조적 원인을 개선하는 제도적 결실을 맺습니다.",
         "state_modifiers": {
-          "stability_delta": 4,
+          "stability_delta": 0,
           "money_delta": -400000000.0,
-          "political_power_delta": 25
+          "political_power_delta": 25,
+          "opinion_delta": 3,
+          "opposition_delta": 0
         }
       }
     ],
@@ -2754,13 +3108,15 @@
     },
     "choices": [
       {
-        "choice_id": "bra_presalt_social_fund",
-        "label": "석유 로열티 수익 전액 교육·보건 국부펀드로 적립하는 법제화",
-        "expected_impact": "자원의 저주를 피하고 미래 세대의 사회적 인프라를 혁신합니다.",
+        "choice_id": "bra_concession_global_oil_majors",
+        "label": "해외 석유 메이저에 시추 광구 조기 경쟁 입찰 개방",
+        "expected_impact": "외국인 투자 자금을 단기에 대규모 유치합니다.",
         "state_modifiers": {
-          "stability_delta": 5,
-          "money_delta": 3500000000.0,
-          "political_power_delta": 35
+          "stability_delta": -1,
+          "money_delta": 5000000000.0,
+          "political_power_delta": 15,
+          "opinion_delta": -1,
+          "opposition_delta": 0
         }
       },
       {
@@ -2768,19 +3124,23 @@
         "label": "페트로브라스 심해 시추 독자 기술 R&D 및 국산 기자재 의무화",
         "expected_impact": "심해 석유 엔지니어링 패권을 쥐나 개발 속도가 다소 지연됩니다.",
         "state_modifiers": {
-          "stability_delta": 3,
+          "stability_delta": 0,
           "money_delta": -2000000000.0,
-          "political_power_delta": 25
+          "political_power_delta": 25,
+          "opinion_delta": 0,
+          "opposition_delta": 0
         }
       },
       {
-        "choice_id": "bra_concession_global_oil_majors",
-        "label": "해외 석유 메이저에 시추 광구 조기 경쟁 입찰 개방",
-        "expected_impact": "외국인 투자 자금을 단기에 대규모 유치합니다.",
+        "choice_id": "bra_presalt_social_fund",
+        "label": "석유 로열티 수익 전액 교육·보건 국부펀드로 적립하는 법제화",
+        "expected_impact": "자원의 저주를 피하고 미래 세대의 사회적 인프라를 혁신합니다.",
         "state_modifiers": {
-          "stability_delta": 2,
-          "money_delta": 5000000000.0,
-          "political_power_delta": 15
+          "stability_delta": 1,
+          "money_delta": 3500000000.0,
+          "political_power_delta": 35,
+          "opinion_delta": 2,
+          "opposition_delta": 0
         }
       }
     ],

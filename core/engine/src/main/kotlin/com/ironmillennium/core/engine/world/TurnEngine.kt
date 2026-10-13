@@ -4,6 +4,8 @@ import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.TurnSnapshot
 import com.ironmillennium.core.engine.model.WarTarget
+import com.ironmillennium.core.engine.rules.SimulationConstants
+import com.ironmillennium.core.engine.world.agent.MajorNationAgent
 import com.ironmillennium.core.engine.world.diplomacy.Treaty
 import com.ironmillennium.core.engine.world.diplomacy.TreatyType
 import com.ironmillennium.core.engine.world.state.WorldState
@@ -13,7 +15,9 @@ import com.ironmillennium.core.engine.world.state.WorldState
  */
 data class TurnEngineResult(
     val snapshot: TurnSnapshot,
-    val worldPhaseResult: WorldPhaseResult
+    val worldPhaseResult: WorldPhaseResult,
+    /** War the player's rival declared this turn (§2.9 WAR_CRISIS); the caller makes it the active war. */
+    val declaredWar: WarTarget? = null
 )
 
 /** Phase 6 entry point; swappable so callers (and tests) can observe a failing world phase. */
@@ -69,15 +73,67 @@ class TurnEngine(
         val worldResult = worldPhase.run(worldState, playerOrders, gameSeed, playerNation, playerEngine.state.gdp)
 
         // Domestic Simulation Tick (Phases 1-5 & 7)
-        val snapshot = playerEngine.step(policy, activeWarTarget)
+        val snapshot = playerEngine.step(policy, activeWarTarget, gameSeed)
 
-        worldState = applyDomesticFeedback(worldResult.updatedWorldState)
+        val (world, declaredWar) = resolveWarCrisis(
+            applyRivalFeedback(applyDomesticFeedback(worldResult.updatedWorldState), snapshot, activeWarTarget),
+            snapshot,
+            activeWarTarget
+        )
+        worldState = world
         coupleWorldIntoDomestic()
 
         return TurnEngineResult(
             snapshot = snapshot,
-            worldPhaseResult = worldResult
+            worldPhaseResult = worldResult,
+            declaredWar = declaredWar
         )
+    }
+
+    /** Each coercion event sours the rival relation; an armistice lifts the former enemy's relation out of WAR_CRISIS. */
+    private fun applyRivalFeedback(world: WorldState, snapshot: TurnSnapshot, activeWarTarget: WarTarget?): WorldState {
+        var relations = world.relations
+        fun set(other: NationId, value: Double) {
+            relations = relations + mapOf((other to playerNation) to value, (playerNation to other) to value)
+        }
+        // Reads the map as updated so far, so a coercion hit in the armistice turn feeds the truce lift.
+        fun current(other: NationId): Double = relations[other to playerNation] ?: relations[playerNation to other] ?: 0.0
+        val rival = world.rivalOf(playerNation)
+        if (snapshot.coercionEvent.isNotEmpty() && rival != null) {
+            set(rival, (current(rival) + SimulationConstants.COERCION_RIVAL_RELATION_DELTA).coerceIn(-100.0, 100.0))
+        }
+        val formerEnemy = activeWarTarget?.targetNationId?.let(NationId::fromString)
+        if (formerEnemy != null && !snapshot.isAtWar) {
+            set(formerEnemy, maxOf(current(formerEnemy), SimulationConstants.TRUCE_RIVAL_RELATION))
+        }
+        return if (relations === world.relations) world else world.copy(relations = relations)
+    }
+
+    /**
+     * §2.9 WAR_CRISIS with the player as a party: after WAR_CRISIS_TURNS turns at <= -70 only the rival's U_war is judged;
+     * >= 0 declares war, otherwise the standoff holds and is judged again next turn. One war at a time.
+     */
+    private fun resolveWarCrisis(world: WorldState, snapshot: TurnSnapshot, activeWarTarget: WarTarget?): Pair<WorldState, WarTarget?> {
+        fun withCounter(turns: Int) = if (turns == world.playerWarCrisisTurns) world else world.copy(playerWarCrisisTurns = turns)
+        if (activeWarTarget != null) return withCounter(0) to null
+
+        val rival = world.rivalOf(playerNation) ?: return withCounter(0) to null
+        val crisisTurns = if (world.getRelation(rival, playerNation) <= SimulationConstants.WAR_CRISIS_RELATION) {
+            world.playerWarCrisisTurns + 1
+        } else 0
+        if (crisisTurns < SimulationConstants.WAR_CRISIS_TURNS) return withCounter(crisisTurns) to null
+
+        // Predicted gain from the rival's view: its strength over the player's deterrent, clamp((Ratio − 1) / 2, −1, 1).
+        val ratio = 1.0 / snapshot.deterrenceRatio.coerceAtLeast(0.01)
+        val uWar = MajorNationAgent(rival).warUtility(
+            target = playerNation,
+            turn = snapshot.turn,
+            profile = WorldAiEngine.profileFor(rival, world.leaders, snapshot.turn),
+            predictedCombatGain = ((ratio - 1.0) / 2.0).coerceIn(-1.0, 1.0),
+            defensePactCountOfDefender = world.defensePactPartners(playerNation).size
+        )
+        if (uWar < 0.0) return withCounter(crisisTurns) to null
+        return withCounter(0) to WarTarget(enemyCp = snapshot.rivalThreat, targetNationId = rival.name)
     }
 
     /**
@@ -134,6 +190,9 @@ class TurnEngine(
             domestic.bilateralRelations = worldState.getRelation(mainAlly, playerNation)
         }
         domestic.alliesCount = worldState.defensePactPartners(playerNation).size
+        // No rival (allied with every major) reads as a neutral relation for the threat band.
+        domestic.rivalRelation = worldState.rivalOf(playerNation)?.let { worldState.getRelation(it, playerNation) } ?: 0.0
+        domestic.regionalWar = worldState.hasRegionalWorldWar(playerNation.region)
         coupledAlly = mainAlly
         coupledRelation = domestic.bilateralRelations
         coupledAlliesCount = domestic.alliesCount

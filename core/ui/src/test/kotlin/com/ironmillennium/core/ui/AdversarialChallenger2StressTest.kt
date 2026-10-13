@@ -2,6 +2,7 @@ package com.ironmillennium.core.ui
 
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
+import com.ironmillennium.core.engine.model.HistoryGrade
 import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.project.NationalProjectCatalog
@@ -392,14 +393,10 @@ class AdversarialChallenger2StressTest {
             val scorecard = session.sessionState.value.finalScorecard
             assertNotNull(scorecard, "Scorecard must not be null for $nationId")
             assertTrue(scorecard!!.totalScore > 0.0, "Total score must be positive for $nationId")
+            // BALANCE_PLAN.md B5 strict grading: default play passes (C or better) but never reaches S.
             assertTrue(
-                scorecard.grade in listOf(
-                    com.ironmillennium.core.engine.model.HistoryGrade.S,
-                    com.ironmillennium.core.engine.model.HistoryGrade.A,
-                    com.ironmillennium.core.engine.model.HistoryGrade.B,
-                    com.ironmillennium.core.engine.model.HistoryGrade.C
-                ),
-                "Grade must be passing (S, A, B, C) for $nationId, got: ${scorecard.grade}"
+                scorecard.grade in setOf(HistoryGrade.A, HistoryGrade.B, HistoryGrade.C),
+                "Default play must grade A..C for $nationId, got: ${scorecard.grade} ${scorecard.totalScore}"
             )
         }
     }

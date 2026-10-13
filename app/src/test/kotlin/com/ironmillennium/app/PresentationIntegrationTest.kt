@@ -112,13 +112,15 @@ class PresentationIntegrationTest {
         val choice1 = resolveChoiceId(controller, "1")
         assertNotNull(choiceA)
         assertEquals(choiceA, choice1)
-        assertEquals("y2k_invest_digital_infra", choiceA)
+        // Choice order is data-defined (scripts/rebalance_events.py shuffles it), so compare by position.
+        assertEquals(crisis.choices[0].choiceId, choiceA)
 
         // Key 'B' and '2' should resolve to second choice
         val choiceB = resolveChoiceId(controller, "B")
         val choice2 = resolveChoiceId(controller, "2")
         assertNotNull(choiceB)
         assertEquals(choiceB, choice2)
-        assertEquals("y2k_fiscal_audit", choiceB)
+        assertEquals(crisis.choices[1].choiceId, choiceB)
+        assertNotEquals(choiceA, choiceB)
     }
 }

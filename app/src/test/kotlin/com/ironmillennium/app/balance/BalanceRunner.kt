@@ -1,0 +1,133 @@
+package com.ironmillennium.app.balance
+
+import com.ironmillennium.core.ai.engine.UnavailableLlmEngine
+import com.ironmillennium.core.ai.service.AiGameMaster
+import com.ironmillennium.core.database.repository.EventRepository
+import com.ironmillennium.core.database.repository.GameStateRepository
+import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.model.StepBreakdown
+import com.ironmillennium.core.ui.audio.NoOpAudioEngineService
+import com.ironmillennium.core.ui.model.CrisisChoiceState
+import com.ironmillennium.core.ui.session.GameSessionController
+
+/** How the headless player answers crises: the normal first-affordable choice, or the most stability-hostile one. */
+enum class AutoPlayerMode { AUTO, WORST_STABILITY;
+    companion object {
+        fun parse(text: String): AutoPlayerMode = when (text.trim().lowercase()) {
+            "auto" -> AUTO
+            "worststability" -> WORST_STABILITY
+            else -> throw IllegalArgumentException("balance.mode must be auto or worstStability, got '$text'")
+        }
+    }
+}
+
+data class TurnRow(
+    val turn: Int,
+    val stabilityOpen: Double,
+    val opinionOpen: Double,
+    val crisisId: String,
+    val choiceId: String,
+    val dStabilityCrisis: Double,
+    val dOpinionCrisis: Double,
+    val stability: Double,
+    val opinion: Double,
+    val breakdown: StepBreakdown,
+    val gMonthly: Double,
+    val gdp: Double,
+    val unemployment: Double,
+    val naturalUnemployment: Double,
+    val inflation: Double,
+    val techTier: Int,
+    val defcon: Int,
+    val coercion: String,
+    val oilDeficit: Double,
+    val electronicsShortage: Double,
+    val moneyBillions: Double,
+    val debtRatio: Double,
+    val politicalPower: Double,
+    val deterrence: Double,
+    val atWar: Boolean
+) {
+    val year: Int get() = 2000 + (turn - 1) / 12
+}
+
+data class RunResult(
+    val nation: String,
+    val seed: Long,
+    val rows: List<TurnRow>,
+    val grade: String,
+    val score: Double,
+    val subScores: Map<String, Double>
+)
+
+/** Plays one headless campaign with the same steps as TurnDriver.playthrough and records turns in [from]..[to]. */
+object BalanceRunner {
+
+    fun run(nation: String, seed: Long, from: Int, to: Int, mode: AutoPlayerMode): RunResult {
+        val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
+        val controller = GameSessionController(
+            IronMillenniumEngine(), EventRepository(), repo, AiGameMaster(UnavailableLlmEngine()), NoOpAudioEngineService()
+        )
+        try {
+            controller.startSession(nation, null, null, seed)
+            val rows = ArrayList<TurnRow>()
+            for (t in 1..to) {
+                if (controller.sessionState.value.isGameOver) break
+                val row = playTurn(controller, t, mode)
+                if (t >= from) rows += row
+            }
+            val card = controller.sessionState.value.finalScorecard ?: controller.engine.getEndingScorecard()
+            return RunResult(nation, seed, rows, card.grade.name, card.totalScore, card.subScores)
+        } finally {
+            controller.close()
+            repo.close()
+        }
+    }
+
+    private fun playTurn(c: GameSessionController, t: Int, mode: AutoPlayerMode): TurnRow {
+        val state = c.engine.state
+        val stabilityOpen = state.stability
+        val opinionOpen = state.publicOpinion
+        c.signBriefing()
+        val modal = c.crisisState.value?.takeIf { !it.isResolved }
+        val choice = if (modal == null) "" else resolveCrisis(c, modal.choices, mode)
+        val dStability = state.stability - stabilityOpen
+        val dOpinion = state.publicOpinion - opinionOpen
+        if (t % 12 == 1) {
+            c.submitPlayerCommand("국가 핵심 기간망 통신 인프라 및 전산 보안 투자")
+            c.getAvailableProjects()
+                .firstOrNull { it.monthlyCost * 12.0 <= c.engine.state.money }
+                ?.let { c.startProject(it.id) }
+        }
+        val snap = c.advanceTurn()
+        val s = c.engine.state
+        return TurnRow(
+            turn = t, stabilityOpen = stabilityOpen, opinionOpen = opinionOpen,
+            crisisId = modal?.eventId ?: "", choiceId = choice, dStabilityCrisis = dStability, dOpinionCrisis = dOpinion,
+            stability = snap.stability, opinion = snap.publicOpinion,
+            breakdown = requireNotNull(c.engine.lastStepBreakdown) { "engine recorded no step breakdown" },
+            gMonthly = snap.gdpGrowthMonthly, gdp = snap.gdp, unemployment = snap.unemployment,
+            naturalUnemployment = s.naturalUnemployment, inflation = snap.inflation, techTier = s.techTier,
+            defcon = c.calculateDefcon(), coercion = snap.coercionEvent, oilDeficit = snap.oilDeficitRatio,
+            electronicsShortage = s.electronicsShortage, moneyBillions = s.money / 1e9, debtRatio = s.debt / s.gdp,
+            politicalPower = s.politicalPower, deterrence = snap.deterrenceRatio, atWar = snap.isAtWar
+        )
+    }
+
+    private fun resolveCrisis(c: GameSessionController, choices: List<CrisisChoiceState>, mode: AutoPlayerMode): String {
+        val order = when (mode) {
+            // Same order as TurnDriver.autoResolveCrisis.
+            AutoPlayerMode.AUTO -> {
+                val (flagged, rest) = choices.partition { it.isAffordable }
+                flagged + rest.sortedByDescending { num(it, "money_delta") }
+            }
+            // Stability-months each delta is worth: stability 4x (25%/mo pull), opinion 10x (k_O 0.10), opposition 4x per point.
+            AutoPlayerMode.WORST_STABILITY -> choices.sortedBy {
+                num(it, "stability_delta") + 2.5 * num(it, "opinion_delta") - num(it, "opposition_delta")
+            }
+        }
+        return order.firstOrNull { c.selectCrisisChoice(it.choiceId) }?.choiceId ?: ""
+    }
+
+    private fun num(choice: CrisisChoiceState, key: String): Double = (choice.rawModifiers[key] as? Number)?.toDouble() ?: 0.0
+}

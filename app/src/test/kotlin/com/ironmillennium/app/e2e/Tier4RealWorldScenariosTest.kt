@@ -5,7 +5,7 @@ import com.ironmillennium.core.engine.model.HistoryGrade
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.nation.NationStateFactory
-import com.ironmillennium.core.engine.rules.SimulationFormulas
+import com.ironmillennium.core.ui.session.DefaultPolicy
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -27,14 +27,16 @@ class Tier4RealWorldScenariosTest {
             val initialGdp = state.gdp
             val engine = IronMillenniumEngine(state)
 
+            // Imports sized to each nation's demand like the game default (a flat 150 left JPN in permanent oil shortage).
+            val defaults = DefaultPolicy.forEngine(engine)
             val policy = PolicyControls(
                 defenseShare = 0.22,
                 infraShare = 0.22,
                 rdShare = 0.18,
                 socialShare = 0.24,
                 targetDoctrine = TacticalDoctrine.MANEUVER,
-                oilImportTarget = 150.0,
-                steelImportTarget = 35.0
+                oilImportTarget = defaults.oilImportTarget,
+                steelImportTarget = defaults.steelImportTarget
             )
 
             var lastAps = 0.0
@@ -114,25 +116,7 @@ class Tier4RealWorldScenariosTest {
         for (t in 1..120) {
             milEngine.step(milPolicy)
         }
-        val milScorecard = SimulationFormulas.calculateEndingScorecard(
-            initialGdp = milEngine.initialGdp,
-            finalGdp = milEngine.state.gdp,
-            initialMoney = milEngine.initialMoney,
-            finalMoney = milEngine.state.money,
-            initialDebtRatio = milEngine.initialDebtRatio,
-            finalDebtRatio = milEngine.state.debt / milEngine.state.gdp,
-            victories = 0,
-            defeats = 0,
-            avgSupply = milEngine.history.map { it.supplyLevel }.average(),
-            techTier = milEngine.state.techTier,
-            avgStability = milEngine.history.map { it.stability }.average(),
-            avgOpinion = milEngine.history.map { it.publicOpinion }.average(),
-            riotsCount = milEngine.state.riotsCount,
-            alliesCount = milEngine.state.alliesCount,
-            avgRelations = milEngine.state.bilateralRelations,
-            unlockedTechs = milEngine.state.unlockedTechs,
-            avgDeterrence = milEngine.history.map { it.deterrenceRatio }.average()
-        )
+        val milScorecard = milEngine.getEndingScorecard()
 
         // Run Balanced Archetype
         val balState = NationStateFactory.createSimulationState("KOR")
@@ -149,34 +133,18 @@ class Tier4RealWorldScenariosTest {
         for (t in 1..120) {
             balEngine.step(balPolicy)
         }
-        val balScorecard = SimulationFormulas.calculateEndingScorecard(
-            initialGdp = balEngine.initialGdp,
-            finalGdp = balEngine.state.gdp,
-            initialMoney = balEngine.initialMoney,
-            finalMoney = balEngine.state.money,
-            initialDebtRatio = balEngine.initialDebtRatio,
-            finalDebtRatio = balEngine.state.debt / balEngine.state.gdp,
-            victories = 0,
-            defeats = 0,
-            avgSupply = balEngine.history.map { it.supplyLevel }.average(),
-            techTier = balEngine.state.techTier,
-            avgStability = balEngine.history.map { it.stability }.average(),
-            avgOpinion = balEngine.history.map { it.publicOpinion }.average(),
-            riotsCount = 0,
-            alliesCount = balEngine.state.alliesCount,
-            avgRelations = balEngine.state.bilateralRelations,
-            unlockedTechs = balEngine.state.unlockedTechs,
-            avgDeterrence = balEngine.history.map { it.deterrenceRatio }.average()
-        )
+        val balScorecard = balEngine.getEndingScorecard()
 
         // [A11] Balanced run achieves superior governance score over unilateral strategy
         assertTrue(
             balScorecard.totalScore >= milScorecard.totalScore,
             "Balanced run score (${balScorecard.totalScore}) must be >= Militarist score (${milScorecard.totalScore})"
         )
+        // BALANCE_PLAN.md B4: the per-nation rival threat grows past this force (average deterrence < 1), so the
+        // deterrence-credibility military score no longer tops out; strict grading (§5, S 0%) centres balanced play on A/B.
         assertTrue(
-            balScorecard.grade == HistoryGrade.S || balScorecard.grade == HistoryGrade.A,
-            "Balanced run must achieve Grade S or Grade A (Got: ${balScorecard.grade})"
+            balScorecard.grade in setOf(HistoryGrade.A, HistoryGrade.B),
+            "Balanced run must grade A or B, never S (Got: ${balScorecard.grade})"
         )
         assertTrue(balScorecard.title.isNotBlank(), "Scorecard must have a historical title")
         assertEquals(5, balScorecard.subScores.size, "Scorecard must evaluate all 5 governance domains")

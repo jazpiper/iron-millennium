@@ -4,9 +4,12 @@ import com.ironmillennium.core.engine.model.*
 import kotlin.math.*
 
 object SimulationConstants {
+    // Default pressure seed for engine-only runs; sessions pass their game seed (BALANCE_PLAN.md B4).
     const val EXTERNAL_PRESSURE_SEED = 20000101L
-    const val RIVAL_THREAT_BASE = 7500.0
-    const val RIVAL_THREAT_GROWTH = 0.004
+    // Each nation's rival threat starts at 0.9 × its own starting combat power (BALANCE_PLAN.md B4).
+    const val RIVAL_THREAT_START_RATIO = 0.9
+    // Per turn (×1.95 by T120): outpaces tech-driven combat power growth, so deterrence slips below 1 late in the campaign.
+    const val RIVAL_THREAT_GROWTH = 0.008
     const val ALLIANCE_UMBRELLA_PER_ALLY = 900.0
     const val COERCION_P_MAX = 0.35
     const val COERCION_K = 0.5
@@ -40,6 +43,42 @@ object SimulationConstants {
     const val SHOCK_SUBPRIME_GDP_FRACTION = 0.4e9 / 74.0e9
     const val SHOCK_GFC_GDP_FRACTION = 1.2e9 / 79.0e9
     const val SHOCK_EXTORTION_GDP_FRACTION = 1.5e9 / 63.0e9
+
+    // Domestic opinion/stability model (BALANCE_PLAN.md B1); mirrored in scripts/verify_game_balance.py.
+    // OPINION_NEUTRAL is the only level knob: every other calm-state term is zero at default policy.
+    const val OPINION_NEUTRAL = 69.0
+    const val OPINION_MEAN_REVERSION = 0.10
+    const val OPINION_GROWTH_SURPRISE_COEF = 0.3 // per pp of annualized growth surprise
+    const val OPINION_INFLATION_COEF = 0.8
+    const val OPINION_UNEMPLOYMENT_COEF = 1.0
+    const val OPINION_SOCIAL_COEF = 1.0
+    const val STABILITY_SOCIAL_COEF = 0.35
+    const val DEFAULT_SOCIAL_SHARE = 0.20
+    const val UNEMPLOYMENT_MEAN_REVERSION = 0.30 // per year
+    const val FISCAL_PUSH_CAP = 0.04
+    const val OPPOSITION_DECAY_MONTHLY = 0.05
+    const val OPPOSITION_STABILITY_COEF = 0.05
+    // Wartime inflow; a long war drives the stock to the old wartime constant 40 (2.0 / 0.05).
+    const val OPPOSITION_WAR_INFLOW = 2.0
+    const val OPPOSITION_KOR_SUMMIT = 15.0
+    // Opinion war weariness min(cap, 0.5·warMonths): cap 1.5 rests wartime stability near 46 (cap 6 rests it near 1).
+    const val WAR_WEARINESS_CAP = 1.5
+
+    // AI war on the player (BALANCE_PLAN.md B4, WORLD_AI_DIPLOMACY_INTEL.md §2.9 WAR_CRISIS).
+    const val COERCION_RIVAL_RELATION_DELTA = -10.0
+    const val WAR_CRISIS_RELATION = -70.0
+    const val WAR_CRISIS_TURNS = 3
+    const val TRUCE_RIVAL_RELATION = -40.0
+    const val COERCION_DAMPING_STABILITY = 30.0
+
+    // Economic shocks (BALANCE_PLAN.md B3); mirrored in scripts/verify_game_balance.py.
+    const val TECH_GROWTH_PER_TIER_MONTHLY = 0.0003 // per tier gained since the start (start tier is in baseGrowth)
+    const val POTENTIAL_GDP_START_MULTIPLIER = 1.0
+    const val SHOCK_GFC_MONTHLY = 0.012 // scaled by the nation's tradeExposure, like every global shock
+    const val SHOCK_G20_RELIEF_MONTHLY = 0.003
+    // Deliverable oil imports = target × (1 − cut·oilShockFactor); 0.5/0.3 shrank the reference militarist below A3's 1.0x.
+    const val OIL_SHOCK_IMPORT_CUT = 0.2
+    const val SHOCK_WORLD_MARKET_PURCHASE_SHARE = 0.7 // share of a rare earth / electronics shortfall buyable in shock months
 }
 
 object SimulationFormulas {
@@ -73,7 +112,7 @@ object SimulationFormulas {
 
     fun calculateMonthlyGdpGrowth(
         basePotentialAnnual: Double,
-        techTier: Int,
+        techTiersGained: Int,
         stability: Double,
         tradeBalanceRatio: Double,
         currentGdp: Double,
@@ -87,8 +126,9 @@ object SimulationFormulas {
         val dampening = max(0.2, 1.0 - 0.5 * max(0.0, capacityRatio - 0.8))
         val baseMonthly = (basePotentialAnnual / 12.0) * dampening
 
-        val techContrib = 0.0003 * techTier
-        val stabilityContrib = 0.0015 * ((stability - 50.0) / 50.0)
+        val techContrib = SimulationConstants.TECH_GROWTH_PER_TIER_MONTHLY * techTiersGained
+        // Centred on the calm-state stability so a calm nation's GDP carries no stability bonus.
+        val stabilityContrib = 0.0015 * ((stability - SimulationConstants.OPINION_NEUTRAL) / 40.0)
         val tradeContrib = 0.0008 * max(-0.5, min(0.5, tradeBalanceRatio))
         val manpowerDrain = (0.0015 * (manpower / 100000.0)) / 12.0
         val oilPenalty = 0.012 * oilDeficitRatio
@@ -98,18 +138,20 @@ object SimulationFormulas {
         return max(-0.015, min(0.008, netGrowth))
     }
 
+    /** Okun's law on the growth surprise (actual minus trend, annualized), so calm growth leaves U at its natural rate. */
     fun calculateUnemployment(
         currentUnemployment: Double,
-        annualizedGrowth: Double,
-        baseGrowth: Double,
-        naturalUnemployment: Double = 3.5
+        growthSurpriseAnnual: Double,
+        naturalUnemployment: Double
     ): Double {
-        val growthGap = annualizedGrowth - baseGrowth
-        val meanReversion = -0.05 * (currentUnemployment - naturalUnemployment)
-        val deltaU = -0.35 * (growthGap * 100.0) + meanReversion
+        val meanReversion = -SimulationConstants.UNEMPLOYMENT_MEAN_REVERSION * (currentUnemployment - naturalUnemployment)
+        val deltaU = -0.35 * (growthSurpriseAnnual * 100.0) + meanReversion
         val newU = currentUnemployment + (deltaU / 12.0)
         return max(1.5, min(35.0, newU))
     }
+
+    fun fiscalPush(deficitRatio: Double): Double =
+        min(SimulationConstants.FISCAL_PUSH_CAP, 0.15 * min(1.0, max(0.0, deficitRatio)))
 
     fun calculateInflation(
         currentUnemployment: Double,
@@ -121,7 +163,7 @@ object SimulationFormulas {
     ): Double {
         val uGap = (currentUnemployment - naturalUnemployment) / 100.0
         val demandPull = -0.25 * uGap
-        val fiscalPush = 0.15 * min(1.0, max(0.0, deficitRatio))
+        val fiscalPush = fiscalPush(deficitRatio)
         val oilCostPush = 0.04 * max(oilDeficitRatio, oilShockFactor)
         val piT = expectedInflation + demandPull + fiscalPush + oilCostPush
         return max(-0.05, min(0.30, piT))
@@ -196,8 +238,9 @@ object SimulationFormulas {
         return Pair(newAps, deltaAps)
     }
 
-    fun calculateRivalThreatIndex(turn: Int): Double {
-        var rti = SimulationConstants.RIVAL_THREAT_BASE * (1.0 + SimulationConstants.RIVAL_THREAT_GROWTH * (turn - 1))
+    /** [base] is the nation's T1 threat (`SimulationState.rivalThreatBase`). */
+    fun calculateRivalThreatIndex(turn: Int, base: Double): Double {
+        var rti = base * (1.0 + SimulationConstants.RIVAL_THREAT_GROWTH * (turn - 1))
         if (turn in 36..48) {
             rti *= 1.15
         }
@@ -233,55 +276,73 @@ object SimulationFormulas {
         }
     }
 
+    /** Economy (max 250): output against the nation's own potential path, plus reserves as a share of GDP. */
+    fun economyScore(finalGdp: Double, finalPotentialGdp: Double, finalMoney: Double, initialDebtRatio: Double, finalDebtRatio: Double): Double {
+        // The potential path starts at gdp × POTENTIAL_GDP_START_MULTIPLIER, so this ratio is gdpMult / trendMult.
+        val vsTrend = finalGdp * SimulationConstants.POTENTIAL_GDP_START_MULTIPLIER / max(1.0, finalPotentialGdp)
+        val growth = max(0.0, min(200.0, 150.0 + 200.0 * ln(max(1e-6, vsTrend))))
+        val reserves = 50.0 * max(0.0, min(1.0, finalMoney / max(1.0, finalGdp) / 0.50))
+        val debtPenalty = 50.0 * max(0.0, (finalDebtRatio - initialDebtRatio) / 0.50)
+        return max(0.0, min(250.0, growth + reserves - debtPenalty))
+    }
+
+    /** Military (max 200): share of turns with credible deterrence (ratio >= 1), readiness, and war outcomes. */
+    fun militaryScore(deterredShare: Double, avgSupply: Double, victories: Int, defeats: Int): Double =
+        max(0.0, min(200.0, 125.0 * deterredShare + 50.0 * (avgSupply / 100.0) + 50.0 * victories - 100.0 * defeats))
+
+    /** Stability (max 250): per-turn weight — 50-85 band 1, >85 0.5, 35-50 0.25, 25-35 −0.5, riot (<25) −1. */
+    fun stabilityScore(stabilityHistory: List<Double>): Double {
+        if (stabilityHistory.isEmpty()) return 0.0
+        val weight = stabilityHistory.sumOf { s ->
+            when {
+                s < 25.0 -> -1.0
+                s < 35.0 -> -0.5
+                s < 50.0 -> 0.25
+                s <= 85.0 -> 1.0
+                else -> 0.5
+            }
+        }
+        return max(0.0, min(250.0, 250.0 * weight / stabilityHistory.size))
+    }
+
+    fun diplomacyScore(alliesCount: Int, avgRelations: Double): Double =
+        max(0.0, min(150.0, 30.0 * alliesCount + 0.5 * max(0.0, avgRelations)))
+
+    /** Tech (max 150): tiers climbed above the start tier and techs researched beyond the starting set. */
+    fun techScore(tiersGained: Int, techsResearched: Int): Double =
+        max(0.0, min(150.0, 50.0 * tiersGained + 1.0 * techsResearched))
+
     fun calculateEndingScorecard(
-        initialGdp: Double,
         finalGdp: Double,
-        initialMoney: Double,
+        finalPotentialGdp: Double,
         finalMoney: Double,
         initialDebtRatio: Double,
         finalDebtRatio: Double,
         victories: Int,
         defeats: Int,
         avgSupply: Double,
-        techTier: Int,
-        avgStability: Double,
-        avgOpinion: Double,
-        riotsCount: Int,
+        deterredShare: Double,
+        stabilityHistory: List<Double>,
         alliesCount: Int,
         avgRelations: Double,
-        unlockedTechs: Int,
-        avgDeterrence: Double = 1.0
+        tiersGained: Int,
+        techsResearched: Int
     ): ScorecardResult {
-        val gdpMult = finalGdp / max(1.0, initialGdp)
-        val reserveMult = finalMoney / max(1.0, initialMoney)
-        val debtPenalty = 50.0 * max(0.0, (finalDebtRatio - initialDebtRatio) / 0.50)
-        val sEcon = max(0.0, min(250.0, 100.0 * gdpMult + 50.0 * min(2.0, reserveMult) - debtPenalty))
-
-        val credibility = max(0.0, min(1.0, avgDeterrence))
-        val sMil = max(0.0, min(200.0,
-            50.0 * victories - 100.0 * defeats + credibility * (50.0 * (avgSupply / 100.0) + 50.0 * (techTier - 1))
-        ))
-
-        val sStab = max(0.0, min(250.0,
-            1.5 * avgStability + 1.0 * avgOpinion - 30.0 * riotsCount
-        ))
-
-        val sDiplo = max(0.0, min(150.0,
-            30.0 * alliesCount + 0.5 * max(0.0, avgRelations)
-        ))
-
-        val sTech = max(0.0, min(150.0,
-            30.0 * techTier + 10.0 * unlockedTechs
-        ))
+        val sEcon = economyScore(finalGdp, finalPotentialGdp, finalMoney, initialDebtRatio, finalDebtRatio)
+        val sMil = militaryScore(deterredShare, avgSupply, victories, defeats)
+        val sStab = stabilityScore(stabilityHistory)
+        val sDiplo = diplomacyScore(alliesCount, avgRelations)
+        val sTech = techScore(tiersGained, techsResearched)
 
         val totalScore = sEcon + sMil + sStab + sDiplo + sTech
 
         val (grade, title) = when {
-            totalScore >= 900.0 -> Pair(HistoryGrade.S, "Immortal Founding Father (불멸의 국부)")
+            // Titles follow GDD.md §8.2.
+            totalScore >= 900.0 -> Pair(HistoryGrade.S, "Immortal Architect (세기의 명군)")
             totalScore >= 750.0 -> Pair(HistoryGrade.A, "Resilient Statesman (위대한 정치가)")
-            totalScore >= 600.0 -> Pair(HistoryGrade.B, "Pragmatic Leader (실용적 행정가)")
-            totalScore >= 450.0 -> Pair(HistoryGrade.C, "Ordinary Regime (과도기 정권)")
-            else -> Pair(HistoryGrade.D, "Failed Administration (실패한 지도자)")
+            totalScore >= 600.0 -> Pair(HistoryGrade.B, "Pragmatic Guardian (실용적 행정가)")
+            totalScore >= 450.0 -> Pair(HistoryGrade.C, "Stagnant Caretaker (미완의 통치자)")
+            else -> Pair(HistoryGrade.D, "Disgraced Ruler (실패한 정권)")
         }
 
         val subScores = mapOf(

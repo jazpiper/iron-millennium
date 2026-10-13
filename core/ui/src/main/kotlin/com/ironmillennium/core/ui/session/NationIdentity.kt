@@ -79,7 +79,8 @@ object DefaultPolicy {
                 milSteel += u.steelUpkeep * count
             }
         }
-        val neededOil = max(150.0, (0.12 * monthlyGdpB + milOil - s.baseProduction.getOrDefault("oil", 0.0)) * 1.1)
+        // Oil at 1.0× net T1 demand (no floor), so the stock drains through shock cuts instead of growing (BALANCE_PLAN B4).
+        val neededOil = max(0.0, 0.12 * monthlyGdpB + milOil - s.baseProduction.getOrDefault("oil", 0.0))
         val neededSteel = max(35.0, (0.08 * s.industrialTier * monthlyGdpB + milSteel - s.baseProduction.getOrDefault("steel", 0.0)) * 1.1)
         return BASE.copy(oilImportTarget = neededOil, steelImportTarget = neededSteel)
     }

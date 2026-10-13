@@ -1,5 +1,7 @@
 package com.ironmillennium.app
 
+import com.ironmillennium.core.ai.engine.UnavailableLlmEngine
+import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.database.model.EventChoice
 import com.ironmillennium.core.database.model.EventTrigger
 import com.ironmillennium.core.database.model.HistoricalEvent
@@ -186,6 +188,19 @@ class TurnDriverTest {
         assertEquals(before, probe.unsuppressed.size, "no SFX may play during a headless run")
         assertFalse(probe.suppressPlayback, "suppression is restored afterwards")
         assertEquals(true, controller.lastCommitSucceeded)
+    }
+
+    @Test
+    fun fullAutoPlaythroughGradesStayInTheirBalanceBands() {
+        // BALANCE_PLAN B5 auto-mode grades are identical across seeds; USA/GBR top the table, so no S anywhere follows.
+        val expected = mapOf("USA" to setOf("A", "B"), "GBR" to setOf("A", "B"), "RUS" to setOf("B", "C"), "IND" to setOf("B", "C"))
+        for ((nation, allowed) in expected) {
+            val controller = GameSessionController(aiGameMaster = AiGameMaster(UnavailableLlmEngine())).also { controllers += it }
+            controller.startSession(nation, null, null, 42L)
+            assertEquals(GameSessionController.MAX_TURNS, TurnDriver(controller).playthrough(GameSessionController.MAX_TURNS))
+            val card = checkNotNull(controller.sessionState.value.finalScorecard) { "$nation finished without a scorecard" }
+            assertTrue(card.grade.name in allowed, "$nation graded ${card.grade.name} (${card.totalScore}), expected one of $allowed")
+        }
     }
 
     @Test

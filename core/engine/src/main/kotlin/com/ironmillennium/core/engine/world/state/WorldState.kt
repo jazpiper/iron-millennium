@@ -39,8 +39,24 @@ data class WorldState(
     val regionalGravity: Map<Region, Double> = Region.entries.associateWith { 1.0 },
     val lastDigest: WorldDigest? = null,
     /** Ruling leader name per major nation; compared against the catalog for D_lead (§3.2). */
-    val leaders: Map<NationId, String> = emptyMap()
+    val leaders: Map<NationId, String> = emptyMap(),
+    /** Consecutive turns the player's rival relation has been in WAR_CRISIS (<= -70), §2.9. */
+    val playerWarCrisisTurns: Int = 0
 ) {
+    /**
+     * The player's rival: the major non-ally with the lowest relation to [player], then the strongest, then by name.
+     * Null when [player] holds a defense pact with every other major.
+     */
+    fun rivalOf(player: NationId): NationId? {
+        val allies = defensePactPartners(player)
+        return NationId.MAJOR_NATIONS.filter { it != player && it !in allies }
+            .minWithOrNull(compareBy<NationId>({ getRelation(it, player) }, { -(militaryStrengths[it] ?: 0.0) }, { it.name }))
+    }
+
+    /** A war with 3+ belligerents that touches [region]. */
+    fun hasRegionalWorldWar(region: Region): Boolean =
+        activeWars.any { war -> (war.aggressors + war.defenders).let { it.size >= 3 && it.any { n -> n.region == region } } }
+
     fun getRelation(a: NationId, b: NationId): Double {
         if (a == b) return 100.0
         return relations[a to b] ?: relations[b to a] ?: 0.0

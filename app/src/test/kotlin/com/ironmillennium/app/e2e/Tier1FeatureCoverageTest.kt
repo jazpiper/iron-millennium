@@ -5,6 +5,7 @@ import com.ironmillennium.core.engine.nation.NationMacroeconomicTable
 import com.ironmillennium.core.engine.nation.NationOrderOfBattleTable
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.project.CanonicalNationalProject
+import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.project.NationalProjectCatalog
 import com.ironmillennium.core.engine.project.ProjectDiscipline
 import com.ironmillennium.core.engine.tech.Discipline
@@ -143,10 +144,10 @@ class Tier1FeatureCoverageTest {
             assertEquals(expectedMacro.gdp, state.gdp, 1000.0, "$iso GDP must match canonical baseline")
             assertEquals(expectedMacro.debt, state.debt, 1000.0, "$iso debt must match canonical baseline")
             assertEquals(
-                expectedMacro.gdp * 2.5,
+                expectedMacro.gdp * SimulationConstants.POTENTIAL_GDP_START_MULTIPLIER,
                 state.potentialGdp,
                 1000.0,
-                "$iso potentialGdp must be dynamically scaled to gdp * 2.5"
+                "$iso potentialGdp must start at gdp * POTENTIAL_GDP_START_MULTIPLIER"
             )
 
             // Positive treasury and valid metrics

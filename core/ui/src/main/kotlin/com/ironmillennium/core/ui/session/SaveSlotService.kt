@@ -54,7 +54,9 @@ data class SessionExtras(
     val pendingOrders: PlayerOrders = PlayerOrders(),
     /** Player feedback of the last world phase; null before the session's first turn. */
     val worldFeedback: List<String>? = null,
-    val unOutcomes: List<VoteOutcome> = emptyList()
+    val unOutcomes: List<VoteOutcome> = emptyList(),
+    /** War declared/ended notice of the saved turn's briefing (it always belongs to the saved engine turn). */
+    val warNotice: String? = null
 )
 
 /** The crisis shown on [turn] and the choice taken (null = still pending); restored only on that same turn. */
@@ -324,6 +326,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .put("pendingOrders", TurnStateCodec.encodeOrders(e.pendingOrders))
                 .put("worldFeedback", e.worldFeedback?.let { JSONArray(it) } ?: JSONObject.NULL)
                 .put("unOutcomes", TurnStateCodec.encodeOutcomes(e.unOutcomes))
+                .put("warNotice", e.warNotice ?: JSONObject.NULL)
                 .put("gameSeed", e.gameSeed)
                 .put("policy", policy)
                 .put("warTarget", war ?: JSONObject.NULL)
@@ -412,7 +415,8 @@ class SaveSlotService(private val repository: GameStateRepository) {
                     },
                     pendingOrders = TurnStateCodec.decodeOrders(o.optJSONObject("pendingOrders")),
                     worldFeedback = o.optJSONArray("worldFeedback")?.let { a -> (0 until a.length()).map { a.getString(it) } },
-                    unOutcomes = TurnStateCodec.decodeOutcomes(o.optJSONArray("unOutcomes"))
+                    unOutcomes = TurnStateCodec.decodeOutcomes(o.optJSONArray("unOutcomes")),
+                    warNotice = if (o.isNull("warNotice")) null else o.getString("warNotice")
                 )
             }.getOrNull()
         }

@@ -1,15 +1,15 @@
 package com.ironmillennium.core.engine.nation
 
+import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.rules.SimulationConstants
+import com.ironmillennium.core.engine.tech.TechModifierPipeline
 import java.io.File
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
 object NationStateFactory {
-
-    private const val KOR_START_UNEMPLOYMENT = 4.1
 
     private val SEARCH_PATHS = listOf(
         "data/nations",
@@ -150,6 +150,7 @@ object NationStateFactory {
             inflation = economyObj?.getDouble("inflation", 2.0) ?: 2.0,
             unemployment = economyObj?.getDouble("unemployment", 4.0) ?: 4.0,
             tradeBalance = economyObj?.getDouble("trade_balance", 0.0) ?: 0.0,
+            tradeExposure = economyObj?.getDouble("trade_exposure", 1.0) ?: 1.0,
             armyDivisions = militaryObj?.getInt("army_divisions", 20) ?: 20,
             navyFleets = militaryObj?.getInt("navy_fleets", 10) ?: 10,
             airWings = militaryObj?.getInt("air_wings", 15) ?: 15,
@@ -191,7 +192,7 @@ object NationStateFactory {
 
         val gdp = macro.gdp
         val debt = macro.debt
-        val potentialGdp = gdp * 2.5
+        val potentialGdp = gdp * SimulationConstants.POTENTIAL_GDP_START_MULTIPLIER
         val money = def.money
 
         val turn = (def.year - 2000) * 12 + def.month
@@ -202,6 +203,8 @@ object NationStateFactory {
         val publicOpinion = def.publicOpinion.coerceIn(0.0, 100.0)
         val supplyLevel = def.supplyLevel.coerceIn(0.0, 100.0)
         val techTier = def.techTier
+        // The engine raises techTier to the starting techs' highest tier on turn 1; that tier is the growth baseline.
+        val startTechTier = max(techTier, TechModifierPipeline.aggregateModifiers(IronMillenniumEngine.initialTechsFor(iso)).highestTier.level)
         val unlockedTechs = max(1, def.unlockedTechs.size)
         val alliesCount = def.allies.size
 
@@ -271,6 +274,7 @@ object NationStateFactory {
             publicOpinion = publicOpinion,
             supplyLevel = supplyLevel,
             techTier = techTier,
+            startTechTier = startTechTier,
             corruptionTier = 1,
             industrialTier = if (gdpScale >= 2.0) 4 else 3,
             isAtWar = false,
@@ -295,10 +299,11 @@ object NationStateFactory {
             baseProduction = baseProduction,
             nationIso = iso,
             baseGrowth = macro.baseGrowth,
-            // Keeps KOR's legacy 3.5% natural rate (start 4.1%) and shifts other nations by their start gap.
-            naturalUnemployment = 3.5 + (unemployment - KOR_START_UNEMPLOYMENT),
+            // The start rate is the natural rate, so no nation opens with a standing unemployment drag on opinion.
+            naturalUnemployment = unemployment,
             // JSON trade_balance is a monthly national trade flow; the treasury captures a fixed share of it
-            baseTradeBalanceMonthly = def.tradeBalance * SimulationConstants.BASE_TRADE_JSON_SCALE
+            baseTradeBalanceMonthly = def.tradeBalance * SimulationConstants.BASE_TRADE_JSON_SCALE,
+            tradeExposure = def.tradeExposure
         )
     }
 

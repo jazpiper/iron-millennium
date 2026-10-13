@@ -6,6 +6,7 @@ import com.ironmillennium.core.engine.tech.ResearchManager
 import com.ironmillennium.core.engine.tech.TechTree
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.pow
 
 /**
  * Lossless bi-directional serializer between domain [SimulationState] and SQLite [NationStateRecord].
@@ -13,6 +14,9 @@ import org.json.JSONObject
  * to embedded JSON columns with atomic persistence integrity.
  */
 object StateSerialization {
+
+    /** Economy-model revision stamped into saves; older saves get their model-derived fields re-derived on load. */
+    const val MODEL_REVISION = 2
 
     /**
      * Serializes [SimulationState] into a complete [NationStateRecord] with embedded JSON payloads.
@@ -35,17 +39,20 @@ object StateSerialization {
         }.toString()
 
         val econJson = JSONObject().apply {
+            put("modelRevision", MODEL_REVISION)
             put("nationIso", state.nationIso)
             put("turn", state.turn)
             put("gdp", state.gdp)
             put("potentialGdp", state.potentialGdp)
             put("debt", state.debt)
+            put("initialDebtRatio", state.initialDebtRatio)
             put("taxRate", state.taxRate)
             put("unemployment", state.unemployment)
             put("inflation", state.inflation)
             put("baseGrowth", state.baseGrowth)
             put("naturalUnemployment", state.naturalUnemployment)
             put("baseTradeBalanceMonthly", state.baseTradeBalanceMonthly)
+            put("tradeExposure", state.tradeExposure)
             put("bonusGrowthAnnual", state.bonusGrowthAnnual)
             put("bonusTradeMonthly", state.bonusTradeMonthly)
         }.toString()
@@ -63,12 +70,15 @@ object StateSerialization {
             put("bonusCombatPower", state.bonusCombatPower)
             put("bonusDeterrence", state.bonusDeterrence)
             put("electronicsShortage", state.electronicsShortage)
+            put("rivalThreatBase", state.rivalThreatBase)
+            put("deterrenceRatio", state.deterrenceRatio)
         }.toString()
 
         val domJson = JSONObject().apply {
             put("stability", state.stability)
             put("publicOpinion", state.publicOpinion)
             put("politicalPowerOffset", state.politicalPowerOffset)
+            put("opposition", state.opposition)
             put("riotsCount", state.riotsCount)
             put("corruptionTier", state.corruptionTier)
             put("industrialTier", state.industrialTier)
@@ -76,6 +86,7 @@ object StateSerialization {
 
         val intelJson = JSONObject().apply {
             put("techTier", state.techTier)
+            put("startTechTier", state.startTechTier)
             put("unlockedTechs", state.unlockedTechs)
             put("coercionEvents", state.coercionEvents)
             put("borderProvocations", state.borderProvocations)
@@ -147,16 +158,26 @@ object StateSerialization {
         // 2. Economy
         runCatching {
             val econObj = JSONObject(record.economyJson)
+            val startTurn = target.turn
+            val startPotentialGdp = target.potentialGdp
             if (econObj.has("turn")) target.turn = econObj.getInt("turn")
             if (econObj.has("gdp")) target.gdp = econObj.getDouble("gdp")
-            if (econObj.has("potentialGdp")) target.potentialGdp = econObj.getDouble("potentialGdp")
             if (econObj.has("debt")) target.debt = econObj.getDouble("debt")
             if (econObj.has("taxRate")) target.taxRate = econObj.getDouble("taxRate")
             if (econObj.has("unemployment")) target.unemployment = econObj.getDouble("unemployment")
             if (econObj.has("inflation")) target.inflation = econObj.getDouble("inflation")
             if (econObj.has("baseGrowth")) target.baseGrowth = econObj.getDouble("baseGrowth")
-            if (econObj.has("naturalUnemployment")) target.naturalUnemployment = econObj.getDouble("naturalUnemployment")
+            if (econObj.optInt("modelRevision", 1) >= MODEL_REVISION) {
+                if (econObj.has("potentialGdp")) target.potentialGdp = econObj.getDouble("potentialGdp")
+                if (econObj.has("initialDebtRatio")) target.initialDebtRatio = econObj.getDouble("initialDebtRatio")
+                if (econObj.has("naturalUnemployment")) target.naturalUnemployment = econObj.getDouble("naturalUnemployment")
+            } else {
+                // Pre-B2/B3 save: keep the factory-built target's natural rate and start debt ratio, and replay its
+                // potential GDP to the saved turn (potential only compounds at baseGrowth/12 per step).
+                target.potentialGdp = startPotentialGdp * (1.0 + target.baseGrowth / 12.0).pow(target.turn - startTurn)
+            }
             if (econObj.has("baseTradeBalanceMonthly")) target.baseTradeBalanceMonthly = econObj.getDouble("baseTradeBalanceMonthly")
+            if (econObj.has("tradeExposure")) target.tradeExposure = econObj.getDouble("tradeExposure")
             if (econObj.has("bonusGrowthAnnual")) target.bonusGrowthAnnual = econObj.getDouble("bonusGrowthAnnual")
             if (econObj.has("bonusTradeMonthly")) target.bonusTradeMonthly = econObj.getDouble("bonusTradeMonthly")
         }
@@ -184,6 +205,8 @@ object StateSerialization {
             if (milObj.has("bonusCombatPower")) target.bonusCombatPower = milObj.getDouble("bonusCombatPower")
             if (milObj.has("bonusDeterrence")) target.bonusDeterrence = milObj.getDouble("bonusDeterrence")
             if (milObj.has("electronicsShortage")) target.electronicsShortage = milObj.getDouble("electronicsShortage")
+            if (milObj.has("rivalThreatBase")) target.rivalThreatBase = milObj.getDouble("rivalThreatBase")
+            if (milObj.has("deterrenceRatio")) target.deterrenceRatio = milObj.getDouble("deterrenceRatio")
         }
 
         // 4. Domestic
@@ -192,6 +215,7 @@ object StateSerialization {
             if (domObj.has("stability")) target.stability = domObj.getDouble("stability")
             if (domObj.has("publicOpinion")) target.publicOpinion = domObj.getDouble("publicOpinion")
             if (domObj.has("politicalPowerOffset")) target.politicalPowerOffset = domObj.getDouble("politicalPowerOffset")
+            if (domObj.has("opposition")) target.opposition = domObj.getDouble("opposition")
             if (domObj.has("riotsCount")) target.riotsCount = domObj.getInt("riotsCount")
             if (domObj.has("corruptionTier")) target.corruptionTier = domObj.getInt("corruptionTier")
             if (domObj.has("industrialTier")) target.industrialTier = domObj.getInt("industrialTier")
@@ -201,6 +225,7 @@ object StateSerialization {
         runCatching {
             val intelObj = JSONObject(record.intelligenceJson)
             if (intelObj.has("techTier")) target.techTier = intelObj.getInt("techTier")
+            if (intelObj.has("startTechTier")) target.startTechTier = intelObj.getInt("startTechTier")
             if (intelObj.has("unlockedTechs")) target.unlockedTechs = intelObj.getInt("unlockedTechs")
             if (intelObj.has("coercionEvents")) target.coercionEvents = intelObj.getInt("coercionEvents")
             if (intelObj.has("borderProvocations")) target.borderProvocations = intelObj.getInt("borderProvocations")

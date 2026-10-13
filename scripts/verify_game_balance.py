@@ -27,6 +27,10 @@ Verification Assertions Evaluated Across All 120 Turns:
         end below Grade S or carry a documented severe vulnerability (external
         coercion, alliance loss, deterrence collapse, riots, or debt > 100%).
   [A11] Balanced run scores best or tied-best among the three archetypes.
+  [A12] No stability pinning: stability >= 99.5 on at most 5% of turns in every run.
+  [A13] Balanced run has a 2009 calendar-year contraction (growth <= 0%).
+  [A14] Balanced run grades A or B, never S.
+  [A15] Unemployment stays on the 1.5% floor for at most 6 consecutive turns.
 
 External pressure (deterrence gap -> seeded coercion events) uses a fixed-seed
 random.Random(EXTERNAL_PRESSURE_SEED) per engine, so runs are fully reproducible.
@@ -225,9 +229,39 @@ UNIT_REGISTRY: Dict[str, UnitArchetype] = {
 # 3. MATHEMATICAL SIMULATION EQUATIONS (Authoritative Formulations)
 # ==============================================================================
 
+# Domestic opinion/stability model (BALANCE_PLAN.md B1); mirrors SimulationConstants in the Kotlin engine.
+# OPINION_NEUTRAL is the only level knob: every other calm-state term is zero at default policy.
+BASE_GROWTH = 0.045                  # KOR legacy potential growth (this reference models KOR only)
+NATURAL_UNEMPLOYMENT = 4.0           # = start unemployment (%), matching Kotlin SimulationState defaults 4.0/4.0 (factory KOR is 4.1/4.1)
+BASE_TRADE_BALANCE_MONTHLY = 1_200_000_000.0
+OPINION_NEUTRAL = 69.0               # crisis-free rest level; crisis costs (B2) hold play medians ~60
+OPINION_MEAN_REVERSION = 0.10
+OPINION_GROWTH_SURPRISE_COEF = 0.3   # per pp of annualized growth surprise
+OPINION_INFLATION_COEF = 0.8
+OPINION_UNEMPLOYMENT_COEF = 1.0
+OPINION_SOCIAL_COEF = 1.0
+STABILITY_SOCIAL_COEF = 0.35
+DEFAULT_SOCIAL_SHARE = 0.20
+UNEMPLOYMENT_MEAN_REVERSION = 0.30   # per year
+FISCAL_PUSH_CAP = 0.04
+OPPOSITION_DECAY_MONTHLY = 0.05
+OPPOSITION_STABILITY_COEF = 0.05
+OPPOSITION_WAR_INFLOW = 2.0          # a long war drives the stock to the old wartime constant 40
+OPPOSITION_KOR_SUMMIT = 15.0
+WAR_WEARINESS_CAP = 1.5              # opinion weariness min(cap, 0.5 * war_months) (BALANCE_PLAN.md B4)
+
+# Economic shocks (BALANCE_PLAN.md B3); mirrors SimulationConstants in the Kotlin engine.
+TRADE_EXPOSURE = 1.0                 # SimulationState default (factory KOR uses its data value 1.30)
+TECH_GROWTH_PER_TIER_MONTHLY = 0.0003  # per tier gained since the start (start tier is in base growth)
+POTENTIAL_GDP_START_MULTIPLIER = 1.0
+SHOCK_GFC_MONTHLY = 0.012            # scaled by TRADE_EXPOSURE, like every global shock
+SHOCK_G20_RELIEF_MONTHLY = 0.003
+OIL_SHOCK_IMPORT_CUT = 0.2          # deliverable oil imports = target * (1 - cut * oil_shock_factor)
+
+
 def calculate_monthly_gdp_growth(
     base_potential_annual: float,  # e.g. 0.045 (4.5% annual)
-    tech_tier: int,                # 1 to 4
+    tech_tiers_gained: int,        # tiers above the start tier (0 to 3)
     stability: float,              # 0.0 to 100.0
     trade_balance_ratio: float,    # TradeBalance / MonthlyGDP (-0.5 to 0.5)
     current_gdp: float,
@@ -245,11 +279,11 @@ def calculate_monthly_gdp_growth(
     dampening = max(0.2, 1.0 - 0.5 * max(0.0, capacity_ratio - 0.8))
     base_monthly = (base_potential_annual / 12.0) * dampening
 
-    # 2. Tech contribution (diminishing return per tier)
-    tech_contrib = 0.0003 * tech_tier
+    # 2. Tech contribution: only tiers gained since the start (the start tier is priced into base growth)
+    tech_contrib = TECH_GROWTH_PER_TIER_MONTHLY * tech_tiers_gained
 
-    # 3. Stability contribution (normalized around baseline 50%)
-    stability_contrib = 0.0015 * ((stability - 50.0) / 50.0)
+    # 3. Stability contribution (centred on calm-state stability, so calm GDP carries no bonus)
+    stability_contrib = 0.0015 * ((stability - OPINION_NEUTRAL) / 40.0)
 
     # 4. Trade contribution (dampened)
     trade_contrib = 0.0008 * max(-0.5, min(0.5, trade_balance_ratio))
@@ -268,19 +302,15 @@ def calculate_monthly_gdp_growth(
 
 
 def calculate_unemployment(
-    current_unemployment: float,   # percentage e.g. 4.0%
-    annualized_growth: float,      # decimal e.g. 0.04
-    base_growth: float,            # decimal e.g. 0.045
-    natural_unemployment: float = 3.5
+    current_unemployment: float,     # percentage e.g. 4.0%
+    growth_surprise_annual: float,   # decimal, actual minus trend growth (annualized)
+    natural_unemployment: float = NATURAL_UNEMPLOYMENT
 ) -> float:
     """
-    Corrected Okun's Law Dynamics with Inverted Mean-Reversion (§8.2).
-    Negative mean-reversion pull (-0.05) ensures stable convergence to natural rate.
+    Okun's Law on the growth surprise (§8.2): calm growth leaves U at its natural rate.
     """
-    growth_gap = annualized_growth - base_growth
-    # Inverted sign: negative sign pulls unemployment back towards natural rate!
-    mean_reversion = -0.05 * (current_unemployment - natural_unemployment)
-    delta_u = -0.35 * (growth_gap * 100.0) + mean_reversion
+    mean_reversion = -UNEMPLOYMENT_MEAN_REVERSION * (current_unemployment - natural_unemployment)
+    delta_u = -0.35 * (growth_surprise_annual * 100.0) + mean_reversion
 
     new_u = current_unemployment + (delta_u / 12.0)
     return max(1.5, min(35.0, new_u))
@@ -300,7 +330,7 @@ def calculate_inflation(
     """
     u_gap = (current_unemployment - natural_unemployment) / 100.0
     demand_pull = -0.25 * u_gap
-    fiscal_push = 0.15 * min(1.0, max(0.0, deficit_ratio))
+    fiscal_push = min(FISCAL_PUSH_CAP, 0.15 * min(1.0, max(0.0, deficit_ratio)))
     oil_cost_push = 0.04 * max(oil_deficit_ratio, oil_shock_factor)
 
     pi_t = expected_inflation + demand_pull + fiscal_push + oil_cost_push
@@ -403,8 +433,8 @@ def update_armistice_pressure(
 
 # Fixed seed so every archetype faces the identical random stream (fair A/B).
 EXTERNAL_PRESSURE_SEED = 20000101
-RIVAL_THREAT_BASE = 7_500.0          # Rival Threat Index (RTI) at T1, in CP units
-RIVAL_THREAT_GROWTH = 0.004          # Linear regional arms build-up per turn
+RIVAL_THREAT_START_RATIO = 0.9       # RTI at T1 = 0.9 x the engine's starting CP (BALANCE_PLAN.md B4)
+RIVAL_THREAT_GROWTH = 0.008          # Linear regional arms build-up per turn (B4: 0.004 left D >= 1 in auto play)
 ALLIANCE_UMBRELLA_PER_ALLY = 900.0   # Extended-deterrence CP per ally at relations=100
 COERCION_P_MAX = 0.35
 COERCION_K = 0.5
@@ -412,13 +442,13 @@ COERCION_EXPONENT = 1.5
 OVERMATCH_THRESHOLD = 1.5            # Security-dilemma trigger (D above this)
 
 
-def calculate_rival_threat_index(turn: int) -> float:
+def calculate_rival_threat_index(turn: int, base: float) -> float:
     """
     Rival Threat Index (RTI): aggregate hostile military capability the player
-    must deter. Grows linearly with regional arms build-up and spikes during
-    scripted security crises.
+    must deter. Starts at `base` (the nation's T1 threat), grows linearly with
+    regional arms build-up and spikes during scripted security crises.
     """
-    rti = RIVAL_THREAT_BASE * (1.0 + RIVAL_THREAT_GROWTH * (turn - 1))
+    rti = base * (1.0 + RIVAL_THREAT_GROWTH * (turn - 1))
     if 36 <= turn <= 48:
         rti *= 1.15   # 2nd North Korean nuclear crisis / Six-Party Talks
     if 108 <= turn <= 115:
@@ -517,7 +547,7 @@ class PolicyControls:
 class SimulationState:
     turn: int = 1
     gdp: float = 570_000_000_000.0       # $570B (South Korea baseline 2000.01)
-    potential_gdp: float = 1_500_000_000_000.0 # $1,500B capacity ceiling
+    potential_gdp: float = 570_000_000_000.0 * POTENTIAL_GDP_START_MULTIPLIER  # grows at BASE_GROWTH
     debt: float = 105_450_000_000.0      # 18.5% of GDP
     money: float = 85_000_000_000.0      # $85B treasury reserve
     tax_rate: float = 0.22               # 22% effective tax rate
@@ -527,6 +557,7 @@ class SimulationState:
     public_opinion: float = 68.0         # 68%
     supply_level: float = 90.0           # 90%
     tech_tier: int = 1
+    start_tech_tier: int = 1
     corruption_tier: int = 1
     industrial_tier: int = 3
     is_at_war: bool = False
@@ -539,6 +570,7 @@ class SimulationState:
     bilateral_relations: float = 65.0
     riots_count: int = 0
     unlocked_techs: int = 2
+    opposition: float = 0.0              # Opposition pressure stock (decays monthly, drags stability)
 
     # External pressure / deterrence counters (§10)
     coercion_events: int = 0
@@ -597,6 +629,7 @@ class IronMillenniumEngine:
         self.history: List[TurnSnapshot] = []
         # Seeded, engine-local RNG: identical stream for every archetype run.
         self.rng = random.Random(EXTERNAL_PRESSURE_SEED)
+        self.rival_threat_base = RIVAL_THREAT_START_RATIO * self.calculate_combat_power(TacticalDoctrine.MANEUVER)
 
     def get_current_act(self) -> Act:
         t = self.state.turn
@@ -637,21 +670,24 @@ class IronMillenniumEngine:
         # ----------------------------------------------------------------------
         crisis_shock = 0.0
         oil_shock_factor = 0.0
-        trade_balance = 1_200_000_000.0  # Base trade surplus $1.2B/mo
+        trade_balance = BASE_TRADE_BALANCE_MONTHLY  # Base trade surplus $1.2B/mo
+        # Global shocks (GDP drag and trade loss) scale with trade exposure; oil shocks act through imports instead.
+        exposure = TRADE_EXPOSURE
 
         # Act 1 Shocks
         if 6 <= turn <= 14:
             # Dot-com Bubble Bust
-            crisis_shock += 0.002
-            trade_balance -= 400_000_000.0
+            crisis_shock += 0.002 * exposure
+            trade_balance -= 400_000_000.0 * exposure
         if turn == 6:
             # Inter-Korean Summit
             self.state.stability = min(100.0, self.state.stability + 4.0)
             self.state.public_opinion = min(100.0, self.state.public_opinion + 5.0)
+            self.state.opposition += OPPOSITION_KOR_SUMMIT
         if turn == 21:
             # 9/11 Terror Attacks
             oil_shock_factor = 0.25
-            crisis_shock += 0.003
+            crisis_shock += 0.003 * exposure
 
         # Act 2 Shocks
         if 38 <= turn <= 55:
@@ -659,20 +695,21 @@ class IronMillenniumEngine:
             oil_shock_factor = 0.35
             if self.state.is_at_war:
                 self.state.public_opinion = max(0.0, self.state.public_opinion - 0.4)
+        rival_threat = calculate_rival_threat_index(turn, self.rival_threat_base)
         if 36 <= turn <= 48:
             # North Korean 2nd Nuclear Crisis
-            if self.calculate_combat_power(policy.target_doctrine) < 1500.0:
+            if self.calculate_combat_power(policy.target_doctrine) < rival_threat:
                 self.state.stability = max(0.0, self.state.stability - 0.5)
 
         # Act 3 Shocks (T73~104)
         if 75 <= turn <= 85:
             # Commodity Super-Spike ($140 oil)
             oil_shock_factor = 0.50
-            trade_balance -= 600_000_000.0
+            trade_balance -= 600_000_000.0 * exposure
         if 85 <= turn <= 95:
             # Subprime mortgage cracks / Wall Street credit crunch (2007.01-2007.11)
-            crisis_shock += 0.002
-            trade_balance -= 400_000_000.0
+            crisis_shock += 0.002 * exposure
+            trade_balance -= 400_000_000.0 * exposure
         if turn == 104:
             # Russia-Georgia War tension (2008.08)
             oil_shock_factor = max(oil_shock_factor, 0.20)
@@ -680,11 +717,11 @@ class IronMillenniumEngine:
         # Act 4 Shocks (T105~120)
         if 105 <= turn <= 113:
             # 2008 Lehman Brothers collapse (T105 = 2008.09) & Global Financial Crisis
-            crisis_shock += 0.006
-            trade_balance -= 1_200_000_000.0
+            crisis_shock += SHOCK_GFC_MONTHLY * exposure
+            trade_balance -= 1_200_000_000.0 * exposure
         if 112 <= turn <= 113:
             # G20 London Summit stimulus (2009.04) partially offsets the GFC drag
-            crisis_shock -= 0.003
+            crisis_shock -= SHOCK_G20_RELIEF_MONTHLY * exposure
         # NOTE: the Act 4 hegemony deterrence test (T108~115) is now modelled as an
         # RTI spike inside calculate_rival_threat_index() and resolved in Step B2.
 
@@ -703,7 +740,6 @@ class IronMillenniumEngine:
         # ----------------------------------------------------------------------
         # Step B2: External Pressure & Deterrence (§10)
         # ----------------------------------------------------------------------
-        rival_threat = calculate_rival_threat_index(turn)
         own_cp = self.calculate_combat_power(policy.target_doctrine)
         deterrence_ratio = calculate_deterrence_ratio(
             combat_power=own_cp,
@@ -711,7 +747,8 @@ class IronMillenniumEngine:
             bilateral_relations=self.state.bilateral_relations,
             rival_threat=rival_threat
         )
-        p_coercion = calculate_coercion_probability(deterrence_ratio)
+        # §9.7 anti-dogpile (WORLD_AI_DIPLOMACY_INTEL.md): pressure halves while stability is below 30.
+        p_coercion = calculate_coercion_probability(deterrence_ratio) * (0.5 if self.state.stability < 30.0 else 1.0)
 
         if deterrence_ratio < 1.0:
             self.state.deterrence_gap_months += 1
@@ -788,8 +825,9 @@ class IronMillenniumEngine:
         total_demand_oil = civ_oil + mil_oil
         total_demand_steel = civ_steel + mil_steel
 
-        # Supply = Base Domestic + Policy Imports
-        supply_oil = self.state.base_production["oil"] + policy.oil_import_target
+        # Supply = Base Domestic + Policy Imports (oil-shock months cut deliverable oil imports)
+        oil_import = policy.oil_import_target * (1.0 - OIL_SHOCK_IMPORT_CUT * oil_shock_factor)
+        supply_oil = self.state.base_production["oil"] + oil_import
         supply_steel = self.state.base_production["steel"] + policy.steel_import_target
 
         # Update Stockpiles & calculate deficit ratios
@@ -886,9 +924,10 @@ class IronMillenniumEngine:
         # Step E: Macroeconomic & Fiscal Balance
         # ----------------------------------------------------------------------
         trade_ratio = trade_balance / max(1.0, monthly_gdp)
+        tech_tiers_gained = self.state.tech_tier - self.state.start_tech_tier
         g_monthly = calculate_monthly_gdp_growth(
-            base_potential_annual=0.045,
-            tech_tier=self.state.tech_tier,
+            base_potential_annual=BASE_GROWTH,
+            tech_tiers_gained=tech_tiers_gained,
             stability=self.state.stability,
             trade_balance_ratio=trade_ratio,
             current_gdp=self.state.gdp,
@@ -897,9 +936,22 @@ class IronMillenniumEngine:
             manpower=total_manpower,
             oil_deficit_ratio=oil_deficit_ratio
         )
+        # Trend = same growth without shocks, oil shortfall or shocked trade (same clamp): zero surprise in calm months.
+        g_trend_monthly = calculate_monthly_gdp_growth(
+            base_potential_annual=BASE_GROWTH,
+            tech_tiers_gained=tech_tiers_gained,
+            stability=self.state.stability,
+            trade_balance_ratio=BASE_TRADE_BALANCE_MONTHLY / max(1.0, monthly_gdp),
+            current_gdp=self.state.gdp,
+            potential_gdp=self.state.potential_gdp,
+            manpower=total_manpower
+        )
+        growth_surprise_annual = (g_monthly - g_trend_monthly) * 12.0
 
         new_gdp = self.state.gdp * (1.0 + g_monthly)
         self.state.gdp = new_gdp
+        # Potential grows at the structural rate only, so growth above it raises capacity_ratio and damps base growth.
+        self.state.potential_gdp *= 1.0 + BASE_GROWTH / 12.0
         monthly_gdp = new_gdp / 12.0
         annualized_growth = g_monthly * 12.0
 
@@ -959,14 +1011,13 @@ class IronMillenniumEngine:
         # ----------------------------------------------------------------------
         self.state.unemployment = calculate_unemployment(
             current_unemployment=self.state.unemployment,
-            annualized_growth=annualized_growth,
-            base_growth=0.045,
-            natural_unemployment=3.5
+            growth_surprise_annual=growth_surprise_annual,
+            natural_unemployment=NATURAL_UNEMPLOYMENT
         )
 
         self.state.inflation = calculate_inflation(
             current_unemployment=self.state.unemployment,
-            natural_unemployment=3.5,
+            natural_unemployment=NATURAL_UNEMPLOYMENT,
             deficit_ratio=deficit_ratio,
             oil_deficit_ratio=oil_deficit_ratio,
             oil_shock_factor=oil_shock_factor
@@ -975,22 +1026,25 @@ class IronMillenniumEngine:
         # ----------------------------------------------------------------------
         # Step G: Domestic Stability & Public Opinion Dynamics
         # ----------------------------------------------------------------------
-        econ_delta = (1.2 * (annualized_growth * 100.0 - 3.0)
-                      - 0.8 * (self.state.inflation * 100.0 - 2.5)
-                      - 1.5 * (self.state.unemployment - 4.0))
+        # Every term is zero in a calm month at default policy, so opinion and stability rest at OPINION_NEUTRAL.
+        econ_delta = (OPINION_GROWTH_SURPRISE_COEF * (growth_surprise_annual * 100.0)
+                      - OPINION_INFLATION_COEF * (self.state.inflation * 100.0 - 2.5)
+                      - OPINION_UNEMPLOYMENT_COEF * (self.state.unemployment - NATURAL_UNEMPLOYMENT))
 
-        war_weariness = (0.5 * self.state.war_months) if self.state.is_at_war else 0.0
-        po_mean_reversion = 0.05 * (self.state.public_opinion - 50.0)
-        social_cohesion = 1.0 * (policy.social_share / 0.20)
+        war_weariness = min(WAR_WEARINESS_CAP, 0.5 * self.state.war_months) if self.state.is_at_war else 0.0
+        po_mean_reversion = OPINION_MEAN_REVERSION * (self.state.public_opinion - OPINION_NEUTRAL)
+        social_ratio = policy.social_share / DEFAULT_SOCIAL_SHARE - 1.0
+        social_cohesion = OPINION_SOCIAL_COEF * social_ratio
 
         new_opinion = (self.state.public_opinion + econ_delta + social_cohesion
                        - war_weariness - po_mean_reversion)
         self.state.public_opinion = max(0.0, min(100.0, new_opinion))
 
-        opposition_val = 20.0 if not self.state.is_at_war else 40.0
+        self.state.opposition = (self.state.opposition * (1.0 - OPPOSITION_DECAY_MONTHLY)
+                                 + (OPPOSITION_WAR_INFLOW if self.state.is_at_war else 0.0))
         stab_delta = (0.25 * (self.state.public_opinion - self.state.stability)
-                      - 0.15 * (opposition_val / 10.0)
-                      + (0.35 * (policy.social_share / 0.20)))
+                      - OPPOSITION_STABILITY_COEF * self.state.opposition
+                      + STABILITY_SOCIAL_COEF * social_ratio)
         new_stability = self.state.stability + stab_delta
         self.state.stability = max(0.0, min(100.0, new_stability))
 
@@ -1047,78 +1101,84 @@ class IronMillenniumEngine:
 
 
 # ==============================================================================
-# 6. SCORECARD & HISTORICAL RANKING (from SIMULATION_FORMULAS.md §7.3)
+# 6. SCORECARD & HISTORICAL RANKING (from SIMULATION_FORMULAS.md §10.5)
 # ==============================================================================
 
+def stability_turn_weight(s: float) -> float:
+    """Per-turn stability credit (BALANCE_PLAN B5): 50-85 band 1, >85 0.5, 35-50 0.25, 25-35 -0.5, riot (<25) -1."""
+    if s < 25.0:
+        return -1.0
+    if s < 35.0:
+        return -0.5
+    if s < 50.0:
+        return 0.25
+    if s <= 85.0:
+        return 1.0
+    return 0.5
+
+
 def calculate_ending_scorecard(
-    initial_gdp: float,
     final_gdp: float,
-    initial_money: float,
+    final_potential_gdp: float,
     final_money: float,
     initial_debt_ratio: float,
     final_debt_ratio: float,
     victories: int,
     defeats: int,
     avg_supply: float,
-    tech_tier: int,
-    avg_stability: float,
-    avg_opinion: float,
-    riots_count: int,
+    deterred_share: float,
+    stability_history: List[float],
     allies_count: int,
     avg_relations: float,
-    unlocked_techs: int,
-    avg_deterrence: float = 1.0
+    tiers_gained: int,
+    techs_researched: int
 ) -> Tuple[float, str, str, Dict[str, float]]:
     """
     120-Turn Total Governance Scorecard (0 to 1,000 pts).
     """
-    # 1. Economy Score (max 250)
-    gdp_mult = final_gdp / max(1.0, initial_gdp)
-    reserve_mult = final_money / max(1.0, initial_money)
+    # 1. Economy Score (max 250): output vs the nation's own potential path, reserves as a share of GDP.
+    vs_trend = final_gdp * POTENTIAL_GDP_START_MULTIPLIER / max(1.0, final_potential_gdp)
+    growth = max(0.0, min(200.0, 150.0 + 200.0 * math.log(max(1e-6, vs_trend))))
+    reserves = 50.0 * max(0.0, min(1.0, final_money / max(1.0, final_gdp) / 0.50))
     debt_penalty = 50.0 * max(0.0, (final_debt_ratio - initial_debt_ratio) / 0.50)
-    s_econ = max(0.0, min(250.0, 100.0 * gdp_mult + 50.0 * min(2.0, reserve_mult) - debt_penalty))
+    s_econ = max(0.0, min(250.0, growth + reserves - debt_penalty))
 
-    # 2. Military Score (max 200)
-    # Readiness & military-tech terms only count to the extent deterrence is credible
-    # (§10.5): credibility = min(1, average deterrence ratio over the campaign).
-    credibility = max(0.0, min(1.0, avg_deterrence))
+    # 2. Military Score (max 200): share of turns with credible deterrence (ratio >= 1), readiness, war outcomes.
     s_mil = max(0.0, min(200.0,
-        50.0 * victories - 100.0 * defeats
-        + credibility * (50.0 * (avg_supply / 100.0) + 50.0 * (tech_tier - 1))
+        125.0 * deterred_share + 50.0 * (avg_supply / 100.0) + 50.0 * victories - 100.0 * defeats
     ))
 
-    # 3. Stability Score (max 250)
-    s_stab = max(0.0, min(250.0,
-        1.5 * avg_stability + 1.0 * avg_opinion - 30.0 * riots_count
-    ))
+    # 3. Stability Score (max 250): time-weighted band credit (replaces the -30/riot-turn penalty).
+    weights = [stability_turn_weight(s) for s in stability_history]
+    s_stab = max(0.0, min(250.0, 250.0 * sum(weights) / max(1, len(weights))))
 
     # 4. Diplomacy Score (max 150)
     s_diplo = max(0.0, min(150.0,
         30.0 * allies_count + 0.5 * max(0.0, avg_relations)
     ))
 
-    # 5. Technology Score (max 150)
+    # 5. Technology Score (max 150): tiers above the start tier plus techs researched.
     s_tech = max(0.0, min(150.0,
-        30.0 * tech_tier + 10.0 * unlocked_techs
+        50.0 * tiers_gained + 1.0 * techs_researched
     ))
 
     total = s_econ + s_mil + s_stab + s_diplo + s_tech
 
     if total >= 900.0:
         grade = "S"
-        title = "Immortal Founding Father (세기의 명군)"
+        title = "Immortal Architect (세기의 명군)"
     elif total >= 750.0:
         grade = "A"
-        title = "Great Statesman (위대한 정치가)"
+        title = "Resilient Statesman (위대한 정치가)"
     elif total >= 600.0:
         grade = "B"
-        title = "Pragmatic Leader (실용적 지도자)"
+        title = "Pragmatic Guardian (실용적 행정가)"
     elif total >= 450.0:
         grade = "C"
-        title = "Ordinary Regime (평범한 정권)"
+        title = "Stagnant Caretaker (미완의 통치자)"
     else:
         grade = "D/F"
-        title = "Failed Regime (실패한 정권)"
+        title = "Disgraced Ruler (실패한 정권)"
 
     scores = {
         "economy": s_econ,
@@ -1129,6 +1189,27 @@ def calculate_ending_scorecard(
         "total": total
     }
     return total, grade, title, scores
+
+
+def engine_scorecard(engine: "IronMillenniumEngine", hist: List["TurnSnapshot"]) -> Tuple[float, str, str, Dict[str, float]]:
+    """Mirrors IronMillenniumEngine.getEndingScorecard (the reference starts with 2 unlocked techs)."""
+    s = engine.state
+    return calculate_ending_scorecard(
+        final_gdp=s.gdp,
+        final_potential_gdp=s.potential_gdp,
+        final_money=s.money,
+        initial_debt_ratio=engine.initial_debt_ratio,
+        final_debt_ratio=s.debt / s.gdp,
+        victories=s.victories,
+        defeats=s.defeats,
+        avg_supply=sum(h.supply_level for h in hist) / len(hist),
+        deterred_share=sum(1 for h in hist if h.deterrence_ratio >= 1.0) / len(hist),
+        stability_history=[h.stability for h in hist],
+        allies_count=s.allies_count,
+        avg_relations=s.bilateral_relations,
+        tiers_gained=s.tech_tier - s.start_tech_tier,
+        techs_researched=s.unlocked_techs - 2
+    )
 
 
 # ==============================================================================
@@ -1181,6 +1262,29 @@ VULN_DEBT_TO_GDP = 1.00         # final debt-to-GDP above 100%
 
 def average_deterrence(hist: List[TurnSnapshot]) -> float:
     return sum(s.deterrence_ratio for s in hist) / max(1, len(hist))
+
+
+# Balance-shape thresholds (BALANCE_PLAN §3, A12/A15)
+PINNED_STABILITY = 99.5
+UNEMPLOYMENT_FLOOR = 1.5
+MAX_FLOOR_DWELL = 6
+
+
+def annual_growth(hist: List[TurnSnapshot], year: int) -> float:
+    """Calendar-year growth compounded from the monthly rates (same as the Kotlin harness)."""
+    growth = 1.0
+    for s in hist:
+        if s.year == year:
+            growth *= 1.0 + s.gdp_growth_monthly
+    return growth - 1.0
+
+
+def max_floor_dwell(hist: List[TurnSnapshot]) -> int:
+    best = current = 0
+    for s in hist:
+        current = current + 1 if s.unemployment <= UNEMPLOYMENT_FLOOR + 1e-9 else 0
+        best = max(best, current)
+    return best
 
 
 def external_pressure_profile(engine: IronMillenniumEngine, min_stability: float) -> Dict[str, Any]:
@@ -1291,25 +1395,7 @@ def run_militarist_archetype() -> ArchetypeRunResult:
     aps_vals = [s.armistice_pressure for s in hist]
     delta_aps_vals = [s.delta_aps for s in hist]
 
-    score, grade, title, subscores = calculate_ending_scorecard(
-        initial_gdp=engine.initial_gdp,
-        final_gdp=final_snap.gdp,
-        initial_money=engine.initial_money,
-        final_money=final_snap.money,
-        initial_debt_ratio=engine.initial_debt_ratio,
-        final_debt_ratio=final_snap.debt_to_gdp,
-        victories=engine.state.victories,
-        defeats=engine.state.defeats,
-        avg_supply=sum(s.supply_level for s in hist) / len(hist),
-        tech_tier=engine.state.tech_tier,
-        avg_stability=sum(stab_vals) / len(hist),
-        avg_opinion=sum(s.public_opinion for s in hist) / len(hist),
-        riots_count=engine.state.riots_count,
-        allies_count=engine.state.allies_count,
-        avg_relations=engine.state.bilateral_relations,
-        unlocked_techs=engine.state.unlocked_techs,
-        avg_deterrence=average_deterrence(hist)
-    )
+    score, grade, title, subscores = engine_scorecard(engine, hist)
 
     return ArchetypeRunResult(
         archetype_name="Militarist Run",
@@ -1400,25 +1486,7 @@ def run_capitalist_pacifist_archetype() -> ArchetypeRunResult:
     pi_vals = [s.inflation for s in hist]
     stab_vals = [s.stability for s in hist]
 
-    score, grade, title, subscores = calculate_ending_scorecard(
-        initial_gdp=engine.initial_gdp,
-        final_gdp=final_snap.gdp,
-        initial_money=engine.initial_money,
-        final_money=final_snap.money,
-        initial_debt_ratio=engine.initial_debt_ratio,
-        final_debt_ratio=final_snap.debt_to_gdp,
-        victories=engine.state.victories,
-        defeats=engine.state.defeats,
-        avg_supply=sum(s.supply_level for s in hist) / len(hist),
-        tech_tier=engine.state.tech_tier,
-        avg_stability=sum(stab_vals) / len(hist),
-        avg_opinion=sum(s.public_opinion for s in hist) / len(hist),
-        riots_count=engine.state.riots_count,
-        allies_count=engine.state.allies_count,
-        avg_relations=engine.state.bilateral_relations,
-        unlocked_techs=engine.state.unlocked_techs,
-        avg_deterrence=average_deterrence(hist)
-    )
+    score, grade, title, subscores = engine_scorecard(engine, hist)
 
     return ArchetypeRunResult(
         archetype_name="Capitalist / Pacifist Run",
@@ -1514,25 +1582,7 @@ def run_balanced_archetype() -> ArchetypeRunResult:
     aps_vals = [s.armistice_pressure for s in hist]
     delta_aps_vals = [s.delta_aps for s in hist]
 
-    score, grade, title, subscores = calculate_ending_scorecard(
-        initial_gdp=engine.initial_gdp,
-        final_gdp=final_snap.gdp,
-        initial_money=engine.initial_money,
-        final_money=final_snap.money,
-        initial_debt_ratio=engine.initial_debt_ratio,
-        final_debt_ratio=final_snap.debt_to_gdp,
-        victories=engine.state.victories,
-        defeats=engine.state.defeats,
-        avg_supply=sum(s.supply_level for s in hist) / len(hist),
-        tech_tier=engine.state.tech_tier,
-        avg_stability=sum(stab_vals) / len(hist),
-        avg_opinion=sum(s.public_opinion for s in hist) / len(hist),
-        riots_count=engine.state.riots_count,
-        allies_count=engine.state.allies_count,
-        avg_relations=engine.state.bilateral_relations,
-        unlocked_techs=engine.state.unlocked_techs,
-        avg_deterrence=average_deterrence(hist)
-    )
+    score, grade, title, subscores = engine_scorecard(engine, hist)
 
     return ArchetypeRunResult(
         archetype_name="Balanced Run",
@@ -1711,6 +1761,31 @@ def print_assertion_checklist(results: List[ArchetypeRunResult]) -> bool:
     all_passed = all_passed and pass_balanced
     bal_obs = f"B {b_res.final_score:.1f} vs {best_pure:.1f}"
     print(f"{'[A11] Balanced Run Best-or-Tied Score':<46} | {'B >= max(M, C)':<18} | {bal_obs:<10} | {'[ PASS ]' if pass_balanced else '[ FAIL ]'}")
+
+    # Check 12: No stability pinning (BALANCE_PLAN §3): stability >= 99.5 on at most 5% of turns in every run
+    pinned = [sum(1 for s in r.engine.history if s.stability >= PINNED_STABILITY) for r in results]
+    pass_pinned = all(p <= 0.05 * len(r.engine.history) for p, r in zip(pinned, results))
+    all_passed = all_passed and pass_pinned
+    pin_obs = "/".join(str(p) for p in pinned) + " turns"
+    print(f"{'[A12] No Stability Pinning (S >= 99.5)':<46} | {'<= 5% of turns':<18} | {pin_obs:<10} | {'[ PASS ]' if pass_pinned else '[ FAIL ]'}")
+
+    # Check 13: The 2009 financial crisis brings the Balanced run a calendar-year contraction
+    g2009 = annual_growth(b_res.engine.history, 2009)
+    pass_recession = g2009 <= 0.0
+    all_passed = all_passed and pass_recession
+    print(f"{'[A13] Balanced Run 2009 Recession':<46} | {'2009 growth <= 0%':<18} | {f'{g2009 * 100:+.1f}%':<10} | {'[ PASS ]' if pass_recession else '[ FAIL ]'}")
+
+    # Check 14: Strict grading: the Balanced run earns A or B, never S
+    pass_grade = b_res.grade in ("A", "B")
+    all_passed = all_passed and pass_grade
+    print(f"{'[A14] Balanced Run Grade A or B (not S)':<46} | {'Grade in {A, B}':<18} | {f'{b_res.grade} ({b_res.final_score:.1f})':<10} | {'[ PASS ]' if pass_grade else '[ FAIL ]'}")
+
+    # Check 15: Unemployment never sits on the 1.5% floor for more than 6 consecutive turns
+    dwell = [max_floor_dwell(r.engine.history) for r in results]
+    pass_dwell = max(dwell) <= MAX_FLOOR_DWELL
+    all_passed = all_passed and pass_dwell
+    dwell_obs = "/".join(str(d) for d in dwell) + " turns"
+    print(f"{'[A15] Unemployment Floor Dwell':<46} | {'<= 6 consecutive':<18} | {dwell_obs:<10} | {'[ PASS ]' if pass_dwell else '[ FAIL ]'}")
 
     print("-" * 88)
     print()
