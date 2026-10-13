@@ -7,6 +7,7 @@ import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.ui.model.ReignRecords
 import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.session.GameSessionController
+import com.ironmillennium.core.ui.session.advancePastRegimeCrisis
 import com.ironmillennium.core.ui.session.TurnStateCodec
 import com.ironmillennium.core.ui.terminal.AnsiBunkerRenderer
 import com.ironmillennium.core.ui.terminal.TerminalText
@@ -41,7 +42,7 @@ class ExtendedScorecardTest {
         assertNull(controller.extendedReign(), "no recent-decade section on the T120 scorecard")
         assertTrue(controller.continueCampaign())
 
-        repeat(240) { controller.advanceTurn() }
+        repeat(240) { controller.advancePastRegimeCrisis() }
         val session = controller.sessionState.value
         assertEquals(SessionPhase.EXTENDED, session.phase)
         assertEquals(360, session.turnsCompleted)
@@ -73,10 +74,10 @@ class ExtendedScorecardTest {
         controller.startSession("KOR", gameSeed = 7L)
         repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
         assertTrue(controller.continueCampaign())
-        repeat(15) { controller.advanceTurn() }
+        repeat(15) { controller.advancePastRegimeCrisis() }
         val extended = requireNotNull(controller.extendedReign())
         assertTrue(controller.saveSession(1, "T136"))
-        repeat(3) { controller.advanceTurn() }
+        repeat(3) { controller.advancePastRegimeCrisis() }
 
         assertTrue(controller.loadSession(1))
         assertEquals(extended, controller.extendedReign())

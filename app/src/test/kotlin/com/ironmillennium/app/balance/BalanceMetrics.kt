@@ -356,10 +356,17 @@ object BalanceMetrics {
         if (ext.isEmpty()) return listOf(MetricResult("Extended phase (T121+)", "n/a", "balance.to > $CAMPAIGN_TURNS", null))
         val nations = ext.map { it.nation }.distinct()
 
-        val collapsed = ext.filter { r -> r.rows.any { it.stability <= 0.0 } }
-        val collapseText = "${collapsed.size} of ${ext.size}" + collapsed.joinToString("") { " ${it.nation}/${it.seed}@T${it.rows.first { r -> r.stability <= 0.0 }.turn}" }
-        out += if (mode == AutoPlayerMode.AUTO && difficulty != Difficulty.HARD) MetricResult("Ext: runs with regime collapse", collapseText, "0", collapsed.isEmpty())
-        else MetricResult("Ext: runs with regime collapse", collapseText, "-", null, info = true)
+        // POLITICS_PLAN P4: the first two extended collapses raise the regime-transition crisis, the third ends the run.
+        val ended = ext.filter { it.collapseEndTurn != null }
+        val endedText = "${ended.size} of ${ext.size}" + ended.joinToString("") { " ${it.nation}/${it.seed}@T${it.collapseEndTurn}" }
+        val endedName = "Ext: runs ended by collapse (third collapse)"
+        out += if (mode == AutoPlayerMode.AUTO && difficulty != Difficulty.HARD) MetricResult(endedName, endedText, "0", ended.isEmpty())
+        else MetricResult(endedName, endedText, "-", null, info = true)
+        val crises = ext.filter { it.regimeCrisisTurns.isNotEmpty() }
+        val crisisText = "${ext.sumOf { it.regimeCrisisTurns.size }} in ${ext.size} runs (1: ${crises.count { it.regimeCrisisTurns.size == 1 }}, " +
+            "2: ${crises.count { it.regimeCrisisTurns.size >= 2 }})" +
+            crises.joinToString("") { r -> " ${r.nation}/${r.seed}@" + r.regimeCrisisTurns.joinToString("+") { "T$it" } }
+        out += MetricResult("Ext: regime-transition crises", crisisText, "-", null, info = true)
 
         val decades = ext.associateWith { extendedDecades(it) }
         val decadeIds = decades.values.flatMap { it.keys }.distinct().sorted()

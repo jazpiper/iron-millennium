@@ -175,7 +175,7 @@ class ExtendedEraBriefingTest {
         repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
         val usaAt120 = controller.worldState.leaders.getValue(NationId.USA)
         assertTrue(controller.continueCampaign())
-        while (controller.engine.state.turn < 130) controller.advanceTurn()
+        while (controller.engine.state.turn < 130) controller.advancePastRegimeCrisis()
 
         val usaAt130 = controller.worldState.leaders.getValue(NationId.USA)
         assertNotEquals(usaAt120, usaAt130, "A3 hands every NPC major to a fictional successor at T121")

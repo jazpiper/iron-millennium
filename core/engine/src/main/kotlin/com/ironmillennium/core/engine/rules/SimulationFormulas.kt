@@ -63,6 +63,11 @@ object SimulationConstants {
     const val OPPOSITION_KOR_SUMMIT = 15.0
     // New government's honeymoon (POLITICS_PLAN §3.2): one-time relief in the month a scheduled successor takes office.
     const val OPPOSITION_HONEYMOON = 5.0
+    // Revolutionary government (POLITICS_PLAN §3.3): growth −1pp a year for 6 months.
+    const val REGIME_GROWTH_DRAG_ANNUAL = 0.01
+    const val REGIME_GROWTH_DRAG_TURNS = 6
+    // Leaving democracy: one-time relation hit with every democratic major (both directions).
+    const val DEMOCRACY_EXIT_RELATION_DELTA = -10.0
     // Opinion war weariness min(cap, 0.5·warMonths): cap 1.5 rests wartime stability near 46 (cap 6 rests it near 1).
     const val WAR_WEARINESS_CAP = 1.5
 

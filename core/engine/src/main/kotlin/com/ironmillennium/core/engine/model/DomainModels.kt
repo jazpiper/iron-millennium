@@ -242,7 +242,9 @@ data class SimulationState(
     var politicalPowerOffset: Double = 0.0,
     // Opposition pressure stock: hard choices and war add to it, it decays monthly and drags stability
     var opposition: Double = 0.0,
-    var government: Government = Government.DEMOCRACY
+    var government: Government = Government.DEMOCRACY,
+    // Months left of the revolutionary government's growth drag (POLITICS_PLAN §3.3, REGIME_GROWTH_DRAG_ANNUAL)
+    var regimeGrowthDragTurns: Int = 0
 ) {
     val politicalPower: Double get() = (stability * 0.8 + publicOpinion * 0.2 + politicalPowerOffset).coerceAtLeast(0.0)
 

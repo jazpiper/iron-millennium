@@ -1,6 +1,7 @@
 package com.ironmillennium.core.engine.world
 
 import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.TurnSnapshot
 import com.ironmillennium.core.engine.model.WarTarget
@@ -97,10 +98,12 @@ class TurnEngine(
      */
     private fun applyGovernmentAffinity(world: WorldState): WorldState {
         val own = playerEngine.state.government
+        val start = NationStateFactory.startingGovernment(playerNation.name)
         var relations = world.relations
         for (other in NationId.MAJOR_NATIONS) {
             if (other == playerNation) continue
-            val delta = own.affinityWith(NationStateFactory.startingGovernment(other.name))
+            val otherGovernment = NationStateFactory.startingGovernment(other.name)
+            val delta = own.affinityWith(otherGovernment) + own.regimeShiftAffinity(start, otherGovernment)
             if (delta == 0.0) continue
             relations = relations + mapOf(
                 (other to playerNation) to (world.getRelation(other, playerNation) + delta).coerceIn(-100.0, 100.0),
@@ -108,6 +111,34 @@ class TurnEngine(
             )
         }
         return if (relations === world.relations) world else world.copy(relations = relations)
+    }
+
+    /**
+     * Installs the player's [newGovernment] between steps (POLITICS_PLAN P4). Leaving DEMOCRACY costs every democratic major
+     * [SimulationConstants.DEMOCRACY_EXIT_RELATION_DELTA] once; the ongoing term is [Government.regimeShiftAffinity].
+     */
+    fun changeGovernment(newGovernment: Government) {
+        val previous = playerEngine.state.government
+        playerEngine.state.government = newGovernment
+        if (previous == Government.DEMOCRACY && newGovernment != Government.DEMOCRACY) {
+            shiftPlayerRelations(SimulationConstants.DEMOCRACY_EXIT_RELATION_DELTA) {
+                NationStateFactory.startingGovernment(it.name) == Government.DEMOCRACY
+            }
+        }
+    }
+
+    /** One-time shift of the player's relation with every major matching [filter], both directions; the domestic ally relation follows. */
+    fun shiftPlayerRelations(delta: Double, filter: (NationId) -> Boolean = { true }) {
+        var relations = worldState.relations
+        for (other in NationId.MAJOR_NATIONS) {
+            if (other == playerNation || !filter(other)) continue
+            relations = relations + mapOf(
+                (other to playerNation) to (worldState.getRelation(other, playerNation) + delta).coerceIn(-100.0, 100.0),
+                (playerNation to other) to (worldState.getRelation(playerNation, other) + delta).coerceIn(-100.0, 100.0)
+            )
+        }
+        worldState = worldState.copy(relations = relations)
+        coupleWorldIntoDomestic()
     }
 
     /** Each coercion event sours the rival relation; an armistice lifts the former enemy's relation out of WAR_CRISIS. */

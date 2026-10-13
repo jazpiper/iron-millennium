@@ -26,6 +26,16 @@ enum class Government(
         MILITARY -> -AFFINITY_MONTHLY
     }
 
+    /**
+     * Extra monthly ΔR toward a democratic major once the player's government crossed the democracy line since [start]
+     * (POLITICS_PLAN P4): a former democracy loses the affinity its 2000 relations held, a new democracy gains it.
+     */
+    fun regimeShiftAffinity(start: Government, other: Government): Double = when {
+        other != DEMOCRACY || (start == DEMOCRACY) == (this == DEMOCRACY) -> 0.0
+        this == DEMOCRACY -> AFFINITY_MONTHLY
+        else -> -AFFINITY_MONTHLY
+    }
+
     companion object {
         /** 0.1/month against the 2% drift moves the resting relation by 5. */
         const val AFFINITY_MONTHLY = 0.1

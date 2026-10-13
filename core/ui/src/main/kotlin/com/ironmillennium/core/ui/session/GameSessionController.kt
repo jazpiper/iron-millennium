@@ -125,8 +125,12 @@ class GameSessionController(
     var lastCommitSucceeded: Boolean? = null
         private set
 
-    /** Peak GDP and peace streaks since T1, updated after every engine step. */
+    /** Peak GDP and peace streaks since T1, updated after every engine step; also the government-change history. */
     var reignRecords: ReignRecords = ReignRecords()
+        private set
+
+    /** An extended collapse raised the regime-transition crisis and no choice is taken yet; [advanceTurn] refuses until one is. */
+    var regimeCrisisPending: Boolean = false
         private set
 
     internal val projects = NationalProjectManager()
@@ -229,6 +233,7 @@ class GameSessionController(
         budgetFollowsTarget = true
         activeWarTarget = null
         reignRecords = ReignRecords()
+        regimeCrisisPending = false
         research.restore(crashProgram = false)
         projects.clear()
         crisis.restore(emptySet(), emptySet())
@@ -315,8 +320,13 @@ class GameSessionController(
         val kept = saved?.takeIf { it.turn == turn }
         val event: HistoricalEvent?
         val resolvedChoiceId: String?
-        if (kept != null) {
-            event = kept.eventId?.let(crisis::eventById)
+        if (regimeCrisisPending) {
+            // The regime-transition crisis replaces this turn's draw; the extended draw is keyed by turn, so later ones don't shift.
+            event = RegimeTransition.event(government, RegimeTransition.available(martialLawUsed()))
+            resolvedChoiceId = null
+            crisis.restoreCurrent(null)
+        } else if (kept != null) {
+            event = kept.eventId?.let(::eventById)
             resolvedChoiceId = kept.resolvedChoiceId?.takeIf { event != null }
             crisis.restoreCurrent(if (resolvedChoiceId == null) event else null)
         } else {
@@ -354,10 +364,19 @@ class GameSessionController(
         resolvedChoiceId?.let(briefings::choiceResolved)
     }
 
+    /** A crisis id of a saved turn: repository events, or the code-built regime crisis (only ever restored resolved). */
+    private fun eventById(id: String): HistoricalEvent? =
+        if (id != RegimeTransition.EVENT_ID) crisis.eventById(id)
+        else RegimeTransition.event(reignRecords.governmentChanges.lastOrNull()?.from ?: government, RegimeTransition.Choice.entries)
+
+    private fun martialLawUsed(): Boolean = reignRecords.governmentChanges.any { it.cause == GovernmentChangeCause.MARTIAL_LAW }
+
     private fun lastActionSummary(turn: Int): String? {
         val leaderNotice = LeaderSuccession.scheduledChange(turnEngine.playerNation, turn)?.let {
             "- 정권 교체: ${it.previous} → ${it.successor}. 새 정부 허니문으로 야당 압력이 " +
                 "${SimulationConstants.OPPOSITION_HONEYMOON.toInt()} 줄어듭니다."
+        } ?: reignRecords.governmentChanges.lastOrNull()?.takeIf { it.turn == turn - 1 }?.let {
+            "- 체제 전환(${it.cause.labelKo}): ${it.from.labelKo} → ${it.to.labelKo}, 지도자 ${it.leader}."
         }
         val lastCmd = _commandState.value.lastFeedback?.let {
             "- 직전 통치 명령: \"${it.rawCommand}\" (${it.dispositionBadge}) 행정 반영 완료."
@@ -408,6 +427,7 @@ class GameSessionController(
     fun selectCrisisChoice(choiceId: String): Boolean {
         val modal = _crisisState.value
         if (modal == null || modal.isResolved) return false
+        if (modal.eventId == RegimeTransition.EVENT_ID) return resolveRegimeCrisis(modal, choiceId)
         val resolution = crisis.resolve(choiceId, engine.state)
         if (resolution !is CrisisResolution.Applied) return false
 
@@ -421,6 +441,48 @@ class GameSessionController(
         )
         publishAll()
         return true
+    }
+
+    /** Applies a regime-transition choice offered by [modal]: its costs and stability reset, then the government change. */
+    private fun resolveRegimeCrisis(modal: CrisisModalState, choiceId: String): Boolean {
+        val choice = RegimeTransition.Choice.byId(choiceId)?.takeIf { c -> modal.choices.any { it.choiceId == c.id } } ?: return false
+        RegimeTransition.applyCosts(choice, turnEngine)
+        changeGovernment(choice.target(government), choice.cause)
+        regimeCrisisPending = false
+        reignRecords = reignRecords.copy(lowStabilityStreak = 0)
+
+        audio.stamp()
+        briefings.choiceResolved(choice.id)
+        _crisisState.value = modal.copy(selectedChoiceId = choice.id, isResolved = true)
+        _sessionState.value = _sessionState.value.copy(totalCrisesResolved = _sessionState.value.totalCrisesResolved + 1)
+        publishAll()
+        return true
+    }
+
+    /**
+     * The single path that changes the player's government (POLITICS_PLAN P4; P5's constitutional amendment reuses it):
+     * installs it with the democracy-exit relation effects ([TurnEngine.changeGovernment]), seats a fictional leader when
+     * [cause] brings one, and appends the change to [reignRecords]. The caller applies its own costs.
+     */
+    fun changeGovernment(newGovernment: Government, cause: GovernmentChangeCause): GovernmentChange {
+        val previous = government
+        val nation = turnEngine.playerNation
+        if (cause.newLeader) {
+            LeaderSuccession.seize(nation, worldState.leaderTerms[nation], cause.successorIdeology(governmentIdeology), worldState.turn, gameSeed)
+                ?.let { term ->
+                    turnEngine.worldState = worldState.copy(
+                        leaders = worldState.leaders + (nation to term.name),
+                        leaderTerms = worldState.leaderTerms + (nation to term)
+                    )
+                }
+        }
+        turnEngine.changeGovernment(newGovernment)
+        val leader = worldState.leaders[nation] ?: _sessionState.value.playerLeaderName
+        val change = GovernmentChange(engine.state.turn, previous, newGovernment, cause, leader)
+        reignRecords = reignRecords.copy(governmentChanges = reignRecords.governmentChanges + change)
+        _sessionState.value = _sessionState.value.copy(playerLeaderName = leader)
+        publishAll()
+        return change
     }
 
     /**
@@ -490,6 +552,7 @@ class GameSessionController(
      * the simulation is rolled back to the turn's start (no double billing on retry) and the error rethrown.
      */
     fun advanceTurn(): TurnSnapshot {
+        check(!regimeCrisisPending) { "체제 전환 위기를 결단하기 전에는 턴을 진행할 수 없습니다." }
         val completedTurn = engine.state.turn
         val wasRegimeCollapsed = engine.state.stability <= 0.0
 
@@ -506,14 +569,19 @@ class GameSessionController(
             engine.state.stability = 0.0
             snapshot = snapshot.copy(stability = 0.0)
         }
-        reignRecords = reignRecords.after(snapshot)
+        val extended = _sessionState.value.phase == SessionPhase.EXTENDED
+        val lowStreak = if (extended && snapshot.stability < RegimeTransition.LOW_STABILITY) reignRecords.lowStabilityStreak + 1 else 0
+        reignRecords = reignRecords.after(snapshot).copy(lowStabilityStreak = lowStreak)
 
         // 3. Phase change (campaign complete at T120, regime collapse in any phase), decided before the commit
         val turnsCompleted = completedTurn
-        val collapsed = wasRegimeCollapsed || engine.state.stability <= 0.0 || snapshot.stability <= 0.0
+        val collapsed = wasRegimeCollapsed || engine.state.stability <= 0.0 || snapshot.stability <= 0.0 ||
+            lowStreak >= RegimeTransition.LOW_STABILITY_TURNS
+        // POLITICS_PLAN §3.3: the first two extended collapses raise the regime-transition crisis; the third ends the reign.
+        if (collapsed && extended && reignRecords.regimeCrises < RegimeTransition.MAX_CRISES) regimeCrisisPending = true
         val session = _sessionState.value.let { it.copy(playerLeaderName = seatPlayerLeader() ?: it.playerLeaderName) }
         val phase = when {
-            collapsed -> SessionPhase.ENDED
+            collapsed && !regimeCrisisPending -> SessionPhase.ENDED
             session.phase == SessionPhase.CAMPAIGN && completedTurn >= CAMPAIGN_TURNS -> SessionPhase.CAMPAIGN_COMPLETE
             else -> session.phase
         }
@@ -847,6 +915,7 @@ class GameSessionController(
         budgetFollowsTarget = extras?.budgetFollowsTarget ?: true
         activeWarTarget = extras?.warTarget
         reignRecords = extras?.reignRecords ?: ReignRecords.fromHistory(restored.history)
+        regimeCrisisPending = extras?.regimeCrisisPending ?: false
         research.restore(extras?.crashProgramActive ?: false)
         covert.restore(extras?.covertOps.orEmpty())
         directives.limiter.restore(extras?.directiveUses.orEmpty())
@@ -916,7 +985,8 @@ class GameSessionController(
                 difficulty = engine.difficulty,
                 eventLastResolved = crisis.lastResolvedTurns,
                 reignRecords = reignRecords,
-                directiveUses = directives.limiter.uses
+                directiveUses = directives.limiter.uses,
+                regimeCrisisPending = regimeCrisisPending
             ),
             cabinet = if (identity.persistCabinet) identity.ministers.values else null
         )

@@ -14,6 +14,8 @@ import com.ironmillennium.core.engine.tech.TechCatalog
 import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.model.WarRoomScreenView
 import com.ironmillennium.core.ui.session.GameSessionController
+import com.ironmillennium.core.ui.session.RegimeTransition
+import com.ironmillennium.core.ui.session.advancePastRegimeCrisis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.StateFlow
@@ -222,15 +224,15 @@ class GameSessionControllerIntegrationTest {
         assertTrue(controller.continueCampaign())
 
         for ((slot, turn) in listOf(1 to 121, 2 to 300)) {
-            while (controller.engine.state.turn < turn) controller.advanceTurn()
+            while (controller.engine.state.turn < turn) controller.advancePastRegimeCrisis()
             assertTrue(controller.saveSession(slot, "T$turn"))
             val history = controller.engine.history.toList()
-            val firstRun = (1..3).map { controller.advanceTurn() }
+            val firstRun = (1..3).map { controller.advancePastRegimeCrisis() }
 
             assertTrue(controller.loadSession(slot))
             assertEquals(turn, controller.engine.state.turn)
             assertEquals(history, controller.engine.history, "T$turn: the history window survives save and load")
-            assertEquals(firstRun, (1..3).map { controller.advanceTurn() }, "T$turn replay")
+            assertEquals(firstRun, (1..3).map { controller.advancePastRegimeCrisis() }, "T$turn replay")
         }
 
         val history = controller.engine.history
@@ -250,12 +252,12 @@ class GameSessionControllerIntegrationTest {
         repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
         assertTrue(controller.worldState.leaderTerms.isEmpty(), "no succession terms inside the campaign")
         assertTrue(controller.continueCampaign())
-        while (controller.engine.state.turn < 200) controller.advanceTurn()
+        while (controller.engine.state.turn < 200) controller.advancePastRegimeCrisis()
         assertTrue(controller.saveSession(1, "T200"))
         val termsAt200 = controller.worldState.leaderTerms
         assertEquals(10, termsAt200.size, "every major has a fictional term, the player's included (POLITICS_PLAN P2)")
 
-        fun leadersTo260() = (200 until 260).map { controller.advanceTurn(); controller.worldState.leaders }
+        fun leadersTo260() = (200 until 260).map { controller.advancePastRegimeCrisis(); controller.worldState.leaders }
         val firstRun = leadersTo260()
         assertTrue(controller.loadSession(1))
         assertEquals(termsAt200, controller.worldState.leaderTerms)
@@ -293,9 +295,16 @@ class GameSessionControllerIntegrationTest {
         repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
         val official = controller.sessionState.value.finalScorecard
         assertTrue(controller.continueCampaign())
+        // POLITICS_PLAN P4: the first two extended collapses raise the regime-transition crisis, the third ends the reign.
+        repeat(RegimeTransition.MAX_CRISES) {
+            controller.engine.state.stability = 0.0
+            controller.advanceTurn()
+            assertEquals(SessionPhase.EXTENDED, controller.sessionState.value.phase)
+            assertTrue(controller.selectCrisisChoice(RegimeTransition.Choice.MILITARY.id))
+        }
         controller.engine.state.stability = 0.0
         controller.advanceTurn()
-        assertEquals(SessionPhase.ENDED, controller.sessionState.value.phase, "a collapse in the extended reign ends it")
+        assertEquals(SessionPhase.ENDED, controller.sessionState.value.phase, "the third collapse in the extended reign ends it")
         assertEquals(official, controller.sessionState.value.finalScorecard, "the T120 grade is never recomputed")
     }
 
