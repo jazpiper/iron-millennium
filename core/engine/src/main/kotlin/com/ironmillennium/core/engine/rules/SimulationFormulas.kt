@@ -77,7 +77,10 @@ object SimulationConstants {
     const val TRUCE_RIVAL_RELATION = 0.0
     // A war ends at once below this stability: an Act 4 war on KOR's financial-crisis trough otherwise collapses the regime.
     const val FORCED_ARMISTICE_STABILITY = 30.0
-    const val COERCION_DAMPING_STABILITY = 30.0
+    // §9.7 coercion damping ramps 0.5 → 1.0 over stability 25..35; the old cliff at 30 doubled coercion for +1 stability.
+    const val COERCION_DAMPING_FLOOR = 0.5
+    const val COERCION_DAMPING_LOW_STABILITY = 25.0
+    const val COERCION_DAMPING_HIGH_STABILITY = 35.0
 
     // Economic shocks (BALANCE_PLAN.md B3); mirrored in scripts/verify_game_balance.py.
     const val TECH_GROWTH_PER_TIER_MONTHLY = 0.0003 // per tier gained since the start (start tier is in baseGrowth)
@@ -333,6 +336,13 @@ object SimulationFormulas {
     fun calculateCoercionProbability(deterrenceRatio: Double): Double {
         val gap = max(0.0, 1.0 - deterrenceRatio)
         return min(SimulationConstants.COERCION_P_MAX, SimulationConstants.COERCION_K * (gap.pow(SimulationConstants.COERCION_EXPONENT)))
+    }
+
+    /** §9.7 anti-dogpile multiplier on the coercion chance: linear from the floor at low stability to 1.0 at high. */
+    fun coercionDamping(stability: Double): Double {
+        val low = SimulationConstants.COERCION_DAMPING_LOW_STABILITY
+        val t = ((stability - low) / (SimulationConstants.COERCION_DAMPING_HIGH_STABILITY - low)).coerceIn(0.0, 1.0)
+        return SimulationConstants.COERCION_DAMPING_FLOOR + (1.0 - SimulationConstants.COERCION_DAMPING_FLOOR) * t
     }
 
     fun calculateSecurityDilemmaDrift(deterrenceRatio: Double): Double {

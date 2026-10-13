@@ -208,9 +208,9 @@ class IronMillenniumEngine(
             bilateralRelations = state.bilateralRelations,
             rivalThreat = rivalThreat
         ) + state.bonusDeterrence
-        // §9.7 anti-dogpile: pressure halves while the player's stability is below 30 (WORLD_AI_DIPLOMACY_INTEL.md).
+        // §9.7 anti-dogpile: pressure eases toward half as the player's stability falls (WORLD_AI_DIPLOMACY_INTEL.md).
         val pCoercion = SimulationFormulas.calculateCoercionProbability(deterrenceRatio) *
-            (if (state.stability < SimulationConstants.COERCION_DAMPING_STABILITY) 0.5 else 1.0)
+            SimulationFormulas.coercionDamping(state.stability)
         state.deterrenceRatio = deterrenceRatio
 
         if (deterrenceRatio < 1.0) {

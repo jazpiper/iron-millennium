@@ -440,6 +440,9 @@ ALLIANCE_UMBRELLA_PER_ALLY = 900.0   # Extended-deterrence CP per ally at relati
 COERCION_P_MAX = 0.35
 COERCION_K = 0.5
 COERCION_EXPONENT = 1.5
+COERCION_DAMPING_FLOOR = 0.5         # §9.7 ramp: x0.5 at stability <= 25 rising to x1.0 at >= 35
+COERCION_DAMPING_LOW_STABILITY = 25.0
+COERCION_DAMPING_HIGH_STABILITY = 35.0
 OVERMATCH_THRESHOLD = 1.5            # Security-dilemma trigger (D above this)
 
 
@@ -478,6 +481,13 @@ def calculate_coercion_probability(deterrence_ratio: float) -> float:
     """
     gap = max(0.0, 1.0 - deterrence_ratio)
     return min(COERCION_P_MAX, COERCION_K * (gap ** COERCION_EXPONENT))
+
+
+def coercion_damping(stability: float) -> float:
+    """§9.7 anti-dogpile multiplier: linear from 0.5 at stability <= 25 to 1.0 at >= 35."""
+    low = COERCION_DAMPING_LOW_STABILITY
+    t = min(1.0, max(0.0, (stability - low) / (COERCION_DAMPING_HIGH_STABILITY - low)))
+    return COERCION_DAMPING_FLOOR + (1.0 - COERCION_DAMPING_FLOOR) * t
 
 
 def calculate_security_dilemma_drift(deterrence_ratio: float) -> float:
@@ -748,8 +758,8 @@ class IronMillenniumEngine:
             bilateral_relations=self.state.bilateral_relations,
             rival_threat=rival_threat
         )
-        # §9.7 anti-dogpile (WORLD_AI_DIPLOMACY_INTEL.md): pressure halves while stability is below 30.
-        p_coercion = calculate_coercion_probability(deterrence_ratio) * (0.5 if self.state.stability < 30.0 else 1.0)
+        # §9.7 anti-dogpile (WORLD_AI_DIPLOMACY_INTEL.md): pressure eases toward half as stability falls.
+        p_coercion = calculate_coercion_probability(deterrence_ratio) * coercion_damping(self.state.stability)
 
         if deterrence_ratio < 1.0:
             self.state.deterrence_gap_months += 1

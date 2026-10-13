@@ -817,7 +817,7 @@ $$Excess_i = PowerShare_i - PowerShare^{hist}_i(t), \qquad Threshold^{eff} = -0.
 
 ### 9.7 집단 공격 상한 (Anti-Dogpile)
 
-반패권 협의체가 아닌 한, 한 국가를 상대로 동시에 개전하는 NPC는 최대 2개국. 플레이어 안정도 < 30일 때 NPC $f_{opp}$ 보너스는 ×0.5 — "잔혹하되 회복 불가능하지는 않게"([GDD.md §1.2](GDD.md) 잔혹한 대가 원칙과의 균형). 국내 강압 모델에서는 안정도 30 미만일 때 강압 확률을 ×0.5로 구현했다([SIMULATION_FORMULAS.md §10.3](SIMULATION_FORMULAS.md), BALANCE_PLAN B4).
+반패권 협의체가 아닌 한, 한 국가를 상대로 동시에 개전하는 NPC는 최대 2개국. 플레이어 안정도 < 30일 때 NPC $f_{opp}$ 보너스는 ×0.5 — "잔혹하되 회복 불가능하지는 않게"([GDD.md §1.2](GDD.md) 잔혹한 대가 원칙과의 균형). 국내 강압 모델에서는 강압 확률 배율을 안정도 25 이하 ×0.5에서 35 이상 ×1.0까지 직선으로 올린다([SIMULATION_FORMULAS.md §10.3](SIMULATION_FORMULAS.md), BALANCE_PLAN B4). 처음에는 안정도 30에서 ×0.5와 ×1.0이 갈리는 경계였으나, 안정도가 조금만 올라도 강압이 두 배가 되는 문제가 있어 직선 구간으로 바꿨다.
 
 ---
 

@@ -734,9 +734,9 @@ $$D_t = \frac{CP_t + Allies_t \times 900 \times \max(0, R_t)/100}{RTI_t}$$
 
 ### 10.3 강압 이벤트 확률 및 판정
 
-$$p_t = \min\left(0.35,\ 0.5 \times \max(0, 1 - D_t)^{1.5}\right) \times (0.5 \text{ if } Stability_{t-1} < 30 \text{ else } 1)$$
+$$p_t = \min\left(0.35,\ 0.5 \times \max(0, 1 - D_t)^{1.5}\right) \times \left(0.5 + 0.5 \cdot \text{clamp}\left(\frac{Stability_{t-1} - 25}{10},\ 0,\ 1\right)\right)$$
 
-안정도 30 미만에서 확률을 절반으로 줄이는 항은 [WORLD_AI_DIPLOMACY_INTEL.md §9.7](WORLD_AI_DIPLOMACY_INTEL.md)의 집단 공격 상한이다(`COERCION_DAMPING_STABILITY`).
+뒤쪽 배율은 [WORLD_AI_DIPLOMACY_INTEL.md §9.7](WORLD_AI_DIPLOMACY_INTEL.md)의 집단 공격 상한이다(`SimulationFormulas.coercionDamping`). 안정도 25 이하에서 0.5, 35 이상에서 1.0이고 그 사이는 직선으로 잇는다. 예전에는 안정도 30에서 0.5와 1.0이 갈렸는데, 이 경계 때문에 안정도가 30을 조금만 넘어도 강압 확률이 두 배가 됐다([POLITICS_PLAN.md §5.2](plans/POLITICS_PLAN.md)).
 
 세션에서는 매 턴 `(gameSeed, turn, 0x50524553)`, 엔진 단독 실행에서는 `(20000101, turn, 0x50524553)`으로 시드한 결정론적 난수열에서 **정확히 2회** 추첨한다. 시드가 다르면 강압 이벤트가 다른 턴에 나오고, 같은 시드는 같은 결과를 낸다. 세 번째 키는 같은 `(gameSeed, turn)` 스트림을 쓰는 월드 AI의 솔트(1~3)와 겹치지 않게 한다 ($u_1$: 발생 여부, $u_2$: 유형). 턴마다 새 스트림이라 저장·불러오기 뒤에도 같은 결과가 나오고, 분기 여부와 무관하게 추첨 횟수가 고정되므로 아키타입이 달라도 같은 턴에는 같은 난수를 쓴다 (공정한 A/B 비교, 완전 재현 가능). `scripts/verify_game_balance.py` 하니스는 단일 `random.Random(20000101)` 스트림과 고정 무역수지 −\$1.5B를 쓴다(엔진과 구현이 다르다).
 

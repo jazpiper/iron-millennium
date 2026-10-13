@@ -44,6 +44,17 @@ class ExternalPressureTest {
     }
 
     @Test
+    fun `coercion damping ramps from half at stability 25 to none at 35 without a cliff`() {
+        assertEquals(0.5, SimulationFormulas.coercionDamping(0.0), 1e-12)
+        assertEquals(0.5, SimulationFormulas.coercionDamping(25.0), 1e-12)
+        assertEquals(0.75, SimulationFormulas.coercionDamping(30.0), 1e-12)
+        assertEquals(1.0, SimulationFormulas.coercionDamping(35.0), 1e-12)
+        assertEquals(1.0, SimulationFormulas.coercionDamping(80.0), 1e-12)
+        // Crossing 30 by under a point no longer doubles the chance (the old cliff went 0.5 → 1.0).
+        assertTrue(SimulationFormulas.coercionDamping(30.71) - SimulationFormulas.coercionDamping(29.97) < 0.05)
+    }
+
+    @Test
     fun `pressure dice follow the game seed and repeat for the same seed`() {
         fun coercionTurns(seed: Long): List<Int> {
             val engine = TurnEngine(IronMillenniumEngine(SimulationState().apply { bonusDeterrence = -100.0 }), gameSeed = seed)
