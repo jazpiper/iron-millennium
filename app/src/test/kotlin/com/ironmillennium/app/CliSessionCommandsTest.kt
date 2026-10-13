@@ -72,6 +72,30 @@ class CliSessionCommandsTest {
     }
 
     @Test
+    fun scoreCommandShowsTheFrozenGradeAndTheRecentDecadeDuringTheExtendedReign() {
+        val controller = GameSessionController(aiGameMaster = AiGameMaster(MockLlmEngine()))
+        controller.startSession("KOR", gameSeed = 5L)
+        val renderer = AnsiBunkerRenderer(enableAnsiColor = false)
+        val driver = TurnDriver(controller)
+        fun run(line: String) = captureOut {
+            executeCommand(controller, renderer, driver, CliCommandParser.parse(line, controller.sessionState.value.activeView, driver.hasPendingCrisis())!!)
+            renderCurrentScreen(controller, renderer)
+        }
+
+        assertTrue(run("score").contains("공식 통치 평가는 Turn 120 완료 시 확정됩니다"))
+        driver.playthrough(GameSessionController.CAMPAIGN_TURNS)
+        assertTrue(controller.continueCampaign())
+        controller.advanceTurn()
+
+        val screen = run("score")
+        assertTrue(screen.contains("공식 평가 T120 확정 · 연장 통치 1턴"), screen)
+        assertTrue(screen.contains("[최근 10년 통치 평가] T2~T121"), screen)
+        assertTrue(screen.contains("[1] 브리핑으로 복귀"), screen)
+        assertTrue(run("retire").contains("[통치 기록]"), "retiring shows the final extended summary")
+        controller.close()
+    }
+
+    @Test
     fun withoutAModelBriefingsAreTemplatesAndFreeCommandsDefer() {
         val controller = GameSessionController(aiGameMaster = AiGameMaster(UnavailableLlmEngine()))
         controller.startSession("KOR")

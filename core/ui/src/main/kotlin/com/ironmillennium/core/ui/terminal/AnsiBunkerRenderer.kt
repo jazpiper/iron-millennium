@@ -39,8 +39,9 @@ class AnsiBunkerRenderer(
         result: ScorecardResult,
         turn: Int,
         phase: SessionPhase = SessionPhase.ENDED,
-        difficulty: Difficulty = Difficulty.NORMAL
-    ): String = scorecard.render(result, turn, phase, difficulty)
+        difficulty: Difficulty = Difficulty.NORMAL,
+        extended: ExtendedReign? = null
+    ): String = scorecard.render(result, turn, phase, difficulty, extended)
 
     fun renderDiplomacyMatrix(state: DiplomacyMatrixUiState): String = diplomacyMatrix.render(state)
 

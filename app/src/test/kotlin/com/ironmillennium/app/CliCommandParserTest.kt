@@ -36,6 +36,8 @@ class CliCommandParserTest {
         assertEquals(CliCommand.Navigate(WarRoomScreenView.COVERT_OPS), parse("intel"))
         assertEquals(CliCommand.Navigate(WarRoomScreenView.TECH_TREE), parse("tech"))
         assertEquals(CliCommand.Navigate(WarRoomScreenView.SAVE_SLOTS), parse("saves"))
+        assertEquals(CliCommand.Navigate(WarRoomScreenView.SCORECARD), parse("score"))
+        assertEquals(CliCommand.Navigate(WarRoomScreenView.SCORECARD), parse("scorecard"))
     }
 
     @Test

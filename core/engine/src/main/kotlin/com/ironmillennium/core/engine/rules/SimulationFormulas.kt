@@ -290,15 +290,29 @@ object SimulationFormulas {
         }
     }
 
-    /** Economy (max 250): output against the nation's own potential path, plus reserves as a share of GDP. */
-    fun economyScore(finalGdp: Double, finalPotentialGdp: Double, finalMoney: Double, initialDebtRatio: Double, finalDebtRatio: Double): Double {
+    /**
+     * Economy (max 250): output against the nation's own potential path, plus reserves as a share of GDP.
+     * [startTrendRatio] is the same gdp-vs-trend ratio at the scored period's start (1 at campaign start).
+     */
+    fun economyScore(
+        finalGdp: Double,
+        finalPotentialGdp: Double,
+        finalMoney: Double,
+        initialDebtRatio: Double,
+        finalDebtRatio: Double,
+        startTrendRatio: Double = 1.0
+    ): Double {
         // The potential path starts at gdp × POTENTIAL_GDP_START_MULTIPLIER, so this ratio is gdpMult / trendMult.
-        val vsTrend = finalGdp * SimulationConstants.POTENTIAL_GDP_START_MULTIPLIER / max(1.0, finalPotentialGdp)
+        val vsTrend = trendRatio(finalGdp, finalPotentialGdp) / startTrendRatio
         val growth = max(0.0, min(200.0, 150.0 + 200.0 * ln(max(1e-6, vsTrend))))
         val reserves = 50.0 * max(0.0, min(1.0, finalMoney / max(1.0, finalGdp) / 0.50))
         val debtPenalty = 50.0 * max(0.0, (finalDebtRatio - initialDebtRatio) / 0.50)
         return max(0.0, min(250.0, growth + reserves - debtPenalty))
     }
+
+    /** GDP against its potential path, normalised so the campaign start is 1. */
+    fun trendRatio(gdp: Double, potentialGdp: Double): Double =
+        gdp * SimulationConstants.POTENTIAL_GDP_START_MULTIPLIER / max(1.0, potentialGdp)
 
     /** Military (max 200): share of turns with credible deterrence (ratio >= 1), readiness, and war outcomes. */
     fun militaryScore(deterredShare: Double, avgSupply: Double, victories: Int, defeats: Int): Double =
@@ -322,10 +336,14 @@ object SimulationFormulas {
     fun diplomacyScore(alliesCount: Int, avgRelations: Double): Double =
         max(0.0, min(150.0, 30.0 * alliesCount + 0.5 * max(0.0, avgRelations)))
 
-    /** Tech (max 150): tiers climbed above the start tier and techs researched beyond the starting set. */
-    fun techScore(tiersGained: Int, techsResearched: Int): Double =
-        max(0.0, min(150.0, 50.0 * tiersGained + 1.0 * techsResearched))
+    /**
+     * Tech (max 150): tiers climbed above the start tier and techs researched beyond the starting set.
+     * [repeatableLevels] (repeatable research levels gained, EXTENDED_RULE_PLAN A5) adds 5 each, at most 100.
+     */
+    fun techScore(tiersGained: Int, techsResearched: Int, repeatableLevels: Int = 0): Double =
+        max(0.0, min(150.0, 50.0 * tiersGained + 1.0 * techsResearched + min(100.0, 5.0 * repeatableLevels)))
 
+    /** [startTrendRatio] and [repeatableLevels]: see [economyScore] and [techScore]. */
     fun calculateEndingScorecard(
         finalGdp: Double,
         finalPotentialGdp: Double,
@@ -340,13 +358,15 @@ object SimulationFormulas {
         alliesCount: Int,
         avgRelations: Double,
         tiersGained: Int,
-        techsResearched: Int
+        techsResearched: Int,
+        startTrendRatio: Double = 1.0,
+        repeatableLevels: Int = 0
     ): ScorecardResult {
-        val sEcon = economyScore(finalGdp, finalPotentialGdp, finalMoney, initialDebtRatio, finalDebtRatio)
+        val sEcon = economyScore(finalGdp, finalPotentialGdp, finalMoney, initialDebtRatio, finalDebtRatio, startTrendRatio)
         val sMil = militaryScore(deterredShare, avgSupply, victories, defeats)
         val sStab = stabilityScore(stabilityHistory)
         val sDiplo = diplomacyScore(alliesCount, avgRelations)
-        val sTech = techScore(tiersGained, techsResearched)
+        val sTech = techScore(tiersGained, techsResearched, repeatableLevels)
 
         val totalScore = sEcon + sMil + sStab + sDiplo + sTech
 

@@ -27,6 +27,7 @@ import com.ironmillennium.core.ui.model.ActiveCovertOpItem
 import com.ironmillennium.core.ui.model.DefconCalculator
 import com.ironmillennium.core.ui.model.MinisterProfileState
 import com.ironmillennium.core.ui.model.NationalProjectState
+import com.ironmillennium.core.ui.model.ReignRecords
 import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.model.TurnClock
 import org.json.JSONArray
@@ -66,7 +67,9 @@ data class SessionExtras(
     /** Fixed at campaign start; saves written before difficulty existed load as NORMAL. */
     val difficulty: Difficulty = Difficulty.NORMAL,
     /** Default-plan imports are re-planned each step; saves without the key predate player-set imports, so true. */
-    val importsFollowDemand: Boolean = true
+    val importsFollowDemand: Boolean = true,
+    /** Null in saves written before the records existed; the session rebuilds them from [engineHistory]. */
+    val reignRecords: ReignRecords? = null
 )
 
 /** The crisis shown on [turn] and the choice taken (null = still pending); restored only on that same turn. */
@@ -342,6 +345,13 @@ class SaveSlotService(private val repository: GameStateRepository) {
                     // Pairs keep the sub-score display order (JSONObject keys are unordered).
                     .put("subScores", JSONArray(s.subScores.map { (name, score) -> JSONArray().put(name).put(score) }))
             }
+            val records = e.reignRecords?.let { r ->
+                JSONObject()
+                    .put("peakGdp", r.peakGdp)
+                    .put("peakGdpTurn", r.peakGdpTurn)
+                    .put("peaceStreak", r.peaceStreak)
+                    .put("longestPeaceStreak", r.longestPeaceStreak)
+            }
             return JSONObject()
                 .put("version", 3)
                 .put("phase", e.phase.name)
@@ -369,6 +379,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .put("crashProgramActive", e.crashProgramActive)
                 .put("commandProjectSequence", e.commandProjectSequence)
                 .put("research", e.researchJson?.let { JSONObject(it) } ?: JSONObject.NULL)
+                .put("reignRecords", records ?: JSONObject.NULL)
                 .toString()
         }
 
@@ -456,7 +467,15 @@ class SaveSlotService(private val repository: GameStateRepository) {
                     unOutcomes = TurnStateCodec.decodeOutcomes(o.optJSONArray("unOutcomes")),
                     warNotice = if (o.isNull("warNotice")) null else o.getString("warNotice"),
                     difficulty = Difficulty.parse(o.optString("difficulty")) ?: Difficulty.NORMAL,
-                    importsFollowDemand = o.optBoolean("importsFollowDemand", true)
+                    importsFollowDemand = o.optBoolean("importsFollowDemand", true),
+                    reignRecords = o.optJSONObject("reignRecords")?.let { r ->
+                        ReignRecords(
+                            peakGdp = r.getDouble("peakGdp"),
+                            peakGdpTurn = r.getInt("peakGdpTurn"),
+                            peaceStreak = r.getInt("peaceStreak"),
+                            longestPeaceStreak = r.getInt("longestPeaceStreak")
+                        )
+                    }
                 )
             }.getOrNull()
         }

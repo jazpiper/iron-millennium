@@ -12,29 +12,32 @@ import java.util.Locale
 internal class ScorecardRenderer(private val palette: AnsiPalette) {
 
     /**
-     * [turn] = turns completed; past T120 the official (T120-frozen) grade is shown with the extended reign length.
+     * [turn] = turns completed; past T120 the official (T120-frozen) grade is shown with the extended reign length,
+     * followed by [extended] (recent-window grade and reign records) when given.
      * Grade thresholds are the same on every difficulty; [difficulty] is shown next to the grade.
      */
-    fun render(result: ScorecardResult, turn: Int, phase: SessionPhase, difficulty: Difficulty): String = with(palette) {
-        val gradeColor = when (result.grade) {
-            HistoryGrade.S -> RADAR_GREEN
-            HistoryGrade.A -> CYAN
-            HistoryGrade.B -> AMBER_WARN
-            HistoryGrade.C -> TEXT_PRIMARY
-            HistoryGrade.D -> DEFCON_RED
-        }
+    fun render(
+        result: ScorecardResult,
+        turn: Int,
+        phase: SessionPhase,
+        difficulty: Difficulty,
+        extended: ExtendedReign? = null
+    ): String = with(palette) {
+        val gradeColor = gradeColor(result.grade)
+        val pastCampaign = turn > TurnClock.CAMPAIGN_TURNS
 
         val sb = StringBuilder()
         sb.appendLine("+$BORDER_LINE+")
         sb.appendLine(boxLine("           $BOLD[10-YEAR HISTORICAL GOVERNANCE SCORECARD]$RESET"))
-        val reign = if (turn > TurnClock.CAMPAIGN_TURNS) {
+        val reign = if (pastCampaign) {
             "공식 평가 T${TurnClock.CAMPAIGN_TURNS} 확정 · 연장 통치 ${turn - TurnClock.CAMPAIGN_TURNS}턴"
         } else {
             "세션 완주: $turn/${TurnClock.CAMPAIGN_TURNS} 턴"
         }
         // Two lines: reign + difficulty on one 67-column line would cut the grade title.
         sb.appendLine(boxLine("  $reign | 난이도: ${difficulty.labelKo}"))
-        sb.appendLine(boxLine("  최종 통치 평가: $gradeColor$BOLD${result.grade} 등급$RESET ($BOLD${result.title}$RESET)"))
+        val gradeLabel = if (pastCampaign) "공식 통치 평가" else "최종 통치 평가"
+        sb.appendLine(boxLine("  $gradeLabel: $gradeColor$BOLD${result.grade} 등급$RESET ($BOLD${result.title}$RESET)"))
         sb.appendLine(boxLine("  ${gradeMeaning(result.grade)}"))
         sb.appendLine("+$BORDER_LINE+")
         sb.appendLine(
@@ -58,13 +61,69 @@ internal class ScorecardRenderer(private val palette: AnsiPalette) {
             )
         }
         sb.appendLine("+$BORDER_LINE+")
-        if (phase == SessionPhase.CAMPAIGN_COMPLETE) {
-            sb.appendLine(boxLine("  $RADAR_GREEN[continue] 계속 통치 (2010년~, 대체 역사)  [retire] 은퇴하고 기록 보관$RESET"))
-        } else {
-            sb.appendLine(boxLine("  $RADAR_GREEN[ENTER] 세션 종료 및 기록 보관$RESET"))
+        if (extended != null && pastCampaign) {
+            renderExtended(sb, extended, turn)
+            sb.appendLine("+$BORDER_LINE+")
+        }
+        when (phase) {
+            SessionPhase.CAMPAIGN_COMPLETE ->
+                sb.appendLine(boxLine("  $RADAR_GREEN[continue] 계속 통치 (2010년~, 대체 역사)  [retire] 은퇴하고 기록 보관$RESET"))
+            SessionPhase.EXTENDED ->
+                sb.appendLine(boxLine("  $RADAR_GREEN[1] 브리핑으로 복귀  [retire] 은퇴하고 기록 보관$RESET"))
+            else -> sb.appendLine(boxLine("  $RADAR_GREEN[ENTER] 세션 종료 및 기록 보관$RESET"))
         }
         sb.appendLine("+$BORDER_LINE+")
         sb.toString()
+    }
+
+    /** "최근 10년 통치 평가": the window grade (same formulas over the last 120 turns) and the reign records. */
+    private fun AnsiPalette.renderExtended(sb: StringBuilder, extended: ExtendedReign, turn: Int) {
+        val window = extended.windowScorecard
+        val color = gradeColor(window.grade)
+        val from = turn - TurnClock.CAMPAIGN_TURNS + 1
+        sb.appendLine(boxLine("  $BOLD[최근 10년 통치 평가]$RESET T$from~T$turn (${TurnClock.dotted(from)}~${TurnClock.dotted(turn)})"))
+        sb.appendLine(boxLine("  평가 등급: $color$BOLD${window.grade} 등급$RESET (${window.title})"))
+        sb.appendLine(boxLine(String.format(Locale.US, "  평점: %s%.1f%s / 1,000.0 점", color, window.totalScore, RESET)))
+        val subs = window.subScores.entries.map { (name, score) -> String.format(Locale.US, "%s %.1f", name, score) }
+        sb.appendLine(boxLine("  ${subs.take(3).joinToString(" · ")}"))
+        if (subs.size > 3) sb.appendLine(boxLine("  ${subs.drop(3).joinToString(" · ")}"))
+        sb.appendLine("|$BORDER_LINE|")
+
+        val records = extended.records
+        sb.appendLine(boxLine("  [통치 기록]"))
+        sb.appendLine(
+            boxLine("  통치 기간: ${span(turn)} (${turn}턴) · 연장 ${span(turn - TurnClock.CAMPAIGN_TURNS)}")
+        )
+        if (records.peakGdpTurn > 0) {
+            sb.appendLine(
+                boxLine(
+                    String.format(
+                        Locale.US, "  최고 GDP: $%,.1fB (%s, T%d)",
+                        records.peakGdp / 1e9, TurnClock.dotted(records.peakGdpTurn), records.peakGdpTurn
+                    )
+                )
+            )
+        }
+        val now = if (records.peaceStreak > 0) "현재 ${records.peaceStreak}턴째 평화" else "현재 전쟁 중"
+        sb.appendLine(boxLine("  최장 평화: ${records.longestPeaceStreak}턴 · $now"))
+    }
+
+    private fun span(turns: Int): String {
+        val years = turns / 12
+        val months = turns % 12
+        return when {
+            years == 0 -> "${months}개월"
+            months == 0 -> "${years}년"
+            else -> "${years}년 ${months}개월"
+        }
+    }
+
+    private fun AnsiPalette.gradeColor(grade: HistoryGrade): String = when (grade) {
+        HistoryGrade.S -> RADAR_GREEN
+        HistoryGrade.A -> CYAN
+        HistoryGrade.B -> AMBER_WARN
+        HistoryGrade.C -> TEXT_PRIMARY
+        HistoryGrade.D -> DEFCON_RED
     }
 
     // One-line grade definitions from GDD.md §8.2 (strict grading: default play centres on B).

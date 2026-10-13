@@ -1,6 +1,8 @@
 package com.ironmillennium.core.engine
 
 import com.ironmillennium.core.engine.model.HistoryGrade
+import com.ironmillennium.core.engine.model.PolicyControls
+import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.rules.SimulationFormulas
 import org.junit.jupiter.api.Assertions.*
@@ -97,5 +99,102 @@ class ScorecardFormulaTest {
         engine.state.techTier = 3
         val card = engine.getEndingScorecard()
         assertEquals(SimulationFormulas.techScore(tiersGained = 1, techsResearched = 0), card.subScores.getValue("tech"), 1e-9)
+    }
+
+    // ---- EXTENDED_RULE_PLAN A6: "최근 10년 통치 평가" past T120 ----
+
+    private val policy = PolicyControls(
+        defenseShare = 0.22, infraShare = 0.22, rdShare = 0.18, socialShare = 0.24,
+        targetDoctrine = TacticalDoctrine.MANEUVER, oilImportTarget = 125.0, steelImportTarget = 25.0
+    )
+
+    private fun engineAt(turns: Int, beforeStep: (IronMillenniumEngine) -> Unit = {}): IronMillenniumEngine =
+        IronMillenniumEngine(NationStateFactory.createSimulationState("KOR")).apply {
+            repeat(turns) { beforeStep(this); step(policy) }
+        }
+
+    @Test
+    fun `economy compares against the trend ratio at the scored period's start`() {
+        val start = SimulationFormulas.trendRatio(gdp = 900.0, potentialGdp = 1_000.0)
+        val window = { gdp: Double -> SimulationFormulas.economyScore(gdp, 2_000.0, 0.0, 0.2, 0.2, startTrendRatio = start) }
+        assertEquals(150.0, window(1_800.0), 1e-9, "holding the window-start gap to trend is 'on trend'")
+        assertEquals(150.0 + 200.0 * ln(2_000.0 / 1_800.0), window(2_000.0), 1e-9, "closing the gap scores like growth")
+        assertEquals(economy(1_000.0, 1_000.0), SimulationFormulas.economyScore(1_000.0, 1_000.0, 0.0, 0.2, 0.2, 1.0), 0.0)
+    }
+
+    @Test
+    fun `repeatable research levels add five points each up to 100 without lifting tech past 150`() {
+        assertEquals(0.0, SimulationFormulas.techScore(0, 0, repeatableLevels = 0), 0.0)
+        assertEquals(35.0, SimulationFormulas.techScore(0, 0, repeatableLevels = 7), 1e-9)
+        assertEquals(100.0, SimulationFormulas.techScore(0, 0, repeatableLevels = 40), 1e-9, "level credit caps at 100")
+        assertEquals(150.0, SimulationFormulas.techScore(1, 10, repeatableLevels = 40), 1e-9)
+    }
+
+    @Test
+    fun `within the campaign the card is the official whole-run card`() {
+        val engine = engineAt(120)
+        val s = engine.state
+        val expected = SimulationFormulas.calculateEndingScorecard(
+            finalGdp = s.gdp, finalPotentialGdp = s.potentialGdp, finalMoney = s.money,
+            initialDebtRatio = s.initialDebtRatio, finalDebtRatio = s.debt / s.gdp,
+            victories = s.victories, defeats = s.defeats,
+            avgSupply = engine.history.map { it.supplyLevel }.average(),
+            deterredShare = engine.history.count { it.deterrenceRatio >= 1.0 }.toDouble() / engine.history.size,
+            stabilityHistory = engine.history.map { it.stability },
+            alliesCount = s.alliesCount, avgRelations = s.bilateralRelations,
+            tiersGained = s.techTier - s.startTechTier,
+            techsResearched = (engine.research.completedTechs - IronMillenniumEngine.initialTechsFor("KOR")).size
+        )
+        assertEquals(expected, engine.getEndingScorecard())
+    }
+
+    @Test
+    fun `past the campaign the card scores changes since the window's first snapshot`() {
+        val engine = engineAt(240)
+        val s = engine.state
+        val base = engine.history.first()
+        assertEquals(121, base.turn)
+        val expected = SimulationFormulas.calculateEndingScorecard(
+            finalGdp = s.gdp, finalPotentialGdp = s.potentialGdp, finalMoney = s.money,
+            initialDebtRatio = base.debt / base.gdp, finalDebtRatio = s.debt / s.gdp,
+            victories = s.victories - base.victories, defeats = s.defeats - base.defeats,
+            avgSupply = engine.history.map { it.supplyLevel }.average(),
+            deterredShare = engine.history.count { it.deterrenceRatio >= 1.0 }.toDouble() / engine.history.size,
+            stabilityHistory = engine.history.map { it.stability },
+            alliesCount = s.alliesCount, avgRelations = s.bilateralRelations,
+            tiersGained = s.techTier - base.techTier,
+            techsResearched = engine.history.last().techsResearched - base.techsResearched,
+            startTrendRatio = SimulationFormulas.trendRatio(base.gdp, base.potentialGdp)
+        )
+        assertEquals(expected, engine.getEndingScorecard())
+        assertTrue(engine.getEndingScorecard().subScores.getValue("tech") < 150.0, "campaign tiers are not re-credited")
+    }
+
+    @Test
+    fun `wins and defeats before the window do not count in the recent-decade card`() {
+        val plain = engineAt(240)
+        val veteran = engineAt(240) { if (it.state.turn == 60) { it.state.victories += 2; it.state.defeats += 1 } }
+        assertEquals(plain.getEndingScorecard(), veteran.getEndingScorecard())
+
+        val late = engineAt(240) { if (it.state.turn == 200) it.state.victories += 1 }
+        assertEquals(
+            minOf(200.0, plain.getEndingScorecard().subScores.getValue("military") + 50.0),
+            late.getEndingScorecard().subScores.getValue("military"), 1e-9
+        )
+    }
+
+    @Test
+    fun `snapshots from pre-A6 saves are skipped as the window baseline`() {
+        val engine = engineAt(240)
+        val old = engine.history.take(50).map { it.copy(potentialGdp = -1.0, victories = -1, defeats = -1, techTier = -1, techsResearched = -1) }
+        val fromFiftyOne = engineAt(240).also { e -> e.history.subList(0, 50).clear() }
+        engine.history.subList(0, 50).clear()
+        engine.history.addAll(0, old)
+
+        val card = engine.getEndingScorecard()
+        val reference = fromFiftyOne.getEndingScorecard()
+        // Baselines come from the first full snapshot; averages still span the whole stored history.
+        assertEquals(reference.subScores.getValue("economy"), card.subScores.getValue("economy"), 1e-9)
+        assertEquals(reference.subScores.getValue("tech"), card.subScores.getValue("tech"), 1e-9)
     }
 }

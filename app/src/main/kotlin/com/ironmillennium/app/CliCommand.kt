@@ -82,6 +82,7 @@ object CliCommandParser {
             "dip", "diplomacy" -> CliCommand.Navigate(WarRoomScreenView.DIPLOMACY)
             "tech" -> CliCommand.Navigate(WarRoomScreenView.TECH_TREE)
             "saves" -> CliCommand.Navigate(WarRoomScreenView.SAVE_SLOTS)
+            "score", "scorecard" -> CliCommand.Navigate(WarRoomScreenView.SCORECARD)
             "s", "sign" -> CliCommand.Sign
             "min", "ministry" -> if (arg.isNotEmpty()) CliCommand.SelectMinistry(arg)
                 else CliCommand.Usage("[-] Usage: min <1..5|DEFENSE|FINANCE|FOREIGN|INTEL|SCIENCE_TECH>")

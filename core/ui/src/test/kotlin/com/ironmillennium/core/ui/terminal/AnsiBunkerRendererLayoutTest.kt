@@ -11,6 +11,8 @@ import com.ironmillennium.core.ui.model.CrisisChoiceState
 import com.ironmillennium.core.ui.model.CrisisModalState
 import com.ironmillennium.core.ui.model.DiplomacyMatrixUiState
 import com.ironmillennium.core.ui.model.ModifierDiffChipState
+import com.ironmillennium.core.ui.model.ExtendedReign
+import com.ironmillennium.core.ui.model.ReignRecords
 import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.model.TechNodeDisplayItem
 import com.ironmillennium.core.ui.model.TechNodeStatus
@@ -177,6 +179,31 @@ class AnsiBunkerRendererLayoutTest {
         assertAllLinesAre69Columns("scorecard-extended", output)
         assertTrue(output.contains("연장 통치 240턴 | 난이도: ${Difficulty.HARD.labelKo}"))
         assertTrue(output.contains("B 등급 (Pragmatic Guardian)"))
+    }
+
+    @Test
+    fun extendedScorecardAtTurn360ShowsFrozenGradeThenRecentDecadeAndRecords() {
+        val official = ScorecardResult(610.7, HistoryGrade.B, "Pragmatic Guardian (실용적 행정가)", mapOf("economy" to 156.7))
+        val window = ScorecardResult(
+            945.2, HistoryGrade.S, "Immortal Architect (세기의 명군)",
+            mapOf("economy" to 250.0, "military" to 200.0, "stability" to 250.0, "diplomacy" to 150.0, "tech" to 95.2)
+        )
+        val records = ReignRecords(peakGdp = 12_345.6e9, peakGdpTurn = 328, peaceStreak = 0, longestPeaceStreak = 287)
+        val renderer = AnsiBunkerRenderer(enableAnsiColor = true)
+        for (phase in listOf(SessionPhase.EXTENDED, SessionPhase.ENDED)) {
+            val output = renderer.renderScorecard(official, 360, phase, Difficulty.NORMAL, ExtendedReign(window, records))
+            assertAllLinesAre69Columns("scorecard-T360-$phase", output)
+            val plain = ansi.replace(output, "")
+            assertTrue(plain.indexOf("공식 통치 평가: B 등급") < plain.indexOf("[최근 10년 통치 평가] T241~T360 (2020.01~2029.12)"))
+            assertTrue(plain.contains("평가 등급: S 등급 (Immortal Architect (세기의 명군))"))
+            assertTrue(plain.contains("diplomacy 150.0 · tech 95.2"))
+            assertTrue(plain.contains("통치 기간: 30년 (360턴) · 연장 20년"))
+            assertTrue(plain.contains("최고 GDP: $12,345.6B (2027.04, T328)"))
+            assertTrue(plain.contains("최장 평화: 287턴 · 현재 전쟁 중"))
+        }
+        val extended = ansi.replace(renderer.renderScorecard(official, 245, SessionPhase.EXTENDED, extended = ExtendedReign(window, records)), "")
+        assertTrue(extended.contains("[1] 브리핑으로 복귀  [retire]"), "the in-reign scorecard leads back to the briefing")
+        assertTrue(extended.contains("통치 기간: 20년 5개월 (245턴) · 연장 10년 5개월"))
     }
 
     @Test
