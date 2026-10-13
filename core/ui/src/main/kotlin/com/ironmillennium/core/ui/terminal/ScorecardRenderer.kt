@@ -1,5 +1,6 @@
 package com.ironmillennium.core.ui.terminal
 
+import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.HistoryGrade
 import com.ironmillennium.core.engine.model.ScorecardResult
 import com.ironmillennium.core.ui.model.*
@@ -10,7 +11,8 @@ import java.util.Locale
 /** Renders the Scorecard screen using the shared [AnsiPalette]. */
 internal class ScorecardRenderer(private val palette: AnsiPalette) {
 
-    fun render(result: ScorecardResult, turn: Int): String = with(palette) {
+    /** Grade thresholds are the same on every difficulty; [difficulty] is shown next to the grade. */
+    fun render(result: ScorecardResult, turn: Int, difficulty: Difficulty): String = with(palette) {
         val gradeColor = when (result.grade) {
             HistoryGrade.S -> RADAR_GREEN
             HistoryGrade.A -> CYAN
@@ -23,7 +25,7 @@ internal class ScorecardRenderer(private val palette: AnsiPalette) {
         sb.appendLine("+$BORDER_LINE+")
         sb.appendLine(boxLine("           $BOLD[10-YEAR HISTORICAL GOVERNANCE SCORECARD]$RESET"))
         sb.appendLine(
-            boxLine("  세션 완주: $turn/120 턴 | 최종 통치 평가: $gradeColor$BOLD${result.grade} 등급$RESET ($BOLD${result.title}$RESET)")
+            boxLine("  세션 완주: $turn/120 턴 | 최종 통치 평가: $gradeColor$BOLD${result.grade} 등급$RESET ($BOLD${result.title}$RESET) | 난이도: ${difficulty.labelKo}")
         )
         sb.appendLine(boxLine("  ${gradeMeaning(result.grade)}"))
         sb.appendLine("+$BORDER_LINE+")

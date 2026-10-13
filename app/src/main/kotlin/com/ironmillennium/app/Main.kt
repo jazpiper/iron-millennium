@@ -99,10 +99,13 @@ fun startOrResume(controller: GameSessionController, cli: CliArgs, scanner: Scan
         } else {
             println("[+] 자동 저장을 불러왔습니다: ${session.playerNationName} (${session.playerNationId}), 턴 ${controller.engine.state.turn}")
         }
+        val saved = controller.engine.difficulty
+        if (saved != cli.difficulty) println("[*] 저장된 캠페인의 난이도(${saved.labelKo})를 유지합니다. --difficulty 는 새 게임에만 적용됩니다.")
         return
     }
     if (resume) println("[-] 자동 저장을 불러오지 못해 새 게임을 시작합니다.${controller.lastLoadNotice?.let { " ($it)" }.orEmpty()}")
-    controller.startSession(nationId = cli.nation)
+    controller.startSession(nationId = cli.nation, difficulty = cli.difficulty)
+    println("[+] 새 캠페인: ${controller.sessionState.value.playerNationName} (${cli.nation}), 난이도 ${cli.difficulty.labelKo}")
 }
 
 /** Quit/exit line reflecting whether this session's last autosave commit actually succeeded. */
@@ -135,7 +138,9 @@ fun runInteractive(controller: GameSessionController, renderer: AnsiBunkerRender
     }
 
     if (controller.sessionState.value.isGameOver) {
-        controller.sessionState.value.finalScorecard?.let { println(renderer.renderScorecard(it, controller.sessionState.value.turnsCompleted)) }
+        controller.sessionState.value.finalScorecard?.let {
+            println(renderer.renderScorecard(it, controller.sessionState.value.turnsCompleted, controller.engine.difficulty))
+        }
     }
 }
 
@@ -187,7 +192,7 @@ fun renderCurrentScreen(controller: GameSessionController, renderer: AnsiBunkerR
         WarRoomScreenView.TECH_TREE -> println(renderer.renderTechTree(controller.techTreeState()))
         WarRoomScreenView.SAVE_SLOTS -> println(renderer.renderSaveSlots(controller.listSaveSlots()))
         WarRoomScreenView.SCORECARD -> controller.sessionState.value.finalScorecard?.let {
-            println(renderer.renderScorecard(it, controller.sessionState.value.turnsCompleted))
+            println(renderer.renderScorecard(it, controller.sessionState.value.turnsCompleted, controller.engine.difficulty))
         }
     }
 }
@@ -342,7 +347,9 @@ fun runHeadlessPlaythrough(
                 snap.turn, TurnClock.dotted(curTurn), snap.gdp / 1e9, snap.stability, controller.calculateDefcon(), snap.combatPower))
         }
     }
-    controller.sessionState.value.finalScorecard?.let { println(renderer.renderScorecard(it, controller.sessionState.value.turnsCompleted)) }
+    controller.sessionState.value.finalScorecard?.let {
+        println(renderer.renderScorecard(it, controller.sessionState.value.turnsCompleted, controller.engine.difficulty))
+    }
 }
 
 fun handleProjectCommand(controller: GameSessionController, args: String) {
@@ -412,6 +419,7 @@ fun printUsage() {
     println("  --nation=<code>     Playable nation ($codes; default: KOR)")
     println("  --playthrough       Run an automated 120-turn playthrough")
     println("  --turns=N           Run an automated N-turn playthrough (1..120)")
+    println("  --difficulty=<lvl>  easy | normal | hard (default: normal; new games only)")
     println("  --resume            Continue from the autosave (slot 0) if one exists")
     println("  --db=<path>         Save database file (default: ~/.iron-millennium/iron_millennium.db)")
     println("  --mock-llm          Use the development mock AI engine (English canned text)")

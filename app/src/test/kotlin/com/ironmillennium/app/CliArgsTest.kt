@@ -1,5 +1,6 @@
 package com.ironmillennium.app
 
+import com.ironmillennium.core.engine.model.Difficulty
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -65,5 +66,20 @@ class CliArgsTest {
         error("--turns=121")
         error("--db=")
         error("--frobnicate")
+    }
+
+    @Test
+    fun difficultyDefaultsToNormalAndParsesCaseInsensitively() {
+        assertEquals(Difficulty.NORMAL, ok().difficulty)
+        assertEquals(Difficulty.EASY, ok("--difficulty=easy").difficulty)
+        assertEquals(Difficulty.NORMAL, ok("--difficulty=Normal").difficulty)
+        assertEquals(Difficulty.HARD, ok("--difficulty=HARD", "--playthrough").difficulty)
+    }
+
+    @Test
+    fun unknownDifficultyIsRejected() {
+        val message = error("--difficulty=brutal")
+        assertTrue(message.contains("brutal") && message.contains("easy, normal, hard"), message)
+        error("--difficulty=")
     }
 }

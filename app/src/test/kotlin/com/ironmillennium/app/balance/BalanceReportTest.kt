@@ -1,5 +1,6 @@
 package com.ironmillennium.app.balance
 
+import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
@@ -8,7 +9,8 @@ import java.io.File
 
 /**
  * Balance measurement, excluded from `test`; run with `./gradlew :app:balanceReport`.
- * Parameters: -Pbalance.nations=KOR,USA -Pbalance.seeds=1,7 -Pbalance.from=1 -Pbalance.to=120 -Pbalance.mode=auto|worstStability.
+ * Parameters: -Pbalance.nations=KOR,USA -Pbalance.seeds=1,7 -Pbalance.from=1 -Pbalance.to=120 -Pbalance.mode=auto|worstStability
+ * -Pbalance.difficulty=easy|normal|hard.
  */
 @Tag("balance")
 class BalanceReportTest {
@@ -21,7 +23,10 @@ class BalanceReportTest {
         val seeds = prop("seeds")?.split(",")?.map { it.trim().toLong() } ?: listOf(1L, 7L, 42L, 99L, 2026L)
         return BalanceConfig(
             nations, seeds, prop("from")?.toInt() ?: 1, prop("to")?.toInt() ?: 120,
-            AutoPlayerMode.parse(prop("mode") ?: "auto")
+            AutoPlayerMode.parse(prop("mode") ?: "auto"),
+            prop("difficulty")?.let { text ->
+                requireNotNull(Difficulty.parse(text)) { "balance.difficulty must be easy, normal or hard, got '$text'" }
+            } ?: Difficulty.NORMAL
         )
     }
 
@@ -31,11 +36,13 @@ class BalanceReportTest {
         val outDir = File(prop("outDir") ?: "build/balance").also { it.mkdirs() }
         outDir.listFiles { f -> f.name.startsWith("run_") }?.forEach { it.delete() }
         val started = System.nanoTime()
-        val runs = config.nations.flatMap { nation -> config.seeds.map { seed -> BalanceRunner.run(nation, seed, config.from, config.to, config.mode) } }
+        val runs = config.nations.flatMap { nation ->
+            config.seeds.map { seed -> BalanceRunner.run(nation, seed, config.from, config.to, config.mode, config.difficulty) }
+        }
         for (run in runs) {
             File(outDir, "run_${run.nation}_${run.seed}_${config.mode.name.lowercase()}.csv").writeText(BalanceMetrics.renderCsv(run))
         }
-        val summary = BalanceMetrics.renderMarkdown(config, runs, BalanceMetrics.evaluate(runs, config.mode))
+        val summary = BalanceMetrics.renderMarkdown(config, runs, BalanceMetrics.evaluate(runs, config.mode, config.difficulty))
         File(outDir, "summary.md").writeText(summary)
         println(summary)
         println("Balance report: ${runs.size} runs in ${(System.nanoTime() - started) / 1_000_000_000}s, written to ${outDir.absolutePath}")

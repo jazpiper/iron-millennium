@@ -8,6 +8,7 @@ import com.ironmillennium.core.database.model.TechProgressRecord
 import com.ironmillennium.core.database.model.TurnHistoryRecord
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.model.TacticalDoctrine
@@ -56,7 +57,9 @@ data class SessionExtras(
     val worldFeedback: List<String>? = null,
     val unOutcomes: List<VoteOutcome> = emptyList(),
     /** War declared/ended notice of the saved turn's briefing (it always belongs to the saved engine turn). */
-    val warNotice: String? = null
+    val warNotice: String? = null,
+    /** Fixed at campaign start; saves written before difficulty existed load as NORMAL. */
+    val difficulty: Difficulty = Difficulty.NORMAL
 )
 
 /** The crisis shown on [turn] and the choice taken (null = still pending); restored only on that same turn. */
@@ -136,7 +139,12 @@ class SaveSlotService(private val repository: GameStateRepository) {
     fun restoreEngine(loaded: LoadedSession): IronMillenniumEngine? = runCatching {
         val research = StateSerialization.deserializeResearch(loaded.extras?.researchJson)
         val base = NationStateFactory.createSimulationState(loaded.save.playerNationId.uppercase())
-        val engine = if (research != null) IronMillenniumEngine(base, research) else IronMillenniumEngine(base)
+        val difficulty = loaded.extras?.difficulty ?: Difficulty.NORMAL
+        val engine = if (research != null) {
+            IronMillenniumEngine(base, research, difficulty)
+        } else {
+            IronMillenniumEngine(base, difficulty = difficulty)
+        }
         loaded.nationRecord?.let { StateSerialization.deserializeSimulationState(it, engine.state) }
         engine.state.turn = if (loaded.extras?.gameOver == true) {
             engine.state.turn.coerceAtLeast(loaded.save.currentTurn)
@@ -327,6 +335,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .put("worldFeedback", e.worldFeedback?.let { JSONArray(it) } ?: JSONObject.NULL)
                 .put("unOutcomes", TurnStateCodec.encodeOutcomes(e.unOutcomes))
                 .put("warNotice", e.warNotice ?: JSONObject.NULL)
+                .put("difficulty", e.difficulty.name)
                 .put("gameSeed", e.gameSeed)
                 .put("policy", policy)
                 .put("warTarget", war ?: JSONObject.NULL)
@@ -416,7 +425,8 @@ class SaveSlotService(private val repository: GameStateRepository) {
                     pendingOrders = TurnStateCodec.decodeOrders(o.optJSONObject("pendingOrders")),
                     worldFeedback = o.optJSONArray("worldFeedback")?.let { a -> (0 until a.length()).map { a.getString(it) } },
                     unOutcomes = TurnStateCodec.decodeOutcomes(o.optJSONArray("unOutcomes")),
-                    warNotice = if (o.isNull("warNotice")) null else o.getString("warNotice")
+                    warNotice = if (o.isNull("warNotice")) null else o.getString("warNotice"),
+                    difficulty = Difficulty.parse(o.optString("difficulty")) ?: Difficulty.NORMAL
                 )
             }.getOrNull()
         }

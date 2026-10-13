@@ -1,5 +1,7 @@
 package com.ironmillennium.core.ui.model
 
+import com.ironmillennium.core.engine.model.Difficulty
+
 /**
  * UI State representations for the Bunker Situation Room Dashboard
  * Conforms to docs/UI_UX_SPEC.md §4 & §5.1.
@@ -19,7 +21,8 @@ data class DashboardHeaderState(
     val nationId: String = "KOR",
     val nationName: String = "대한민국",
     val leaderName: String = "김대중",
-    val theaterLabel: String = "동아시아"
+    val theaterLabel: String = "동아시아",
+    val difficulty: Difficulty = Difficulty.NORMAL
 )
 
 data class ResourceGaugeState(

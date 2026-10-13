@@ -97,6 +97,22 @@ enum class StatecraftSystem { DOMESTIC, ECONOMY, RESOURCES, DIPLOMACY, TECH, INT
 2. **정보의 공정성은 마지막에 깎는다.** 하위 난이도는 미래 예측(델타 칩)을 보여주고, 최상위 난이도에서만 정보의 안개를 강하게 건다.
 3. 난이도는 캠페인 시작 후 **하향만 가능**(Ironman 제외), 하향 시 해당 캠페인은 업적 일부 자격 상실 플래그(`difficultyLowered = true`).
 
+> [!IMPORTANT]
+> **구현 현황 (2026-10-13, BALANCE_PLAN T4).** 코드에는 아래 4단계 설계 중 3단계와 계수 두 개만 들어가 있다. `core/engine`의 `enum class Difficulty`가 프로필이다.
+>
+> | `Difficulty` | 화면 표기 | 위기 선택지 불리 효과 `eventSeverityMul` | 세계 충격 `shockMul` |
+> | :--- | :---: | :---: | :---: |
+> | `EASY` | 쉬움 | ×0.6 | ×0.7 |
+> | `NORMAL` (기본) | 보통 | ×1.0 | ×1.0 |
+> | `HARD` | 어려움 | ×1.4 | ×1.3 |
+>
+> - `eventSeverityMul`은 위기 선택지의 불리한 쪽에만 곱한다. 안정도·지지율·국고 감소분과 야당 압력 증가분이 대상이고, 이득과 정치력 비용은 그대로다. `CrisisDirector`가 이벤트를 고를 때 미리 곱해 두므로 위기 모달의 델타 칩, 감당 가능 여부, 실제 적용값이 같은 숫자를 쓴다.
+> - `shockMul`은 엔진의 세계 충격(닷컴·9·11·원자재·서브프라임·금융위기와 G20 완화)의 성장 감소와 무역 손실에 곱한다. 석유 충격 수입 제한과 강압 이벤트는 바꾸지 않는다.
+> - `NORMAL`은 모든 계수가 1.0이고 기존 밸런스와 결과가 바이트 단위로 같다.
+> - 선택은 새 게임에서만 한다(CLI `--difficulty=easy|normal|hard`). 캠페인 도중 변경과 하향 규칙은 아직 없다. 난이도는 세이브의 `session_extras_json`에 들어가고 그 필드가 없는 예전 세이브는 `NORMAL`로 읽는다. 상황판 헤더와 성적표의 등급 옆에 표시한다.
+> - 등급 경계는 모든 난이도에서 같고 점수 승수도 없다. 난이도별 등급 분포 목표와 실측은 [BALANCE_PLAN.md](./plans/BALANCE_PLAN.md) §3·§7에 있다.
+> - 표의 나머지 계수(초기 국고·PP·안정도, PP 획득, 블랙스완 확률, AI 공격성, 배신 위험, 부채 금리, 붕괴 유예, 현실성 필터, 정보의 안개, 점수 승수, Ironman)는 구현되지 않은 설계안이다.
+
 ### 2.2 4단계 난이도 계수표
 
 | 파라미터 (`DifficultyProfile`) | `CADET` 견습 참모 | `STATESMAN` 국가지도자 (기본) | `IRON` 철혈 | `BLACK_SWAN` 블랙스완 |
