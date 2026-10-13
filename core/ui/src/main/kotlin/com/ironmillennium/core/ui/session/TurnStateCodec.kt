@@ -37,6 +37,8 @@ internal object TurnStateCodec {
                     .put("oilDeficitRatio", finite(s.oilDeficitRatio)).put("steelDeficitRatio", finite(s.steelDeficitRatio))
                     .put("rivalThreat", finite(s.rivalThreat)).put("deterrenceRatio", finite(s.deterrenceRatio))
                     .put("coercionProbability", finite(s.coercionProbability)).put("coercionEvent", s.coercionEvent)
+                    .put("potentialGdp", finite(s.potentialGdp)).put("victories", s.victories).put("defeats", s.defeats)
+                    .put("techTier", s.techTier).put("techsResearched", s.techsResearched)
             )
         }
     }
@@ -60,7 +62,11 @@ internal object TurnStateCodec {
                 oilStockpile = o.getDouble("oilStockpile"), steelStockpile = o.getDouble("steelStockpile"),
                 oilDeficitRatio = o.getDouble("oilDeficitRatio"), steelDeficitRatio = o.getDouble("steelDeficitRatio"),
                 rivalThreat = o.getDouble("rivalThreat"), deterrenceRatio = o.getDouble("deterrenceRatio"),
-                coercionProbability = o.getDouble("coercionProbability"), coercionEvent = o.getString("coercionEvent")
+                coercionProbability = o.getDouble("coercionProbability"), coercionEvent = o.getString("coercionEvent"),
+                // Pre-A6 snapshots have no window baselines (-1, see TurnSnapshot.hasWindowBaseline).
+                potentialGdp = o.optDouble("potentialGdp", -1.0), victories = o.optInt("victories", -1),
+                defeats = o.optInt("defeats", -1), techTier = o.optInt("techTier", -1),
+                techsResearched = o.optInt("techsResearched", -1)
             )
         }
     }

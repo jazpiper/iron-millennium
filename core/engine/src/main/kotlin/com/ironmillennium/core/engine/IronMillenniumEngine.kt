@@ -27,8 +27,9 @@ class IronMillenniumEngine(
     /** Per-term diagnostics of the last [step]; read-only, never persisted. */
     var lastStepBreakdown: StepBreakdown? = null
         private set
+    private val startingTechs: Set<String> = initialTechsFor(state.nationIso)
     private val startingTechGrowthBonus: Double =
-        TechModifierPipeline.aggregateModifiers(initialTechsFor(state.nationIso)).gdpGrowthBonus
+        TechModifierPipeline.aggregateModifiers(startingTechs).gdpGrowthBonus
 
     init {
         if (state.rivalThreatBase <= 0.0) {
@@ -617,7 +618,12 @@ class IronMillenniumEngine(
             rivalThreat = rivalThreat,
             deterrenceRatio = deterrenceRatio,
             coercionProbability = pCoercion,
-            coercionEvent = coercionEvent
+            coercionEvent = coercionEvent,
+            potentialGdp = state.potentialGdp,
+            victories = state.victories,
+            defeats = state.defeats,
+            techTier = state.techTier,
+            techsResearched = (research.completedTechs - startingTechs).size
         )
         history.add(snapshot)
         if (history.size > HISTORY_WINDOW) history.removeAt(0)
@@ -655,12 +661,37 @@ class IronMillenniumEngine(
             iso != state.nationIso && baseline.gdp > state.gdp
         }
 
-    /** Averages over [history], so past T120 it scores the recent window; the official T120 card is frozen by the session. */
+    /**
+     * Within the campaign: the whole run against the start state. Past T120 ("최근 10년 통치 평가"): averages over
+     * [history] and changes since its first snapshot. The official T120 card is frozen by the session.
+     */
     fun getEndingScorecard(): ScorecardResult {
         val avgSupply = if (history.isEmpty()) state.supplyLevel else history.map { it.supplyLevel }.average()
         val deterredShare = if (history.isEmpty()) 1.0 else history.count { it.deterrenceRatio >= 1.0 }.toDouble() / history.size
         val stabilityHistory = if (history.isEmpty()) listOf(state.stability) else history.map { it.stability }
 
+        val base = windowBaseline()
+        if (base != null) {
+            return SimulationFormulas.calculateEndingScorecard(
+                finalGdp = state.gdp,
+                finalPotentialGdp = state.potentialGdp,
+                finalMoney = state.money,
+                initialDebtRatio = base.debt / max(1.0, base.gdp),
+                finalDebtRatio = state.debt / state.gdp,
+                victories = state.victories - base.victories,
+                defeats = state.defeats - base.defeats,
+                avgSupply = avgSupply,
+                deterredShare = deterredShare,
+                stabilityHistory = stabilityHistory,
+                alliesCount = state.alliesCount,
+                avgRelations = state.bilateralRelations,
+                tiersGained = state.techTier - base.techTier,
+                techsResearched = (research.completedTechs - startingTechs).size - base.techsResearched,
+                startTrendRatio = SimulationFormulas.trendRatio(base.gdp, base.potentialGdp),
+                // A5 integration point: repeatable research levels gained since the baseline.
+                repeatableLevels = 0
+            )
+        }
         return SimulationFormulas.calculateEndingScorecard(
             finalGdp = state.gdp,
             finalPotentialGdp = state.potentialGdp,
@@ -678,6 +709,13 @@ class IronMillenniumEngine(
             techsResearched = (research.completedTechs - initialTechsFor(state.nationIso)).size
         )
     }
+
+    /**
+     * The recent-window start past the campaign (null within it): the oldest snapshot carrying baselines, so a
+     * pre-A6 save scores only the turns played since it was loaded until its old snapshots roll out.
+     */
+    private fun windowBaseline(): TurnSnapshot? =
+        if (state.turn - 1 <= HISTORY_WINDOW) null else history.firstOrNull { it.hasWindowBaseline }
 
     companion object {
         /** Snapshots kept in [history] and in saves; equals the campaign length, so T1–120 aggregates are unchanged. */

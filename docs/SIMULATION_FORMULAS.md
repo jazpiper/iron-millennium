@@ -745,6 +745,25 @@ $$S_{tech} = \text{clamp}(50 \cdot (Tier_T - Tier_{start}) + 1 \cdot researched,
 
 등급 기준(900/750/600/450)은 그대로다. 10개국 × 시드 5개 자동 플레이 결과는 S 0%, A 20%(USA·GBR), B 60%, C 20%(RUS·IND)다(`BALANCE_PLAN.md` B5).
 
+#### 연장 통치의 "최근 10년 통치 평가" (EXTENDED_RULE_PLAN A6)
+
+공식 등급은 T120에 한 번 계산해 저장하고 다시 계산하지 않는다. T121부터 `getEndingScorecard()`는 같은 다섯 공식을 엔진 히스토리 창(최근 120턴)에 다시 적용한다. 출발점은 캠페인 시작 대신 창의 첫 스냅숏 $b$(T−119 턴 종료 시점)이다. T1~120에서는 창이 캠페인 시작을 포함하므로 지금까지와 같은 경로로 계산하고 결과도 바이트 단위로 같다.
+
+| 항목 | 캠페인 (T≤120) | 창 (T>120) |
+|---|---|---|
+| 경제 추세비 | $\frac{GDP_T}{Y^{pot}_T} \cdot m$ ($m$ = 시작 배수, 시작 시 1) | $\left(\frac{GDP_T}{Y^{pot}_T} \cdot m\right) / \left(\frac{GDP_b}{Y^{pot}_b} \cdot m\right)$: 창 시작 때의 추세 대비 위치를 1로 본다 |
+| 경제 부채 기준 | 시작 부채비율 | $Debt_b / GDP_b$ |
+| 군사 $V$, $L$ | 누적 승패 | $V_T - V_b$, $L_T - L_b$ (창 밖 승패 제외) |
+| 군사 억지 비율·보급, 안정도 | 히스토리 평균 | 같은 식(히스토리가 곧 창) |
+| 외교 | 현재 동맹·관계 | 같음 |
+| 기술 | $Tier_T - Tier_{start}$, 시작 묶음 밖 연구 수 | $Tier_T - Tier_b$, $researched_T - researched_b$ |
+
+$$S_{tech} = \text{clamp}\left(50 \cdot \Delta Tier + 1 \cdot \Delta researched + \min(100,\ 5 \cdot \Delta level_{rep}),\ 0,\ 150\right)$$
+
+- $\Delta level_{rep}$는 반복 연구(A5)로 창 안에서 올린 레벨 수다. A5가 아직 없어 엔진은 0을 넘긴다(`IronMillenniumEngine.getEndingScorecard`의 `repeatableLevels`). 상한 100은 반복 연구만으로 기술 만점에 닿지 않게 하려는 값이다.
+- 창 기준값은 스냅숏마다 저장한다(`TurnSnapshot.potentialGdp`·`victories`·`defeats`·`techTier`·`techsResearched`). A6 이전 저장에서 불러온 스냅숏은 이 값이 −1이라 기준으로 쓰지 않는다. 기준은 값이 있는 가장 오래된 스냅숏이므로 그런 세이브는 불러온 뒤 플레이한 턴만 평가하다가 120턴이 지나면 정상 창이 된다.
+- 창 평균(안정도·억지·보급)은 120턴, 변화량(GDP 추세·승패·기술)은 119개월 간격이다. 창에서 빠진 턴의 스냅숏은 저장하지 않기 때문이다.
+
 ### 10.6 심각 취약성(Severe Vulnerability) 판정 기준
 
 아래 중 하나라도 충족하면 해당 런은 "문서화된 심각 취약성"을 가진다:

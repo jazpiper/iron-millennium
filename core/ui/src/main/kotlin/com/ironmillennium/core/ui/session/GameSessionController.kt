@@ -105,6 +105,10 @@ class GameSessionController(
     var lastCommitSucceeded: Boolean? = null
         private set
 
+    /** Peak GDP and peace streaks since T1, updated after every engine step. */
+    var reignRecords: ReignRecords = ReignRecords()
+        private set
+
     internal val projects = NationalProjectManager()
     internal val crisis = CrisisDirector(eventRepository, { this.engine.state.gdp }) { this.engine.difficulty }
     private val covert = CovertOpsManager()
@@ -198,6 +202,7 @@ class GameSessionController(
         activePolicy = DefaultPolicy.forEngine(newEngine)
         importsFollowDemand = true
         activeWarTarget = null
+        reignRecords = ReignRecords()
         research.restore(crashProgram = false)
         projects.clear()
         crisis.restore(emptySet(), emptySet())
@@ -254,6 +259,10 @@ class GameSessionController(
         saveAutosave()
         return true
     }
+
+    /** The scorecard's "최근 10년 통치 평가" section; null until a turn past T120 has been played. */
+    fun extendedReign(): ExtendedReign? =
+        if (_sessionState.value.turnsCompleted > CAMPAIGN_TURNS) ExtendedReign(engine.getEndingScorecard(), reignRecords) else null
 
     // ---- Turn flow ----
 
@@ -431,6 +440,7 @@ class GameSessionController(
             engine.state.stability = 0.0
             snapshot = snapshot.copy(stability = 0.0)
         }
+        reignRecords = reignRecords.after(snapshot)
 
         // 3. Phase change (campaign complete at T120, regime collapse in any phase), decided before the commit
         val turnsCompleted = completedTurn
@@ -767,6 +777,7 @@ class GameSessionController(
         activePolicy = extras?.policy ?: DefaultPolicy.BASE
         importsFollowDemand = extras?.importsFollowDemand ?: true
         activeWarTarget = extras?.warTarget
+        reignRecords = extras?.reignRecords ?: ReignRecords.fromHistory(restored.history)
         research.restore(extras?.crashProgramActive ?: false)
         covert.restore(extras?.covertOps.orEmpty())
         pendingOrders = extras?.pendingOrders ?: PlayerOrders()
@@ -832,7 +843,8 @@ class GameSessionController(
                 unOutcomes = lastWorldPhase?.unResolutionOutcomes.orEmpty(),
                 warNotice = warNotice,
                 difficulty = engine.difficulty,
-                eventLastResolved = crisis.lastResolvedTurns
+                eventLastResolved = crisis.lastResolvedTurns,
+                reignRecords = reignRecords
             ),
             cabinet = if (identity.persistCabinet) identity.ministers.values else null
         )

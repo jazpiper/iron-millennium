@@ -277,8 +277,16 @@ data class TurnSnapshot(
     val rivalThreat: Double,
     val deterrenceRatio: Double,
     val coercionProbability: Double,
-    val coercionEvent: String
-)
+    val coercionEvent: String,
+    // Scorecard window baselines past T120 (cumulative values after this turn); -1 when restored from a pre-A6 save.
+    val potentialGdp: Double,
+    val victories: Int,
+    val defeats: Int,
+    val techTier: Int,
+    val techsResearched: Int
+) {
+    val hasWindowBaseline: Boolean get() = techTier >= 0
+}
 
 /**
  * Named per-term diagnostics of one step (signed opinion changes plus related drivers such as fiscalPush);

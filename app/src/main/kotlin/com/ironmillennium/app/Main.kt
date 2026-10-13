@@ -144,9 +144,7 @@ fun runInteractive(controller: GameSessionController, renderer: AnsiBunkerRender
     }
 
     if (controller.sessionState.value.phase == SessionPhase.ENDED) {
-        controller.sessionState.value.finalScorecard?.let {
-            println(renderer.renderScorecard(it, controller.sessionState.value.turnsCompleted, difficulty = controller.engine.difficulty))
-        }
+        scorecardScreen(controller, renderer)?.let(::println)
     }
 }
 
@@ -199,10 +197,17 @@ fun renderCurrentScreen(controller: GameSessionController, renderer: AnsiBunkerR
         WarRoomScreenView.COVERT_OPS -> println(renderer.renderCovertOpsBoard(controller.covertOpsState()))
         WarRoomScreenView.TECH_TREE -> println(renderer.renderTechTree(controller.techTreeState()))
         WarRoomScreenView.SAVE_SLOTS -> println(renderer.renderSaveSlots(controller.listSaveSlots()))
-        WarRoomScreenView.SCORECARD -> controller.sessionState.value.let { session ->
-            session.finalScorecard?.let { println(renderer.renderScorecard(it, session.turnsCompleted, session.phase, controller.engine.difficulty)) }
-        }
+        WarRoomScreenView.SCORECARD -> println(
+            scorecardScreen(controller, renderer) ?: "[*] 공식 통치 평가는 Turn ${GameSessionController.CAMPAIGN_TURNS} 완료 시 확정됩니다."
+        )
     }
+}
+
+/** The frozen official scorecard plus, past T120, the recent-window grade and reign records; null before T120. */
+fun scorecardScreen(controller: GameSessionController, renderer: AnsiBunkerRenderer): String? {
+    val session = controller.sessionState.value
+    val official = session.finalScorecard ?: return null
+    return renderer.renderScorecard(official, session.turnsCompleted, session.phase, controller.engine.difficulty, controller.extendedReign())
 }
 
 fun resolveChoiceId(controller: GameSessionController, key: String): String? {
@@ -398,13 +403,11 @@ fun runHeadlessPlaythrough(
         }
         // The official scorecard is shown once at T120; the run then continues into the extended reign.
         if (session.phase == SessionPhase.CAMPAIGN_COMPLETE && t < maxTurns && maxTurns > GameSessionController.CAMPAIGN_TURNS) {
-            session.finalScorecard?.let { println(renderer.renderScorecard(it, session.turnsCompleted, session.phase, controller.engine.difficulty)) }
+            scorecardScreen(controller, renderer)?.let(::println)
             println("[*] 남은 ${maxTurns - t}턴은 연장 통치로 계속 진행합니다.")
         }
     }
-    controller.sessionState.value.let { s ->
-        s.finalScorecard?.let { println(renderer.renderScorecard(it, s.turnsCompleted, s.phase, controller.engine.difficulty)) }
-    }
+    scorecardScreen(controller, renderer)?.let(::println)
 }
 
 fun handleProjectCommand(controller: GameSessionController, args: String) {
@@ -497,6 +500,7 @@ fun printHelp() {
         save <1-10> <name>- Save game state to manual slot 1..10
         load <0-13>       - Restore game state from save slot (0: autosave, 11-13: act checkpoints)
         saves             - List all save slots and metadata
+        score             - View the official T120 scorecard (+ recent 10-year grade and records past T120)
         s, sign           - Sign & approve monthly briefing
         opt <A|B|C|D>     - Select crisis resolution choice (1-4 also work in the crisis view)
         c <directive>     - Issue natural language presidential directive
