@@ -9,6 +9,7 @@ import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.StepBreakdown
 import com.ironmillennium.core.ui.audio.NoOpAudioEngineService
 import com.ironmillennium.core.ui.model.CrisisChoiceState
+import com.ironmillennium.core.ui.model.TurnClock
 import com.ironmillennium.core.ui.session.DefaultPolicy
 import com.ironmillennium.core.ui.session.GameSessionController
 import kotlin.math.max
@@ -71,7 +72,7 @@ data class RunResult(
     val oilImportShare: Double = 1.0
 )
 
-/** Plays one headless campaign with the same steps as TurnDriver.playthrough and records turns in [from]..[to]. */
+/** Plays one headless campaign with the same steps as TurnDriver.playthrough (continuing past T120) and records turns in [from]..[to]. */
 object BalanceRunner {
 
     fun run(nation: String, seed: Long, from: Int, to: Int, mode: AutoPlayerMode, difficulty: Difficulty = Difficulty.NORMAL): RunResult {
@@ -86,6 +87,8 @@ object BalanceRunner {
             val oilImportShare = max(0.0, oilDemand - start.baseProduction.getOrDefault("oil", 0.0)) / max(1.0, oilDemand)
             val rows = ArrayList<TurnRow>()
             for (t in 1..to) {
+                // Past the T120 scorecard the player keeps ruling (EXTENDED_RULE_PLAN A1); a collapse still ends the run.
+                if (t == TurnClock.CAMPAIGN_TURNS + 1) controller.continueCampaign()
                 if (controller.sessionState.value.isGameOver) break
                 val row = playTurn(controller, t, mode)
                 if (t >= from) rows += row

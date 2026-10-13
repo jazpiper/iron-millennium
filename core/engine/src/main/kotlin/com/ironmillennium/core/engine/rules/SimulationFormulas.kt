@@ -93,6 +93,24 @@ object SimulationConstants {
     const val BUSINESS_CYCLE_WINDOW = 36 // AR(1) summed over this many past months (0.9^36 ≈ 0.02)
     // Pre-GFC shocks scale by U(1 − j, 1 + j) per campaign; dates stay fixed and the GFC keeps its calibrated size.
     const val SHOCK_MAGNITUDE_JITTER = 0.10
+
+    // Extended phase T121+ (EXTENDED_RULE_PLAN.md §3.2 and the extended-macro result block).
+    const val EXTENDED_START_TURN = 121
+    // The rival threat's turn term stops here; afterwards only a regional world war lifts the threat (like the act windows).
+    const val RIVAL_THREAT_GROWTH_LAST_TURN = 120
+    const val RIVAL_THREAT_REGIONAL_WAR_MULT = 1.15
+    // Trend growth decays from baseGrowth toward min(baseGrowth, steady) with this e-folding time (catch-up convergence).
+    const val EXT_TREND_STEADY_ANNUAL = 0.015
+    const val EXT_TREND_CONVERGENCE_TURNS = 240.0
+    // Output-gap pull per year on ln(gdp/potential): tech and project bonuses become level gains, not permanent growth.
+    const val EXT_GAP_CORRECTION_ANNUAL = 1.5
+    // Recession trade loss per unit of monthly drag, the GFC's ratio.
+    const val EXT_RECESSION_TRADE_LOSS_PER_DRAG = SHOCK_GFC_GDP_FRACTION / SHOCK_GFC_MONTHLY
+    val EXT_SHOCKS: Map<ExtendedMacroShocks.Kind, ShockSpec> = mapOf(
+        ExtendedMacroShocks.Kind.GLOBAL_RECESSION to ShockSpec(0.15, 6..12, 0.007..0.014),
+        ExtendedMacroShocks.Kind.NATIONAL_RECESSION to ShockSpec(0.15, 4..9, 0.006..0.012),
+        ExtendedMacroShocks.Kind.COMMODITY to ShockSpec(0.08, 6..12, 0.25..0.50)
+    )
 }
 
 object SimulationFormulas {
@@ -252,16 +270,27 @@ object SimulationFormulas {
         return Pair(newAps, deltaAps)
     }
 
-    /** [base] is the nation's T1 threat (`SimulationState.rivalThreatBase`). */
-    fun calculateRivalThreatIndex(turn: Int, base: Double): Double {
-        var rti = base * (1.0 + SimulationConstants.RIVAL_THREAT_GROWTH * (turn - 1))
+    /** [base] is the nation's T1 threat (`SimulationState.rivalThreatBase`); past T120 the threat no longer grows with the turn. */
+    fun calculateRivalThreatIndex(turn: Int, base: Double, regionalWar: Boolean = false): Double {
+        val growthTurns = min(turn, SimulationConstants.RIVAL_THREAT_GROWTH_LAST_TURN) - 1
+        var rti = base * (1.0 + SimulationConstants.RIVAL_THREAT_GROWTH * growthTurns)
         if (turn in 36..48) {
             rti *= 1.15
         }
         if (turn in 108..115) {
             rti *= 1.20
         }
+        if (turn > SimulationConstants.RIVAL_THREAT_GROWTH_LAST_TURN && regionalWar) {
+            rti *= SimulationConstants.RIVAL_THREAT_REGIONAL_WAR_MULT
+        }
         return rti
+    }
+
+    /** Extended-phase trend growth: baseGrowth converging toward min(baseGrowth, the steady rate) from T121 on. */
+    fun extendedTrendGrowth(baseGrowth: Double, turn: Int): Double {
+        val steady = min(baseGrowth, SimulationConstants.EXT_TREND_STEADY_ANNUAL)
+        val elapsed = max(0, turn - SimulationConstants.EXTENDED_START_TURN)
+        return steady + (baseGrowth - steady) * exp(-elapsed / SimulationConstants.EXT_TREND_CONVERGENCE_TURNS)
     }
 
     fun calculateDeterrenceRatio(

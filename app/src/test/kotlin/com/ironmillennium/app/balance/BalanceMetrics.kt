@@ -1,8 +1,10 @@
 package com.ironmillennium.app.balance
 
 import com.ironmillennium.core.engine.model.Difficulty
+import com.ironmillennium.core.engine.nation.NationMacroeconomicTable
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.sqrt
 
 data class BalanceConfig(
@@ -308,6 +310,160 @@ object BalanceMetrics {
             MetricResult("Nations whose grade differs across seeds", "${split.size} of ${multi.size} ${split.joinToString(",")}", "-", null, info = true)
         )
     }
+
+    // ---- Extended phase T121+ (EXTENDED_RULE_PLAN.md, extended-macro result block) ----
+
+    const val CAMPAIGN_TURNS = 120
+    /** 2000 trend growth at or above this marks a catch-up economy (KOR, CHN, IND, RUS); the rest are mature. */
+    const val CATCH_UP_TREND = 0.04
+    /** Calm months rest near OPINION_NEUTRAL 69 (research level gains lift it a little); the top is Act 1's, below 45 is a slow bleed. */
+    val EXT_STABILITY_TARGET = 45.0..75.0
+    val EXT_RECESSION_MEAN_TARGET = 1.0..2.0
+    /** Every nation stays at or below the max; mature nations also reach the min (catch-up trends rarely dip below zero). */
+    val EXT_RECESSION_NATION_TARGET = 0.5..3.0
+    val EXT_MATURE_GROWTH_TARGET = 0.015..0.030
+    val EXT_CATCH_UP_GROWTH_TARGET = 0.030..0.060
+    /** Decades (from 2010) in which catch-up nations must still grow 3-6%. */
+    const val CATCH_UP_DECADES = 2
+    /** Runaway guard: every nation's median growth in every decade stays inside this band (CHN may start near 8%). */
+    val EXT_NATION_GROWTH_BAND = 0.0..0.080
+
+    fun isCatchUp(nation: String): Boolean = NationMacroeconomicTable.getBaseline(nation).baseGrowth >= CATCH_UP_TREND
+
+    /** Runs cut to the campaign (T1-120), so the section 3 metrics read the same rows whatever balance.to is. */
+    fun campaignRuns(runs: List<RunResult>): List<RunResult> = runs.map { r -> r.copy(rows = r.rows.filter { it.turn <= CAMPAIGN_TURNS }) }
+
+    private fun extendedRows(run: RunResult) = run.rows.filter { it.turn > CAMPAIGN_TURNS }
+
+    /** Decade index from 2010 (0 = 2010s) for every full extended decade in the run, mapped to its calendar-year growth. */
+    fun extendedDecades(run: RunResult): Map<Int, Map<Int, Double>> =
+        annualGrowth(run.copy(rows = extendedRows(run))).entries.groupBy { (it.key - 2010) / 10 }
+            .filterValues { it.size == 10 }
+            .mapValues { (_, years) -> years.associate { it.key to it.value } }
+
+    private fun decadeLabel(decade: Int) = "${2010 + 10 * decade}s"
+
+    fun evaluateExtended(runs: List<RunResult>, mode: AutoPlayerMode = AutoPlayerMode.AUTO, difficulty: Difficulty = Difficulty.NORMAL): List<MetricResult> {
+        val out = ArrayList<MetricResult>()
+        val ext = runs.map { it.copy(rows = extendedRows(it)) }.filter { it.rows.isNotEmpty() }
+        if (ext.isEmpty()) return listOf(MetricResult("Extended phase (T121+)", "n/a", "balance.to > $CAMPAIGN_TURNS", null))
+        val nations = ext.map { it.nation }.distinct()
+
+        val collapsed = ext.filter { r -> r.rows.any { it.stability <= 0.0 } }
+        val collapseText = "${collapsed.size} of ${ext.size}" + collapsed.joinToString("") { " ${it.nation}/${it.seed}@T${it.rows.first { r -> r.stability <= 0.0 }.turn}" }
+        out += if (mode == AutoPlayerMode.AUTO && difficulty != Difficulty.HARD) MetricResult("Ext: runs with regime collapse", collapseText, "0", collapsed.isEmpty())
+        else MetricResult("Ext: runs with regime collapse", collapseText, "-", null, info = true)
+
+        val decades = ext.associateWith { extendedDecades(it) }
+        val decadeIds = decades.values.flatMap { it.keys }.distinct().sorted()
+        if (decadeIds.isEmpty()) {
+            out += MetricResult("Ext: per-decade metrics", "n/a", "a full decade (balance.to >= 240)", null)
+            return out
+        }
+        val stab = decadeIds.associateWith { d ->
+            median(ext.flatMap { r -> r.rows.filter { (it.year - 2010) / 10 == d && d in decades.getValue(r) }.map { it.stability } })
+        }
+        out += MetricResult(
+            "Ext: median stability per decade", stab.entries.joinToString(" / ") { "${decadeLabel(it.key)} ${f1(it.value)}" },
+            fmtRange(EXT_STABILITY_TARGET) + " each", stab.values.all { it in EXT_STABILITY_TARGET }
+        )
+        val extRows = ext.flatMap { it.rows }
+        val pinned = 100.0 * extRows.count { it.stability >= PINNED_STABILITY } / extRows.size
+        out += MetricResult("Ext: turns with stability >= $PINNED_STABILITY", "${f1(pinned)}%", "<= 5%", pinned <= 5.0)
+
+        // Recession years (calendar growth <= 0) per decade, averaged over a nation's runs and decades.
+        val recessions = nations.associateWith { n ->
+            ext.filter { it.nation == n }.flatMap { r -> decades.getValue(r).values.map { y -> y.values.count { it <= 0.0 }.toDouble() } }.average()
+        }
+        val pooled = recessions.values.average()
+        out += MetricResult("Ext: recession years per nation-decade (mean)", f1(pooled), "${f1(EXT_RECESSION_MEAN_TARGET.start)}-${f1(EXT_RECESSION_MEAN_TARGET.endInclusive)}", pooled in EXT_RECESSION_MEAN_TARGET)
+        val off = recessions.filter { (n, v) -> v > EXT_RECESSION_NATION_TARGET.endInclusive || (!isCatchUp(n) && v < EXT_RECESSION_NATION_TARGET.start) }
+        out += MetricResult(
+            "Ext: recession years per decade by nation (min / max)",
+            "${f1(recessions.values.min())} (${recessions.minBy { it.value }.key}) / ${f1(recessions.values.max())} (${recessions.maxBy { it.value }.key})" +
+                off.keys.joinToString("") { " off:$it" },
+            "every nation <= ${f1(EXT_RECESSION_NATION_TARGET.endInclusive)}, mature >= ${f1(EXT_RECESSION_NATION_TARGET.start)}", off.isEmpty()
+        )
+
+        fun decadeGrowth(group: List<String>, d: Int): Double? =
+            ext.filter { it.nation in group }.flatMap { r -> decades.getValue(r)[d]?.values.orEmpty() }.takeIf { it.isNotEmpty() }?.let { median(it) }
+        for ((label, target, group) in listOf(
+            Triple("mature", EXT_MATURE_GROWTH_TARGET, nations.filter { !isCatchUp(it) }),
+            Triple("catch-up", EXT_CATCH_UP_GROWTH_TARGET, nations.filter { isCatchUp(it) })
+        )) {
+            if (group.isEmpty()) continue
+            val values = decadeIds.associateWith { decadeGrowth(group, it) }.filterValues { it != null }.mapValues { it.value!! }
+            // Catch-up trends converge by design, so from the 2030s they only need the mature floor.
+            fun bandOf(d: Int) = if (d < CATCH_UP_DECADES) target else EXT_MATURE_GROWTH_TARGET.start..target.endInclusive
+            out += MetricResult(
+                "Ext: median annual growth per decade, $label (${group.joinToString(",")})",
+                values.entries.joinToString(" / ") { "${decadeLabel(it.key)} ${f1(it.value * 100)}%" },
+                "${f1(target.start * 100)}-${f1(target.endInclusive * 100)}% each" +
+                    if (target == EXT_CATCH_UP_GROWTH_TARGET) " (2030s+: ${f1(EXT_MATURE_GROWTH_TARGET.start * 100)}% floor)" else "",
+                values.all { (d, v) -> v in bandOf(d) }
+            )
+        }
+        val nationDecade = nations.flatMap { n -> decadeIds.mapNotNull { d -> decadeGrowth(listOf(n), d)?.let { Triple(n, d, it) } } }
+        val outside = nationDecade.filter { it.third !in EXT_NATION_GROWTH_BAND }
+        out += MetricResult(
+            "Ext: nation-decade median growth (min / max)",
+            "${pctOf(nationDecade.minBy { it.third })} / ${pctOf(nationDecade.maxBy { it.third })}" + outside.joinToString("") { " off:${it.first}@${decadeLabel(it.second)}" },
+            "every nation-decade ${f1(EXT_NATION_GROWTH_BAND.start * 100)}-${f1(EXT_NATION_GROWTH_BAND.endInclusive * 100)}%", outside.isEmpty()
+        )
+
+        out += MetricResult(
+            "Ext: DEFCON distribution (share of turns, 1..5)",
+            (1..5).joinToString(" / ") { level -> "${f1(100.0 * extRows.count { it.defcon == level } / extRows.size)}%" }, "-", null, info = true
+        )
+        val warRuns = ext.filter { aiWars(it).isNotEmpty() }
+        val decadeCount = decades.values.sumOf { it.size }
+        out += MetricResult(
+            "Ext: AI wars against the player",
+            "${ext.sumOf { aiWars(it).size }} wars in ${warRuns.size} of ${ext.size} runs (${f1(ext.sumOf { aiWars(it).size }.toDouble() / max(1, decadeCount))} per run-decade)",
+            "-", null, info = true
+        )
+        return out
+    }
+
+    fun renderExtendedMarkdown(runs: List<RunResult>, metrics: List<MetricResult>): String {
+        val sb = StringBuilder()
+        sb.appendLine()
+        sb.appendLine("## Extended phase (T121+)")
+        sb.appendLine()
+        sb.appendLine("| Metric | Value | Target | Result |")
+        sb.appendLine("|---|---|---|---|")
+        for (m in metrics) sb.appendLine("| ${m.name} | ${m.value} | ${m.target} | ${if (m.info) "info" else m.pass?.let { if (it) "PASS" else "FAIL" } ?: "n/a"} |")
+        val judged = metrics.filter { it.pass != null }
+        sb.appendLine()
+        sb.appendLine("${judged.count { it.pass == true }} of ${judged.size} judged extended metrics pass.")
+        sb.appendLine()
+        sb.appendLine("| Nation | Group | Median stab | Min stab | Recession yrs/decade | Growth by decade | GDP last/T120 | Last debt/GDP | Last money/GDP | Last inflation | Last U - natural | Coercions |")
+        sb.appendLine("|---|---|---|---|---|---|---|---|---|---|---|---|")
+        for ((nation, group) in runs.groupBy { it.nation }) {
+            val ext = group.map { it.copy(rows = extendedRows(it)) }.filter { it.rows.isNotEmpty() }
+            if (ext.isEmpty()) continue
+            val decades = ext.map { extendedDecades(it) }
+            val ids = decades.flatMap { it.keys }.distinct().sorted()
+            val t120 = group.associateWith { r -> r.rows.lastOrNull { it.turn == CAMPAIGN_TURNS }?.gdp }
+            val lasts = ext.map { it.rows.last() }
+            sb.appendLine(
+                "| $nation | ${if (isCatchUp(nation)) "catch-up" else "mature"} " +
+                    "| ${f1(median(ext.flatMap { r -> r.rows.map { it.stability } }))} " +
+                    "| ${f1(ext.minOf { r -> r.rows.minOf { it.stability } })} " +
+                    "| ${if (ids.isEmpty()) "-" else f1(decades.flatMap { d -> d.values.map { y -> y.values.count { it <= 0.0 }.toDouble() } }.average())} " +
+                    "| ${ids.joinToString(" / ") { d -> "${f1(median(decades.flatMap { it[d]?.values.orEmpty() }) * 100)}%" }} " +
+                    "| ${group.mapNotNull { r -> t120[r]?.let { r.rows.last().gdp / it } }.takeIf { it.isNotEmpty() }?.let { "${f1(median(it))}x" } ?: "-"} " +
+                    "| ${f1(median(lasts.map { it.debtRatio }) * 100)}% " +
+                    "| ${f1(median(lasts.map { it.moneyBillions * 1e9 / it.gdp }) * 100)}% " +
+                    "| ${f1(median(lasts.map { it.inflation }) * 100)}% " +
+                    "| ${signed(median(lasts.map { it.unemployment - it.naturalUnemployment }))}pp " +
+                    "| ${ext.sumOf { r -> r.rows.count { it.coercion.isNotEmpty() } }} |"
+            )
+        }
+        return sb.toString()
+    }
+
+    private fun pctOf(t: Triple<String, Int, Double>) = "${f1(t.third * 100)}% (${t.first} ${decadeLabel(t.second)})"
 
     fun renderMarkdown(config: BalanceConfig, runs: List<RunResult>, metrics: List<MetricResult>): String {
         val sb = StringBuilder()
