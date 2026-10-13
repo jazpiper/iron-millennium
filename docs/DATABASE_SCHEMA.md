@@ -46,7 +46,7 @@ erDiagram
     SAVE_GAMES {
         INTEGER slot_id PK "슬롯 ID (0: 자동저장, 1~10: 수동저장, 11~13: 막 체크포인트 읽기 전용)"
         TEXT save_name "세이브 이름"
-        INTEGER current_year "현재 연도 (2000~2009)"
+        INTEGER current_year "현재 연도 (2000~, v4부터 상한 없음)"
         INTEGER current_month "현재 월 (1~12)"
         INTEGER current_turn "누적 턴 번호 (1~120)"
         TEXT player_nation_id "플레이어 국가 코드 (예: KOR)"
@@ -62,7 +62,7 @@ erDiagram
         TEXT screenshot_path "세이브 시점 썸네일 경로"
         TEXT world_state_json "세계 AI 상태 JSON (nullable, v2)"
         TEXT resolved_event_ids_json "처리 완료 이벤트 ID 배열 JSON (nullable, v2)"
-        TEXT session_extras_json "정책/연구/비밀작전·게임오버 플래그·엔진 턴 히스토리·현재 턴 위기 ID와 선택·대기 중 지시·마지막 월드 단계 등 세션 부가 상태 JSON (nullable, v2, 스키마 버전은 v3 그대로)"
+        TEXT session_extras_json "정책/연구/비밀작전·세션 단계(phase)와 고정 공식 점수·엔진 턴 히스토리·현재 턴 위기 ID와 선택·대기 중 지시·마지막 월드 단계 등 세션 부가 상태 JSON (nullable, v2 컬럼, §7.4)"
     }
 
     NATION_STATES {
@@ -179,7 +179,7 @@ CREATE TABLE IF NOT EXISTS save_games (
     resolved_event_ids_json TEXT,    -- v2: 처리 완료 이벤트 ID 배열 (nullable)
     session_extras_json TEXT,        -- v2: 정책/연구/비밀작전 등 세션 부가 상태 (nullable)
     CONSTRAINT check_slot_id CHECK (slot_id >= 0 AND slot_id <= 13),
-    CONSTRAINT check_year CHECK (current_year >= 2000 AND current_year <= 2009),
+    CONSTRAINT check_year CHECK (current_year >= 2000), -- v4: 2009 상한 제거 (§7.4)
     CONSTRAINT check_month CHECK (current_month >= 1 AND current_month <= 12)
 );
 
@@ -324,7 +324,7 @@ import androidx.room.PrimaryKey
  *
  * @property slotId 0: 자동 저장(Autosave), 1~10: 수동 세이브 슬롯, 11~13: 막 체크포인트(턴 37/73/105 도달 시 기록, 읽기 전용)
  * @property saveName 사용자 지정 또는 자동 부여된 세이브 명칭
- * @property currentYear 현재 연도 (2000 ~ 2009)
+ * @property currentYear 현재 연도 (2000 ~, 연장 통치는 2010년 이후)
  * @property currentMonth 현재 월 (1 ~ 12)
  * @property currentTurn 누적 턴 (1 ~ 120, 1턴 = 1개월)
  * @property playerNationId 플레이어 국가 식별자 (예: "KOR", "USA")
@@ -405,9 +405,9 @@ data class SaveGameEntity(
 ) {
     init {
         require(slotId in 0..13) { "Slot ID must be between 0 (Autosave) and 13" }
-        require(currentYear in 2000..2009) { "Year must be within 2000..2009" }
+        require(currentYear >= 2000) { "Year must be 2000 or later" }
         require(currentMonth in 1..12) { "Month must be within 1..12" }
-        require(currentTurn in 1..120) { "Turn must be within 1..120" }
+        require(currentTurn >= 1) { "Turn must be 1 or later" }
     }
 }
 ```
@@ -1707,15 +1707,18 @@ JVM/CLI 빌드는 `GameStateRepository`(sqlite-jdbc)가 같은 스키마를 구�
 
 ### 7.4 스키마 버전 (`PRAGMA user_version`)과 Room 마이그레이션
 
-JDBC 저장소는 `PRAGMA user_version`(`SCHEMA_VERSION = 3`)으로 마이그레이션하며 전 과정이 한 트랜잭션이다. `user_version`이 지원 버전보다 크면 `IllegalStateException`으로 열기를 거부한다.
+JDBC 저장소는 `PRAGMA user_version`(`SCHEMA_VERSION = 4`)으로 마이그레이션하며 전 과정이 한 트랜잭션이다. `user_version`이 지원 버전보다 크면 `IllegalStateException`으로 열기를 거부한다.
 
 | user_version | 내용 |
 |---|---|
 | < 1 | 6개 기본 테이블 `CREATE TABLE IF NOT EXISTS` (버전 도입 전 DB에도 멱등) |
 | < 2 | (1) 같은 `(slot_id, turn_number)` 중복 히스토리를 `MAX(history_id)`만 남기고 삭제 (2) `uq_turn_histories_slot_turn` 유니크 인덱스 (3) `ai_content_reports` 테이블과 인덱스 (4) `save_games`에 `world_state_json`/`resolved_event_ids_json`/`session_extras_json` 컬럼(없을 때만 `ALTER TABLE`) |
-| < 3 | `save_games`를 SQLite 테이블 재생성 절차(`save_games_v3` 생성 → 복사 → `DROP` → `RENAME` → `PRAGMA foreign_key_check`)로 다시 만들어 `check_slot_id`를 0..13으로 넓힌다(막 체크포인트 슬롯 11~13). 자식 행 CASCADE 삭제를 막으려고 트랜잭션 밖에서 `foreign_keys`를 잠시 끈다. 마지막에 `user_version = 3` |
+| < 3 | `save_games`를 SQLite 테이블 재생성 절차(`save_games_v3` 생성 → 복사 → `DROP` → `RENAME` → `PRAGMA foreign_key_check`)로 다시 만들어 `check_slot_id`를 0..13으로 넓힌다(막 체크포인트 슬롯 11~13). 자식 행 CASCADE 삭제를 막으려고 트랜잭션 밖에서 `foreign_keys`를 잠시 끈다 |
+| < 4 | 같은 재생성 절차(`save_games_v4`)로 `check_year`를 `current_year >= 2000`으로 바꿔 2009년 상한을 없앤다(연장 통치 T121~, [EXTENDED_RULE_PLAN.md](plans/EXTENDED_RULE_PLAN.md) §4). 모든 컬럼·자식 행·FK를 그대로 두고, `turn_histories`는 연도 CHECK가 없어 다시 만들지 않는다. 마지막에 `user_version = 4` |
 
-Room 빌드는 v2 변경(위 `< 2` 행)을 Room 버전 2 -> 3 마이그레이션으로 옮긴다. `< 3`의 `save_games` 재생성(슬롯 CHECK 0..13)은 아래 샘플에 포함되어 있지 않으며 Room 쪽에 같은 재생성 마이그레이션이 필요하다.
+v4부터 `SaveGameRecord`는 `currentYear >= 2000`, `currentTurn >= 1`만 검사한다(상한 없음). 세션 단계는 스키마가 아니라 `session_extras_json`의 `phase`(`CAMPAIGN`·`CAMPAIGN_COMPLETE`·`EXTENDED`·`ENDED`)와 `officialScorecard`(120턴에 고정한 공식 점수)에 들어간다(extras `version` 3). `phase`가 없는 옛 extras는 `gameOver=true`이고 완료 턴이 120 이상이면 `CAMPAIGN_COMPLETE`, 그보다 이르면 `ENDED`로 읽는다. v3까지는 `current_turn`을 120으로 잘라 저장했으므로, 멈춘 단계를 불러올 때는 국가 상태 행의 엔진 턴(121)을 쓴다.
+
+Room 빌드는 v2 변경(위 `< 2` 행)을 Room 버전 2 -> 3 마이그레이션으로 옮긴다. `< 3`·`< 4`의 `save_games` 재생성(슬롯 CHECK 0..13, 연도 상한 제거)은 아래 샘플에 포함되어 있지 않으며 Room 쪽에 같은 재생성 마이그레이션이 필요하다.
 
 ```kotlin
 val MIGRATION_2_3 = object : Migration(2, 3) {

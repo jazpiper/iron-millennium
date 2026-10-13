@@ -1,6 +1,6 @@
 # 연장 통치 모드 계획 (A안: 120턴 이후 계속 플레이)
 
-작성 2026-10-13 · 상태: 계획 · 선행 조건: [BALANCE_PLAN.md](BALANCE_PLAN.md) B0~B5 완료
+작성 2026-10-13 · 상태: A1 완료(§5.1), A2~A8 계획 · 선행 조건: [BALANCE_PLAN.md](BALANCE_PLAN.md) B0~B5 완료
 
 ## 1. 목표와 범위
 
@@ -89,13 +89,13 @@ CAMPAIGN (T1~120) ──120턴 완료──▶ CAMPAIGN_COMPLETE ──"계속 �
 
 ## 4. 스키마 변경 (승인 필요)
 
-`Schema.kt:88,156`의 CHECK `year ≤ 2009`와 `DatabaseModels.kt:69-71`의 `require`를 풀어야 한다. SQLite는 CHECK를 수정할 수 없으므로 v3→v4 마이그레이션에서 `save_games`·`turn_histories`를 다시 만든다(v3 마이그레이션과 같은 방식). DB 스키마 변경이므로 구현 전에 따로 승인을 받는다.
+`Schema.kt:88,156`의 CHECK `year ≤ 2009`와 `DatabaseModels.kt:69-71`의 `require`를 풀어야 한다. SQLite는 CHECK를 수정할 수 없으므로 v3→v4 마이그레이션에서 `save_games`·`turn_histories`를 다시 만든다(v3 마이그레이션과 같은 방식). DB 스키마 변경이므로 구현 전에 따로 승인을 받는다. → 2026-10-13 승인, A1에서 구현(`turn_histories`에는 연도 CHECK가 없어 `save_games`만 다시 만든다).
 
 ## 5. 작업 단계
 
 | 단계 | 내용 | 주요 파일 | 완료 기준 |
 |---|---|---|---|
-| A1 | 세션 단계, `continue`/`retire`, 클램프·하드코딩 제거, 스키마 v4 | `GameSessionController`, `SaveSlotService`, `DatabaseModels`, `Schema`, `CliArgs`, `Main`, 화면 3종 | T121 저장·로드·재개 왕복 테스트 통과, 기존 v3 저장이 그대로 열림 |
+| A1 (완료, §5.1) | 세션 단계, `continue`/`retire`, 클램프·하드코딩 제거, 스키마 v4 | `GameSessionController`, `SaveSlotService`, `DatabaseModels`, `Schema`, `CliArgs`, `Main`, 화면 3종 | T121 저장·로드·재개 왕복 테스트 통과, 기존 v3 저장이 그대로 열림 |
 | A2 | 기록 상한(§3.4), 만료 조약 정리 | `IronMillenniumEngine`, `TurnStateCodec`, `TurnHistoryDao`, `WorldAiEngine` | T600 헤드리스 진행에서 저장 크기·턴 시간 목표 충족 |
 | A3 | 지도자 승계, 라이벌 위협 상한, `Act.EXTENDED` | `LeaderProfile`, `WorldAiEngine`, `SimulationFormulas`, `DomainModels`, 데이터 파일 | 같은 시드면 승계 결과 동일, 실존 인물 이름이 연장 구간에 나오지 않음 |
 | A4 | 이벤트 재등장, 절차형 위기 30종 | `CrisisDirector`, `data/events/*`, `DATA_SCHEMA.md` | T121~240 동안 위기 없는 턴 비율 ≤ 50% |
@@ -105,6 +105,23 @@ CAMPAIGN (T1~120) ──120턴 완료──▶ CAMPAIGN_COMPLETE ──"계속 �
 | A8 | 문서·테스트 정리 | 아래 §6 | 전체 테스트 통과 |
 
 A1과 A2를 먼저 하고, A3~A7은 서로 독립이라 병렬로 진행할 수 있다.
+
+### 5.1 A1 결과 (2026-10-13 완료)
+
+- **세션 단계:** `SessionPhase`(`CAMPAIGN`·`CAMPAIGN_COMPLETE`·`EXTENDED`·`ENDED`)가 `gameOver`를 대신한다. `SessionState.isGameOver`는 "턴을 진행할 수 없는 단계"를 뜻하는 계산 속성으로만 남겼다. 공식 점수는 `CAMPAIGN_COMPLETE`(또는 붕괴) 때 한 번 계산해 extras `officialScorecard`에 저장하고 다시 계산하지 않는다. `GameSessionController.continueCampaign()`/`retire()`가 단계를 바꾸고 자동 저장에 기록한다. `MAX_TURNS`는 `CAMPAIGN_TURNS = 120`(`TurnClock.CAMPAIGN_TURNS`)으로 바꿨다.
+- **클램프·하드코딩:** 저장 연도·턴 클램프, 자동 저장 이름의 2009 상한, `SaveGameRecord`의 상한 검사를 지웠다. 화면 턴 표기는 `TurnClock.turnLabel`(`Turn n/120` → `연장 N년차 (Turn n)`)로 모았다. `AiBriefingCoordinator`의 선행 생성 중단은 `CAMPAIGN` 단계의 120턴에만 걸린다.
+- **스키마 v4:** `save_games`를 다시 만들어 `check_year`를 `current_year >= 2000`으로 바꿨다. v3 재생성과 같은 함수(`Schema.rebuildSaveGames`)를 쓰고 한 트랜잭션 안에서 끝난다. 옛 코드로 만든 실제 v3 파일(`core/ui/src/test/resources/fixtures/v3_legacy_saves.db`)로 마이그레이션과 단계 판정(T120 완료 → `CAMPAIGN_COMPLETE`, T6 붕괴 → `ENDED`)을 검사한다.
+- **CLI:** 결과 보고서에서 `continue`/`retire`를 받는다. `--turns` 상한은 600이고, 120보다 큰 값만 결과 보고서 뒤에 자동으로 계속 통치한다(기본 `--playthrough`는 지금처럼 결과 보고서에서 멈춤). `--resume`으로 `CAMPAIGN_COMPLETE` 세이브를 열면 결과 보고서와 선택지가 나온다.
+- **연장 구간 동작:** 지금 규칙 그대로 계속 진행한다. 지도자는 2009년 인물이 남고(`LeaderProfile` 클램프), 막은 Act 4에 머물며 날짜 이벤트는 더 나오지 않는다. 이 부분은 A3~A7 몫이다.
+- **검증:** 전체 테스트 596개 통과. `:app:balanceReport` 요약과 50개 실행 CSV가 변경 전과 바이트 단위로 같다(T1~120 밸런스 불변). KOR 헤드리스(시드 무작위, JVM 기동 포함) 기준선은 아래와 같다. A2의 비교 기준으로 쓴다.
+
+| 턴 | 실행 시간 | DB 파일 | 슬롯 0 extras | 슬롯 0 world | 슬롯 0 `turn_histories` |
+|---|---|---|---|---|---|
+| T120 | 3.4초 | 1.53MB | 111KB | 40KB | 120행, 56KB |
+| T240 | 2.3초 | 1.87MB | 216KB | 40KB | 240행, 125KB |
+| T360 | 3.5초 | 2.20MB | 321KB | 40KB | 360행, 199KB |
+
+extras는 턴당 약 0.9KB(`engineHistory`), 히스토리 행은 누적 플래그 때문에 행당 크기가 점점 커진다. §3.4의 상한이 이 두 가지를 겨냥한다.
 
 ## 6. 테스트
 
