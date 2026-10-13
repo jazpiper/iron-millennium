@@ -706,6 +706,12 @@ $RTI_0$은 국가마다 다르다(BALANCE_PLAN B4). 엔진을 만들 때 그 나
 
 **연장 구간 상한(EXTENDED_RULE_PLAN §3.2).** 턴 항은 T120 값($1 + 0.008 \times 119 = 1.952$)에서 멈춘다. T121부터는 플레이어 지역에 지역 세계대전(`regionalWar`, NPC 3개국 이상 전쟁)이 있는 달에만 ×1.15가 붙는다. 이 조건은 T1~120에는 쓰지 않는다. 상한이 없을 때는 전투력이 T180 이후 멈춘 채 위협만 자라 T450 무렵부터 억지 비율이 1 아래로 내려가고 강압 이벤트가 이어졌다.
 
+**연장 구간 경제 가중치(EXTENDED_RULE_PLAN §5.9).** 멈춘 위협에 라이벌 경제 가중치 $W$를 곱한다(지역 세계대전 ×1.15는 그 위에 곱한다).
+
+$$W_t = \text{clamp}\left(\left(\frac{I_R(t)}{I_P(t)} \cdot \frac{Y^{pot}_t}{GDP_t}\right)^{3},\ 1,\ 2.2\right),\qquad I_X(t) = \prod_{s=121}^{t-1}\left(1 + \frac{g^{ext}_X(s)}{12}\right)$$
+
+$g^{ext}_X$는 §2.4의 연장 추세 성장(`extendedTrendGrowth`)이고 $R$은 월드 결합이 고른 현재 라이벌(`WorldState.rivalOf`), $P$는 플레이어다. T121에 잠재 GDP를 실제 GDP로 맞추므로 $I_P \cdot GDP_t / Y^{pot}_t$는 T120 이후 플레이어의 실제 GDP 성장이다. 즉 괄호 안은 "T120 이후 라이벌 추세 성장 / 플레이어 실제 성장"이다. 라이벌이 없거나(BRA, 엔진 단독 실행) T121 이하이면 $W=1$이다. 하한 1은 라이벌보다 빨리 크는 나라(CHN·RUS)의 위협을 지금 값 아래로 내리지 않아 과잉 억지의 안보 딜레마 표류를 늘리지 않으려는 것이다. 지수 3과 상한 2.2는 하네스로 맞췄다(탄력 2·상한 1.6에서는 억지 비율이 1.1 아래로 내려가지 않아 강압이 0건이었다). 라이벌 GDP로 `WorldState.gdp`를 쓰지 않은 이유: NPC GDP는 2000년대 역사 성장률(CHN 9.5%)로 끝없이 자라 비율이 유계가 아니다.
+
 단위는 §4.2 $CP$와 동일하다 (T1 기준 모든 국가 $D \approx 1/0.9 \approx 1.11$, 동맹 우산 제외).
 
 ### 10.2 억지 비율 (Deterrence Ratio)
@@ -771,7 +777,7 @@ $$S_{tech} = \text{clamp}(50 \cdot (Tier_T - Tier_{start}) + 1 \cdot researched,
 
 | 항목 | 캠페인 (T≤120) | 창 (T>120) |
 |---|---|---|
-| 경제 추세비 | $\frac{GDP_T}{Y^{pot}_T} \cdot m$ ($m$ = 시작 배수, 시작 시 1) | $\left(\frac{GDP_T}{Y^{pot}_T} \cdot m\right) / \left(\frac{GDP_b}{Y^{pot}_b} \cdot m\right)$: 창 시작 때의 추세 대비 위치를 1로 본다 |
+| 경제 추세비 | $\frac{GDP_T}{Y^{pot}_T} \cdot m$ ($m$ = 시작 배수, 시작 시 1) | $\left(\frac{GDP_T}{Y^{pot}_T} \cdot m\right) / \left(\frac{GDP_b}{Y^{pot}_b} \cdot m\right)$: 창 시작 때의 추세 대비 위치를 1로 본다. 창 시작 스냅숏이 T121 이전(T241 이전에 끝나는 창)이면 분모를 1로 둔다. T121에 잠재 GDP를 실제 GDP로 다시 맞추므로 리셋 직후의 위치가 1이기 때문이다 |
 | 경제 부채 기준 | 시작 부채비율 | $Debt_b / GDP_b$ |
 | 군사 $V$, $L$ | 누적 승패 | $V_T - V_b$, $L_T - L_b$ (창 밖 승패 제외) |
 | 군사 억지 비율·보급, 안정도 | 히스토리 평균 | 같은 식(히스토리가 곧 창) |
