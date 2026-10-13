@@ -379,7 +379,8 @@ $$Stability_t = \text{clamp}(Stability_{t-1} + \Delta Stability_t, 0, 100)$$
   | 일당제 `ONE_PARTY` | 0.5 | 0.10 | 안정도 < 30 |
   | 군정 `MILITARY` | 0.4 | 0.12 | 안정도 < 35 (역쿠데타) |
 
-  여론 반영이 약하면 안정도가 여론을 천천히 따라가고, 야당 압력의 안정도 평형점 효과는 $0.05 \cdot Opp / (0.25 m)$로 커진다. 감쇠가 빠르면 같은 유입의 누적값은 작아진다. 권력 투쟁 플래그(`SimulationState.powerStruggleRisk`)는 이벤트 트리거 `state_power_struggle`로 노출만 하고, 이벤트 자체는 P4에서 붙인다.
+  여론 반영이 약하면 안정도가 여론을 천천히 따라가고, 야당 압력의 안정도 평형점 효과는 $0.05 \cdot Opp / (0.25 m)$로 커진다. 감쇠가 빠르면 같은 유입의 누적값은 작아진다. 권력 투쟁 플래그(`SimulationState.powerStruggleRisk`)는 이벤트 트리거 `state_power_struggle`로 노출한다. 연장 구간에서는 이 플래그가 권력 투쟁 위기(`event_proc_pol_power_struggle`)와 임기 말 권력 투쟁 승계를 연다(POLITICS_PLAN §5.3).
+  위기 선택의 야당 압력 비용(+)은 정부 성향과 같은 쪽 선택이면 ×0.7, 반대쪽이면 ×1.3이다. 선택의 쪽은 군 준비태세 부호, 없으면 정치력 부호로 정한다(+ 강경, − 온건). 정부 성향은 이념값 0.6 이상이 강경, 0.4 이하가 온건이고 그 사이는 배율이 없다.
 
 ---
 

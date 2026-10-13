@@ -31,7 +31,7 @@ object PlayerSuccessionNotice {
         return when (s.kind) {
             PlayerSuccessionKind.RE_ELECTED -> "- ${electionName(nation)}: 현직 $old 재선. $vote"
             PlayerSuccessionKind.RULING_SUCCESSOR ->
-                "- ${electionName(nation)}: 여당 후보 $new 당선, $old 퇴임. $vote 정부 성향 ${lean(s.next.ideology)}을(를) 이어갑니다. $HONEYMOON"
+                "- ${electionName(nation)}: 여당 후보 $new 당선, $old 퇴임. $vote ${if (lean(s.previous.ideology) == lean(s.next.ideology)) "정부 성향(${lean(s.next.ideology)})은 그대로입니다." else shift} $HONEYMOON"
             PlayerSuccessionKind.OPPOSITION_WIN -> "- ${electionName(nation)}: 야당 후보 $new 당선, 정권 교체. $vote $shift $HONEYMOON"
             PlayerSuccessionKind.RECONFIRMED -> "- 지도부 재신임: $old 연임."
             PlayerSuccessionKind.DESIGNATED_SUCCESSOR -> "- 지명 후계자 승계: $old → $new. $shift $HONEYMOON"
