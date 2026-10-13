@@ -867,6 +867,7 @@ TPS는 모두 **추정치 — 실기기 벤치마크로 확정 필요**이다. G
 * [x] **선행 생성 큐**: 단일 분기(세션 기준)·generation 무효화·`InferenceScheduler` 단일 소유자(FOREGROUND가 SPECULATIVE 선점). 히트 즉시, 미스 템플릿 폴백. 자유 명령은 TTFT ≤ 3초 + 160토큰 캡 + 12초 소프트 캡(초과 시 보류).
 * [x] **메모리 및 발열 거버넌스**: 백그라운드 언로드(`TRIM_MEMORY_UI_HIDDEN/BACKGROUND`), 로드 전 `availMem`/`lowMemory` 점검, 4단계 발열 스케일링(히스테리시스 60초, 재로드 5분 1회), 비상 시 Tier 3 Room DB 전환.
 * [x] **모델 전달**: Play 에셋 팩(fast-follow)으로 전달, 최초 다운로드 외 네트워크 없음(§9).
+* [ ] **백업 제외**: 모델 경로를 자동 백업·기기 간 이전에서 제외(§9.3). Android 앱 모듈 생성 시 적용.
 
 ---
 
@@ -896,6 +897,36 @@ install-time 팩은 설치 시 팩 크기의 약 2배 디스크 여유가 필요
 - **fast-follow 전달**을 쓴다. 앱 설치 직후 백그라운드로 받기 시작하며, 스크립트 고정 턴 1~3(PLAYER_EXPERIENCE §1.2)이 다운로드 시간을 덮는다. 완료 전 턴은 Tier 3(Room DB 템플릿)으로 진행하고, 완료 후 다음 턴부터 모델을 로드한다.
 - 다운로드 실패·일시 중단은 Play 에셋 전달이 재개를 처리한다. 사용자가 셀룰러 다운로드를 거부하거나 실패가 계속되면 Tier 3으로 끝까지 플레이할 수 있다.
 
-### 9.3 라이선스
+### 9.3 백업 제외
+
+모델 파일은 Android 자동 백업과 기기 간 이전에서 뺀다. 클라우드 백업은 앱당 25 MB 한도라서 모델이 포함되면 세이브까지 백업되지 않는다. 기기 간 이전은 용량 제한이 없어 2.6 GB를 그대로 복사한다. 모델은 Play가 다시 내려주므로 백업할 이유가 없다. 세이브 DB는 계속 백업 대상으로 둔다.
+
+- 앱이 직접 쓰는 모델 파일(분할 팩 병합 결과 등)은 `files/models/` 아래에만 둔다.
+- Play 에셋 팩 경로는 구현 시 `AssetPackLocation.assetsPath()`로 실제 위치를 확인하고, 앱 데이터 영역 안이면 아래 규칙에 그 경로를 추가한다.
+
+`AndroidManifest.xml`의 `<application>`에 `android:dataExtractionRules="@xml/data_extraction_rules"`(Android 12+)와 `android:fullBackupContent="@xml/backup_rules"`(Android 11 이하)를 지정한다. `android:hasFragileUserData`는 켜지 않는다. 켜면 앱 삭제 시 "데이터 유지"를 고를 수 있어 모델이 남는다.
+
+`res/xml/data_extraction_rules.xml`:
+
+```xml
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="models/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="models/" />
+    </device-transfer>
+</data-extraction-rules>
+```
+
+`res/xml/backup_rules.xml`:
+
+```xml
+<full-backup-content>
+    <exclude domain="file" path="models/" />
+</full-backup-content>
+```
+
+### 9.4 라이선스
 
 Gemma 4와 Qwen2.5는 모두 Apache 2.0이다. 앱 정보 화면에 라이선스 고지(NOTICE)를 포함한다.
