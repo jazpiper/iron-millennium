@@ -223,7 +223,8 @@ object DivergenceTracker {
 
     /**
      * Leadership divergence measuring the fraction of major NPC nations whose ruling leader differs from history.
-     * The player's own nation is excluded when given (§3.2 D_lead counts NPCs only).
+     * The player's own nation is excluded when given (§3.2 D_lead counts NPCs only). Past the 2009 timeline no leader is
+     * historical, so fictional successors do not count as divergence.
      */
     fun calculateLeadershipDivergence(
         turn: Int,
@@ -235,7 +236,7 @@ object DivergenceTracker {
 
         var nonHistoricalCount = 0
         for (nation in npcMajors) {
-            val histLeader = LeaderProfileCatalog.getProfile(nation, turn).name
+            val histLeader = LeaderProfileCatalog.historicalProfile(nation, turn)?.name ?: continue
             val actual = activeLeaders[nation] ?: histLeader
             if (actual != histLeader) {
                 nonHistoricalCount++

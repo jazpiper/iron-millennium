@@ -1,6 +1,7 @@
 package com.ironmillennium.core.engine.world.institution
 
 import com.ironmillennium.core.engine.world.NationId
+import com.ironmillennium.core.engine.world.agent.LeaderProfile
 import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
 import com.ironmillennium.core.engine.world.agent.StrategicGoal
 import kotlin.math.exp
@@ -32,13 +33,14 @@ object InstitutionVoting {
     }
 
     /**
-     * Evaluates a P5 nation's vote on a resolution.
+     * Evaluates a P5 nation's vote on a resolution; [leader] defaults to the historical schedule (extended turns pass the ruler).
      */
     fun evaluateP5Vote(
         p5: NationId,
         resolution: UnResolution,
         turn: Int,
-        relations: Map<Pair<NationId, NationId>, Double>
+        relations: Map<Pair<NationId, NationId>, Double>,
+        leader: LeaderProfile = LeaderProfileCatalog.getProfile(p5, turn)
     ): VoteChoice {
         val target = resolution.target
 
@@ -55,7 +57,6 @@ object InstitutionVoting {
         }
 
         // 3. Contradicts top strategic goal
-        val leader = LeaderProfileCatalog.getProfile(p5, turn)
         val topGoal = leader.goals.firstOrNull()
         if (topGoal != null) {
             if (resolution.type == ResolutionType.USE_OF_FORCE_AUTHORIZATION && topGoal == StrategicGoal.AVOID_WAR) {
@@ -90,7 +91,8 @@ object InstitutionVoting {
         resolution: UnResolution,
         turn: Int,
         relations: Map<Pair<NationId, NationId>, Double>,
-        p5Overrides: Map<NationId, VoteChoice> = emptyMap()
+        p5Overrides: Map<NationId, VoteChoice> = emptyMap(),
+        leaders: Map<NationId, LeaderProfile> = emptyMap()
     ): VoteOutcome {
         val e10Yes = calculateE10YesVotes(resolution.sponsor, relations)
         val e10No = 10 - e10Yes
@@ -102,7 +104,8 @@ object InstitutionVoting {
         var p5Abstain = 0
 
         for (p5 in NationId.P5_NATIONS) {
-            val choice = p5Overrides[p5] ?: evaluateP5Vote(p5, resolution, turn, relations)
+            val choice = p5Overrides[p5]
+                ?: evaluateP5Vote(p5, resolution, turn, relations, leaders[p5] ?: LeaderProfileCatalog.getProfile(p5, turn))
             p5Votes[p5] = choice
             when (choice) {
                 VoteChoice.YES -> p5Yes++

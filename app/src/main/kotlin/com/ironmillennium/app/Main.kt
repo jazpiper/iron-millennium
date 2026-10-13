@@ -377,8 +377,20 @@ fun runHeadlessPlaythrough(
 ) {
     val session = controller.sessionState.value
     println("[*] Launching Automated Grand Strategy Playthrough for ${session.playerNationName} (${session.playerNationId}) (Turns 1..$maxTurns)...")
+    var leaders = controller.worldState.leaders
     driver.playthrough(maxTurns) { t, snap ->
         val session = controller.sessionState.value
+        // Extended-reign successions (fictional leaders); campaign output stays as before.
+        val nextLeaders = controller.worldState.leaders
+        if (snap.turn > GameSessionController.CAMPAIGN_TURNS) {
+            val causes = controller.lastWorldPhase?.worldDigest?.records.orEmpty()
+                .filter { it.actionType == "LEADER_CHANGE" }.associate { it.actor to it.justification }
+            for ((nation, name) in nextLeaders) {
+                if (leaders[nation] == name) continue
+                println("  [지도자] ${TurnClock.dotted(snap.turn)} ${nation.name}: ${leaders[nation]} → $name${causes[nation.name]?.let { " ($it)" }.orEmpty()}")
+            }
+        }
+        leaders = nextLeaders
         if (t % 12 == 0 || t == maxTurns || session.isGameOver) {
             val curTurn = controller.engine.state.turn
             println(String.format(Locale.US, "  %s: Year %s | GDP $%.1fB | Stab %.1f%% | Defcon %d | CP %.0f",

@@ -261,9 +261,13 @@ object LeaderProfileCatalog {
         )
     )
 
+    /** Historical leader at [turn]; null past the 2009 timeline, where rulers come from [LeaderSuccession]. */
+    fun historicalProfile(nation: NationId, turn: Int): LeaderProfile? =
+        PROFILES.firstOrNull { it.nation == nation && turn.coerceAtLeast(1) in it.turnRange }
+
+    /** [historicalProfile], else the nation's last historical leader (the government handed over at T121). */
     fun getProfile(nation: NationId, turn: Int): LeaderProfile {
-        val clampedTurn = turn.coerceIn(1, 120)
-        return PROFILES.firstOrNull { it.nation == nation && clampedTurn in it.turnRange }
+        return historicalProfile(nation, turn)
             ?: PROFILES.lastOrNull { it.nation == nation }
             ?: LeaderProfile(
                 nation = nation,

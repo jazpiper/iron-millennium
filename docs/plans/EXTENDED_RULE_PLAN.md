@@ -1,6 +1,6 @@
 # 연장 통치 모드 계획 (A안: 120턴 이후 계속 플레이)
 
-작성 2026-10-13 · 상태: A1 완료(§5.1), A2 완료(§5.2), A3~A8 계획 · 선행 조건: [BALANCE_PLAN.md](BALANCE_PLAN.md) B0~B5 완료
+작성 2026-10-13 · 상태: A1 완료(§5.1), A2 완료(§5.2), A3 지도자 승계·막 구조 완료(§5.3, 라이벌 위협 상한은 별도), A4~A8 계획 · 선행 조건: [BALANCE_PLAN.md](BALANCE_PLAN.md) B0~B5 완료
 
 ## 1. 목표와 범위
 
@@ -97,7 +97,7 @@ CAMPAIGN (T1~120) ──120턴 완료──▶ CAMPAIGN_COMPLETE ──"계속 �
 |---|---|---|---|
 | A1 (완료, §5.1) | 세션 단계, `continue`/`retire`, 클램프·하드코딩 제거, 스키마 v4 | `GameSessionController`, `SaveSlotService`, `DatabaseModels`, `Schema`, `CliArgs`, `Main`, 화면 3종 | T121 저장·로드·재개 왕복 테스트 통과, 기존 v3 저장이 그대로 열림 |
 | A2 (완료, §5.2) | 기록 상한(§3.4), 만료 조약 정리 | `IronMillenniumEngine`, `TurnStateCodec`, `TurnHistoryDao`, `WorldAiEngine` | T600 헤드리스 진행에서 저장 크기·턴 시간 목표 충족 |
-| A3 | 지도자 승계, 라이벌 위협 상한, `Act.EXTENDED` | `LeaderProfile`, `WorldAiEngine`, `SimulationFormulas`, `DomainModels`, 데이터 파일 | 같은 시드면 승계 결과 동일, 실존 인물 이름이 연장 구간에 나오지 않음 |
+| A3 (지도자·막 완료, §5.3) | 지도자 승계, 라이벌 위협 상한, `Act.EXTENDED` | `LeaderProfile`, `WorldAiEngine`, `SimulationFormulas`, `DomainModels`, 데이터 파일 | 같은 시드면 승계 결과 동일, 실존 인물 이름이 연장 구간에 나오지 않음 |
 | A4 | 이벤트 재등장, 절차형 위기 30종 | `CrisisDirector`, `data/events/*`, `DATA_SCHEMA.md` | T121~240 동안 위기 없는 턴 비율 ≤ 50% |
 | A5 | 반복 연구 | `ResearchManager`, `TechCatalog` | 반복 연구 효과가 상한 안에 머묾 |
 | A6 | 점수 창, 연장 기록 화면 | `IronMillenniumEngine.getEndingScorecard`, `ScorecardRenderer` | 120턴 공식 등급이 연장 후에도 그대로 |
@@ -143,6 +143,33 @@ extras는 턴당 약 0.9KB(`engineHistory`), 히스토리 행은 누적 플래�
 - **저장 크기 목표 충족:** T600 DB는 T120의 1.08배다(목표 2배 이하). T240 이후로는 extras·히스토리가 거의 늘지 않는다. world 상태는 두 버전 모두 약 40KB로 일정하다.
 - **턴 시간 목표 충족:** 턴당 한계 시간은 T1~120 약 6~7ms, T120~600 약 5~6ms, T360~600 약 5ms다. A1은 T120~600이 약 11ms였다(저장마다 커지는 extras 직렬화와 누적 플래그 행 때문).
 - **USA:** T120 1.16초·1.37MB, T240 1.90초·1.45MB(extras 112KB, 240행), T360 2.52초·1.46MB. `--turns=600`은 세 번 모두 T389~419에서 정권 붕괴로 끝났고 DB는 1.46MB였다. A1도 T417에서 붕괴했다(2.22MB). 붕괴 자체는 연장 구간 밸런스 문제로 A2 범위 밖이다. KOR도 A1 측정 중 한 번 T571에서 붕괴했다.
+
+### 5.3 A3 결과: 지도자 승계와 막 구조 (2026-10-13 완료)
+
+라이벌 위협 상한은 다른 작업 갈래가 맡아 이 절에 넣지 않았다.
+
+- **T121 인계:** T120까지는 지금과 같은 역사 일정(§3.5 분기 포함)을 쓴다. T121에 NPC 주요국 9개 정부가 T120 정부와 같은 성향의 가상 인물에게 넘어간다. 인수 표의 "실존 인물 이름이 연장 구간에 나오지 않음"을 지키려고 임기 끝까지 실존 인물을 두지 않았다. 인계받은 지도자는 실제 다음 선거 달력(GBR 2010.05, JPN 2010.06, BRA 2011.01, RUS·FRA 2012.05, CHN 2012.11, USA 2013.01, KOR 2013.02, DEU 2013.09, IND 2014.05)까지 집권한다.
+- **데이터:** `data/leaders/succession.json`에 국가별 체제, 임기(개월)와 변동폭, 연임 한도, 첫 선거 턴, 이념 범위·변동폭, 전략 목표, 가상 이름 16개를 둔다. 파일이 없거나 깨지면 현직이 그대로 남는다(턴 처리는 실패하지 않음).
+- **판정:** 임기가 끝난 턴에 (게임 시드, 국가, 턴)으로 난수를 만들고 안정도와 다른 주요국과의 평균 관계를 넣어 선거·승계를 정한다. 식과 체제별 규칙은 [WORLD_AI_DIPLOMACY_INTEL.md §3.5](../WORLD_AI_DIPLOMACY_INTEL.md) 끝에 적었다. 후임 개성 벡터는 이념값 하나에서 만들고, 이름은 시드로 섞은 순서대로 써서 16명을 다 쓰기 전에는 반복되지 않는다.
+- **저장:** 지도자 이름은 지금처럼 `WorldState.leaders`(국가 → 이름)에 있고, 연장 구간 NPC의 임기 정보(이름, 이념값, 이름 순번, 연임 횟수, 다음 선거 턴)는 새 필드 `WorldState.leaderTerms`에 `leaderTerms` 키로 저장한다. 이 키가 없는 T121 이후 옛 저장은 다음 월드 단계에서 `leaders`의 현직을 기준으로 인계해 임기를 만든다(선거 턴은 달력에서 다음 차례). 캠페인 동안 `leaderTerms`는 비어 있다.
+- **플레이어:** GDD·PLAYER_EXPERIENCE에 연장 구간 플레이어 선거 규칙이 없고, WORLD_AI_DIPLOMACY_INTEL §2.2는 플레이어 국가 지도자 교체를 국내 정치 모듈 몫으로 둔다. 그래서 플레이어는 선거 없이 계속 집권하고, 플레이어 국가의 `leaders` 항목은 손대지 않는다.
+- **다른 판정의 지도자:** T121부터 UN 표결, 거부권 예상, 외교 제안 수락, NPC 전쟁 판정이 모두 집권 중인 가상 지도자의 프로필을 쓴다. `LeaderProfileCatalog.getProfile`의 `coerceIn(1,120)` 고정을 지우고, 역사 일정만 돌려주는 `historicalProfile`(T121부터 null)을 따로 두었다. 연장 구간의 $D_{lead}$는 0이다.
+- **표시:** 교체는 `LEADER_CHANGE` 다이제스트 레코드로 남고 브리핑 [국제 동향]에 `• USA 지도자 교체: 이름 (사유)`로 나온다. 헤드리스 진행은 T121부터 교체마다 `[지도자]` 줄을 찍는다.
+- **막 구조:** `Act.EXTENDED`("Act 5: 대체 역사")를 더했고 T121부터 쓴다. 막 체크포인트(11~13)는 37·73·105턴에만 있어 연장 구간에는 생기지 않는다.
+- **검증:** 전체 테스트 653개 통과. 새 테스트는 데이터 적재와 이름 검사(역사 지도자 이름과 단어 단위로도 겹치지 않음), 캠페인 동안 임기 없음, T121 인계와 플레이어 유지, 임기 달력과 연임 한도, 같은 시드 재현과 다른 시드 차이, T200 코덱 왕복 재현, 임기 없는 옛 T300 저장의 임기 유도, 프로필 범위, 막 전환, 그리고 세션 저장·로드(T200 저장 → T260까지 같은 후임)다. `:app:balanceReport` 요약과 100개 실행 CSV가 변경 전과 바이트 단위로 같다(T1~120 불변). KOR·USA·JPN `--playthrough --mock-llm --turns=360`이 모두 T360까지 진행했고 국가마다 교체가 27~30회 나왔다.
+
+KOR 헤드리스 승계 기록 일부(시드 무작위):
+
+```
+[지도자] 2010.01 USA: 버락 오바마 (Barack Obama) → 다이앤 코벌리 (Diane Coverley)
+[지도자] 2012.05 FRA: 앙투안 브레비에르 (Antoine Breviere) → 마리클레르 보주르 (Marie-Claire Beaujour) (선거로 정권 교체)
+[지도자] 2013.01 USA: 다이앤 코벌리 (Diane Coverley) → 새뮤얼 트렌섬 (Samuel Trentham) (선거로 정권 교체)
+[지도자] 2017.11 CHN: 줘원한 (Zhuo Wenhan) → 위안즈헝 (Yuan Zhiheng) (지명 후계자 승계)
+[지도자] 2018.05 RUS: 바딤 스베틀로프 (Vadim Svetlov) → 마리나 콜체바 (Marina Koltseva) (지명 후계자 승계)
+[지도자] 2021.01 USA: 새뮤얼 트렌섬 (Samuel Trentham) → 조너선 레이크먼 (Jonathan Rakeman) (여당 후보 당선)
+```
+
+- **남은 문제:** NPC 안정도(`WorldState.stability`)는 지금 75로 고정이라 승계 판정에서는 관계 항과 연임 피로만 실제로 움직인다. NPC 안정도를 움직이는 일은 이 단계 범위 밖이다. 가상 이름 풀은 알려진 정치인 이름을 피해 골랐지만 출시 전 사람이 한 번 더 검수해야 한다(§7).
 
 ## 6. 테스트
 

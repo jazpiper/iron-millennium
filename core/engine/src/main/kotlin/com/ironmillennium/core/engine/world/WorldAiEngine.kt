@@ -2,6 +2,8 @@ package com.ironmillennium.core.engine.world
 
 import com.ironmillennium.core.engine.world.agent.LeaderProfile
 import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
+import com.ironmillennium.core.engine.world.agent.LeaderSuccession
+import com.ironmillennium.core.engine.world.agent.LeaderTerm
 import com.ironmillennium.core.engine.world.agent.MajorNationAgent
 import com.ironmillennium.core.engine.world.digest.WorldDigestAssembler
 import com.ironmillennium.core.engine.world.diplomacy.DiplomacyResolver
@@ -127,7 +129,24 @@ object WorldAiEngine {
 
         fun rel(a: NationId, b: NationId): Double = relations[a to b] ?: relations[b to a] ?: 0.0
 
-        val leaders = advanceLeaders(worldState, turn, playerNation)
+        val succession = advanceLeaders(worldState, turn, playerNation, gameSeed)
+        val leaders = succession.leaders
+        fun profileOf(nation: NationId): LeaderProfile = profileFor(nation, leaders, turn, succession.terms)
+        // Campaign votes and acceptance keep the historical schedule; extended turns use the ruling (fictional) leader.
+        val rulingProfiles: Map<NationId, LeaderProfile> =
+            if (turn > LeaderSuccession.CAMPAIGN_TURNS) NationId.MAJOR_NATIONS.associateWith(::profileOf) else emptyMap()
+        for (change in succession.changes) {
+            digestCandidates.add(
+                WorldDigestAssembler.CandidateDigestRecord(
+                    actor = change.nation,
+                    actionType = "LEADER_CHANGE",
+                    justification = change.cause,
+                    magnitude = if (change.cause == LeaderSuccession.HANDOVER_CAUSE) 2 else 3,
+                    leaderName = change.successor,
+                    quoteSeed = profileOf(change.nation).personaSeed
+                )
+            )
+        }
         val liveAnchors = worldState.activeAnchors.filter { !it.isExecuted && !it.isDerailed }
 
         // ----------------------------------------------------------------------
@@ -143,14 +162,14 @@ object WorldAiEngine {
             if (nation == playerNation) continue
 
             val agent = MajorNationAgent(nation)
-            val profile = profileFor(nation, leaders, turn)
+            val profile = profileOf(nation)
             val regGravity = worldState.regionalGravity[nation.region] ?: worldState.globalGravity
             val memory = worldState.memories[nation]
             val pactPartners = worldState.defensePactPartners(nation)
             val msSelf = worldState.militaryStrengths[nation] ?: 0.0
 
             val passing = mutableListOf<ScoredAction>()
-            for (cand in buildCandidatePool(nation, worldState, profile, liveAnchors, relations)) {
+            for (cand in buildCandidatePool(nation, worldState, profile, liveAnchors, relations, rulingProfiles)) {
                 val target = cand.target
                 val r = if (target != null) rel(nation, target) else 0.0
                 val threat = if (target != null) {
@@ -217,7 +236,8 @@ object WorldAiEngine {
                 resolution = UnResolution(id = id, sponsor = sponsor, target = target, turnIntroduced = turn),
                 turn = turn,
                 relations = relations,
-                p5Overrides = overrides
+                p5Overrides = overrides,
+                leaders = rulingProfiles
             )
             unOutcomes.add(outcome)
             if (outcome.passed) applyMutualShock(relations, sponsor, target, UN_PASSED_TARGET_DELTA)
@@ -271,7 +291,8 @@ object WorldAiEngine {
                 bilateralRelation = rel(target, playerNation),
                 netValueV = 0.50,
                 trust = credibility[playerNation] ?: 70.0,
-                turn = turn
+                turn = turn,
+                leader = rulingProfiles[target] ?: LeaderProfileCatalog.getProfile(target, turn)
             )
             val outcome = DiplomacyResolver.evaluateProposal(score, meta.defaultThreshold)
             val accepted = outcome == ProposalOutcome.ACCEPT
@@ -418,7 +439,7 @@ object WorldAiEngine {
         }
 
         // 5b. NPC-vs-NPC wars: armistice, §2.9 war gate, §5.7 call to arms; declarations execute their anchors below
-        val warOutcome = NpcWarResolver.resolve(worldState, relations, playerNation, leaders, liveAnchors)
+        val warOutcome = NpcWarResolver.resolve(worldState, relations, playerNation, ::profileOf, liveAnchors)
         executedActions.addAll(warOutcome.actions)
         digestCandidates.addAll(warOutcome.digest)
 
@@ -535,7 +556,8 @@ object WorldAiEngine {
             globalGravity = updatedGlobalGravity,
             regionalGravity = updatedRegionalGravity,
             lastDigest = digest,
-            leaders = leaders
+            leaders = leaders,
+            leaderTerms = succession.terms
         )
 
         return WorldPhaseResult(
@@ -615,7 +637,8 @@ object WorldAiEngine {
         worldState: WorldState,
         profile: LeaderProfile,
         liveAnchors: List<HistoricalAnchor>,
-        relations: Map<Pair<NationId, NationId>, Double>
+        relations: Map<Pair<NationId, NationId>, Double>,
+        rulingProfiles: Map<NationId, LeaderProfile>
     ): List<CandidateAction> {
         val turn = worldState.turn
         val pool = mutableListOf<CandidateAction>()
@@ -637,7 +660,7 @@ object WorldAiEngine {
                         it.involves(nation) && it.involves(target) && !it.isExpired(turn)
                     }
                     // §5.6: resolutions facing an expected veto are tabled only by prestige-driven leaders (P >= 0.8)
-                    ActionKey.UN_RESOLUTION -> profile.personality.prestige >= 0.8 || !isVetoExpected(nation, target, turn, relations)
+                    ActionKey.UN_RESOLUTION -> profile.personality.prestige >= 0.8 || !isVetoExpected(nation, target, turn, relations, rulingProfiles)
                     // SUSPEND_AID needs an active aid flow, which WorldState does not track: left unconstrained.
                     else -> true
                 }
@@ -666,10 +689,14 @@ object WorldAiEngine {
         sponsor: NationId,
         target: NationId,
         turn: Int,
-        relations: Map<Pair<NationId, NationId>, Double>
+        relations: Map<Pair<NationId, NationId>, Double>,
+        rulingProfiles: Map<NationId, LeaderProfile>
     ): Boolean {
         val probe = UnResolution(id = resolutionId(turn, sponsor, target), sponsor = sponsor, target = target, turnIntroduced = turn)
-        return NationId.P5_NATIONS.any { InstitutionVoting.evaluateP5Vote(it, probe, turn, relations) == VoteChoice.NO }
+        return NationId.P5_NATIONS.any { p5 ->
+            val leader = rulingProfiles[p5] ?: LeaderProfileCatalog.getProfile(p5, turn)
+            InstitutionVoting.evaluateP5Vote(p5, probe, turn, relations, leader) == VoteChoice.NO
+        }
     }
 
     /** R_eq for core pairs = historical baseline + in-game treaty shifts (cap +80, §5.1); copies only on change. */
@@ -692,20 +719,42 @@ object WorldAiEngine {
     }
 
     /**
-     * Carries ruling leaders forward. Scheduled successions apply for authoritarian regimes and for democracies
-     * while G_r >= 0.5 (§3.5); below that the incumbent stays (seeded elections are not modeled yet).
+     * Carries ruling leaders forward. In the campaign, scheduled successions apply for authoritarian regimes and for
+     * democracies while G_r >= 0.5 (§3.5); below that the incumbent stays. From T121 [LeaderSuccession] rolls
+     * seeded elections with fictional successors.
      */
-    private fun advanceLeaders(worldState: WorldState, turn: Int, playerNation: NationId): Map<NationId, String> =
-        NationId.MAJOR_NATIONS.associateWith { nation ->
+    private fun advanceLeaders(worldState: WorldState, turn: Int, playerNation: NationId, gameSeed: Long): LeaderSuccession.Outcome {
+        if (turn > LeaderSuccession.CAMPAIGN_TURNS) {
+            return LeaderSuccession.advance(
+                leaders = worldState.leaders,
+                terms = worldState.leaderTerms,
+                turn = turn,
+                playerNation = playerNation,
+                gameSeed = gameSeed,
+                stability = { worldState.stability[it] },
+                meanRelation = { n -> NationId.MAJOR_NATIONS.filter { it != n }.map { worldState.getRelation(n, it) }.average() }
+            )
+        }
+        val leaders = NationId.MAJOR_NATIONS.associateWith { nation ->
             val historical = LeaderProfileCatalog.getProfile(nation, turn)
             val incumbent = worldState.leaders[nation] ?: return@associateWith historical.name
             if (incumbent == historical.name || nation == playerNation) return@associateWith historical.name
             val regGravity = worldState.regionalGravity[nation.region] ?: worldState.globalGravity
             if (!historical.isDemocracy || regGravity >= 0.5) historical.name else incumbent
         }
+        return LeaderSuccession.Outcome(leaders, worldState.leaderTerms, emptyList())
+    }
 
-    internal fun profileFor(nation: NationId, leaders: Map<NationId, String>, turn: Int): LeaderProfile {
+    internal fun profileFor(
+        nation: NationId,
+        leaders: Map<NationId, String>,
+        turn: Int,
+        terms: Map<NationId, LeaderTerm> = emptyMap()
+    ): LeaderProfile {
         val name = leaders[nation]
+        terms[nation]?.takeIf { it.name == name }?.let { term ->
+            LeaderSuccession.RULES[nation]?.let { return LeaderSuccession.profile(nation, term, it) }
+        }
         return LeaderProfileCatalog.PROFILES.firstOrNull { it.nation == nation && it.name == name }
             ?: LeaderProfileCatalog.getProfile(nation, turn)
     }
