@@ -445,7 +445,9 @@ class IronMillenniumEngine(
         val tradeRatio = tradeBalance / max(1.0, monthlyGdp)
         // Annual-rate terms (docs: "economy.gdp_growth +0.4%"); starting techs are already priced into baseGrowth.
         val researchedTechGrowth = techMods.gdpGrowthBonus - startingTechGrowthBonus
-        val growthBonusMonthly = (state.bonusGrowthAnnual + researchedTechGrowth + researchTick.crowdingOutDrag) / 12.0
+        val regimeDrag = if (state.regimeGrowthDragTurns > 0) SimulationConstants.REGIME_GROWTH_DRAG_ANNUAL else 0.0
+        if (state.regimeGrowthDragTurns > 0) state.regimeGrowthDragTurns--
+        val growthBonusMonthly = (state.bonusGrowthAnnual + researchedTechGrowth + researchTick.crowdingOutDrag - regimeDrag) / 12.0
         val techTiersGained = state.techTier - state.startTechTier
         // The business cycle is a surprise like the shocks (actual growth, not the trend); the synchronized GFC masks it.
         val cycleMonthly = if (gameSeed == null || turn in GFC_TURNS) 0.0 else businessCycleAnnual(gameSeed, state.nationIso, turn) / 12.0

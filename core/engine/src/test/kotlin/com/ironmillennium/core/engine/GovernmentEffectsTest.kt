@@ -95,8 +95,11 @@ class GovernmentEffectsTest {
             TurnEngine(IronMillenniumEngine(SimulationState(government = government)), gameSeed = 42L).also { it.step(calmPolicy) }
         val democracy = relationsAfterStep(Government.DEMOCRACY).worldState
         val military = relationsAfterStep(Government.MILITARY).worldState
-        // FRA is neither KOR's main ally nor its rival, so only the affinity term separates the two runs.
-        assertEquals(-Government.AFFINITY_MONTHLY, military.getRelation(NationId.KOR, NationId.FRA) - democracy.getRelation(NationId.KOR, NationId.FRA), 1e-9)
-        assertEquals(-Government.AFFINITY_MONTHLY, military.getRelation(NationId.FRA, NationId.KOR) - democracy.getRelation(NationId.FRA, NationId.KOR), 1e-9)
+        // FRA is neither KOR's main ally nor its rival, so only the affinity terms separate the two runs; a military KOR also
+        // left its starting democracy (P4 regime-shift term, democratic FRA only).
+        val a = Government.AFFINITY_MONTHLY
+        assertEquals(-2 * a, military.getRelation(NationId.KOR, NationId.FRA) - democracy.getRelation(NationId.KOR, NationId.FRA), 1e-9)
+        assertEquals(-2 * a, military.getRelation(NationId.FRA, NationId.KOR) - democracy.getRelation(NationId.FRA, NationId.KOR), 1e-9)
+        assertEquals(-a, military.getRelation(NationId.KOR, NationId.RUS) - democracy.getRelation(NationId.KOR, NationId.RUS), 1e-9)
     }
 }

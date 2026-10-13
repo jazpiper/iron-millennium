@@ -71,6 +71,11 @@ object SimulationConstants {
     // WORLD_AI §3.5 POWER_STRUGGLE: months of one diplomatic action per month and halved player relation shocks.
     const val POWER_STRUGGLE_TURNS = 3
     const val POWER_STRUGGLE_RELATION_MUL = 0.5
+    // Revolutionary government (POLITICS_PLAN §3.3): growth −1pp a year for 6 months.
+    const val REGIME_GROWTH_DRAG_ANNUAL = 0.01
+    const val REGIME_GROWTH_DRAG_TURNS = 6
+    // Leaving democracy: one-time relation hit with every democratic major (both directions).
+    const val DEMOCRACY_EXIT_RELATION_DELTA = -10.0
     // Opinion war weariness min(cap, 0.5·warMonths): cap 1.5 rests wartime stability near 46 (cap 6 rests it near 1).
     const val WAR_WEARINESS_CAP = 1.5
 

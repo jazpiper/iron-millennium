@@ -83,6 +83,7 @@ object StateSerialization {
             put("opposition", state.opposition)
             put("government", state.government.name)
             put("powerStruggleTurns", state.powerStruggleTurns)
+            if (state.regimeGrowthDragTurns > 0) put("regimeGrowthDragTurns", state.regimeGrowthDragTurns)
             put("riotsCount", state.riotsCount)
             put("corruptionTier", state.corruptionTier)
             put("industrialTier", state.industrialTier)
@@ -223,6 +224,7 @@ object StateSerialization {
             // Pre-P1 saves have none and keep the target's nation default.
             Government.parse(domObj.optString("government"))?.let { target.government = it }
             target.powerStruggleTurns = domObj.optInt("powerStruggleTurns", 0)
+            target.regimeGrowthDragTurns = domObj.optInt("regimeGrowthDragTurns", 0)
             if (domObj.has("riotsCount")) target.riotsCount = domObj.getInt("riotsCount")
             if (domObj.has("corruptionTier")) target.corruptionTier = domObj.getInt("corruptionTier")
             if (domObj.has("industrialTier")) target.industrialTier = domObj.getInt("industrialTier")

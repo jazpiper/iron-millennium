@@ -217,6 +217,20 @@ object LeaderSuccession {
         return PlayerSuccession(kind, term, next, opinion)
     }
 
+    /** A fictional leader taking power outside the term cycle (POLITICS_PLAN §3.3): the next pool name, a fresh term from [turn]. */
+    fun seize(
+        nation: NationId,
+        current: LeaderTerm?,
+        ideology: Double,
+        turn: Int,
+        gameSeed: Long,
+        rules: Map<NationId, SuccessionRule> = RULES
+    ): LeaderTerm? {
+        val rule = rules[nation] ?: return null
+        val generation = (current?.generation ?: -1) + 1
+        return LeaderTerm(nameAt(rule, gameSeed, generation), clamp(rule, ideology), generation, 1, turn + rule.termMonths)
+    }
+
     /** Fictional profile of an extended-reign leader: personality from ideology, goals and regime from the nation's rule. */
     fun profile(nation: NationId, term: LeaderTerm, rule: SuccessionRule): LeaderProfile {
         val x = term.ideology.coerceIn(0.0, 1.0)

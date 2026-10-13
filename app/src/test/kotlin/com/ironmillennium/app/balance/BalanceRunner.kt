@@ -15,6 +15,7 @@ import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.StepBreakdown
 import com.ironmillennium.core.ui.audio.NoOpAudioEngineService
 import com.ironmillennium.core.ui.model.CrisisChoiceState
+import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.model.TurnClock
 import com.ironmillennium.core.ui.session.DefaultPolicy
 import com.ironmillennium.core.ui.session.GameSessionController
@@ -84,7 +85,11 @@ data class RunResult(
     val score: Double,
     val subScores: Map<String, Double>,
     /** Share of the T1 oil demand not covered by domestic production. */
-    val oilImportShare: Double = 1.0
+    val oilImportShare: Double = 1.0,
+    /** Turns on which an extended regime-transition crisis was resolved (POLITICS_PLAN P4). */
+    val regimeCrisisTurns: List<Int> = emptyList(),
+    /** Last completed turn when a collapse ended the session (ENDED); null when the run played to its end. */
+    val collapseEndTurn: Int? = null
 )
 
 /** Plays one headless campaign with the same steps as TurnDriver.playthrough (continuing past T120) and records turns in [from]..[to]. */
@@ -109,8 +114,13 @@ object BalanceRunner {
                 val row = playTurn(controller, t, mode)
                 if (t >= from) rows += row
             }
-            val card = controller.sessionState.value.finalScorecard ?: controller.engine.getEndingScorecard()
-            return RunResult(nation, seed, rows, card.grade.name, card.totalScore, card.subScores, oilImportShare)
+            val session = controller.sessionState.value
+            val card = session.finalScorecard ?: controller.engine.getEndingScorecard()
+            return RunResult(
+                nation, seed, rows, card.grade.name, card.totalScore, card.subScores, oilImportShare,
+                regimeCrisisTurns = controller.reignRecords.governmentChanges.filter { it.cause.regimeCrisis }.map { it.turn },
+                collapseEndTurn = session.turnsCompleted.takeIf { session.phase == SessionPhase.ENDED }
+            )
         } finally {
             controller.close()
             repo.close()

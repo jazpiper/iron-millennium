@@ -10,6 +10,7 @@ import com.ironmillennium.core.database.model.TurnHistoryRecord
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.Difficulty
+import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.model.HistoryGrade
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.ScorecardResult
@@ -26,6 +27,8 @@ import com.ironmillennium.core.engine.world.state.WorldState
 import com.ironmillennium.core.engine.world.state.WorldStateCodec
 import com.ironmillennium.core.ui.model.ActiveCovertOpItem
 import com.ironmillennium.core.ui.model.DefconCalculator
+import com.ironmillennium.core.ui.model.GovernmentChange
+import com.ironmillennium.core.ui.model.GovernmentChangeCause
 import com.ironmillennium.core.ui.model.MinisterProfileState
 import com.ironmillennium.core.ui.model.NationalProjectState
 import com.ironmillennium.core.ui.model.ReignRecords
@@ -78,7 +81,9 @@ data class SessionExtras(
     /** Null in saves written before the records existed; the session rebuilds them from [engineHistory]. */
     val reignRecords: ReignRecords? = null,
     /** Directive budget and diminishing-returns window ([DirectiveLimiter]); empty in older saves. */
-    val directiveUses: List<DirectiveUse> = emptyList()
+    val directiveUses: List<DirectiveUse> = emptyList(),
+    /** The regime-transition crisis awaits its choice (POLITICS_PLAN P4); written only while true. */
+    val regimeCrisisPending: Boolean = false
 )
 
 /** The crisis shown on [turn] and the choice taken (null = still pending); restored only on that same turn. */
@@ -360,6 +365,11 @@ class SaveSlotService(private val repository: GameStateRepository) {
                     .put("peakGdpTurn", r.peakGdpTurn)
                     .put("peaceStreak", r.peaceStreak)
                     .put("longestPeaceStreak", r.longestPeaceStreak)
+                    .put("lowStabilityStreak", r.lowStabilityStreak)
+                    .put("governmentChanges", JSONArray(r.governmentChanges.map { c ->
+                        JSONObject().put("turn", c.turn).put("from", c.from.name).put("to", c.to.name)
+                            .put("cause", c.cause.name).put("leader", c.leader)
+                    }))
             }
             return JSONObject()
                 .put("version", 3)
@@ -393,6 +403,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .put("eventLastResolved", JSONObject(e.eventLastResolved))
                 .put("reignRecords", records ?: JSONObject.NULL)
                 .put("directiveUses", JSONArray(e.directiveUses.map { JSONObject().put("turn", it.turn).put("category", it.category) }))
+                .apply { if (e.regimeCrisisPending) put("regimeCrisisPending", true) }
                 .toString()
         }
 
@@ -489,12 +500,26 @@ class SaveSlotService(private val repository: GameStateRepository) {
                             peakGdp = r.getDouble("peakGdp"),
                             peakGdpTurn = r.getInt("peakGdpTurn"),
                             peaceStreak = r.getInt("peaceStreak"),
-                            longestPeaceStreak = r.getInt("longestPeaceStreak")
+                            longestPeaceStreak = r.getInt("longestPeaceStreak"),
+                            governmentChanges = r.optJSONArray("governmentChanges")?.let { a ->
+                                (0 until a.length()).map { i ->
+                                    val c = a.getJSONObject(i)
+                                    GovernmentChange(
+                                        turn = c.getInt("turn"),
+                                        from = requireNotNull(Government.parse(c.getString("from"))),
+                                        to = requireNotNull(Government.parse(c.getString("to"))),
+                                        cause = requireNotNull(GovernmentChangeCause.parse(c.getString("cause"))),
+                                        leader = c.getString("leader")
+                                    )
+                                }
+                            }.orEmpty(),
+                            lowStabilityStreak = r.optInt("lowStabilityStreak", 0)
                         )
                     },
                     directiveUses = o.optJSONArray("directiveUses")?.let { a ->
                         (0 until a.length()).map { i -> a.getJSONObject(i).let { DirectiveUse(it.getInt("turn"), it.getString("category")) } }
-                    }.orEmpty()
+                    }.orEmpty(),
+                    regimeCrisisPending = o.optBoolean("regimeCrisisPending", false)
                 )
             }.getOrNull()
         }

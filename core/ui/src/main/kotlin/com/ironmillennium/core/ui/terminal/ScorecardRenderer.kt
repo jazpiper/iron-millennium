@@ -4,6 +4,7 @@ import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.HistoryGrade
 import com.ironmillennium.core.engine.model.ScorecardResult
 import com.ironmillennium.core.ui.model.*
+import com.ironmillennium.core.ui.session.RegimeTransition
 import com.ironmillennium.core.ui.terminal.TerminalText.BORDER_LINE
 import com.ironmillennium.core.ui.terminal.TerminalText.boxLine
 import java.util.Locale
@@ -106,6 +107,13 @@ internal class ScorecardRenderer(private val palette: AnsiPalette) {
         }
         val now = if (records.peaceStreak > 0) "현재 ${records.peaceStreak}턴째 평화" else "현재 전쟁 중"
         sb.appendLine(boxLine("  최장 평화: ${records.longestPeaceStreak}턴 · $now"))
+        val capNote = if (records.regimeCrises >= RegimeTransition.MAX_CRISES) ", 다음 붕괴는 종료" else ""
+        sb.appendLine(boxLine("  체제 전환 위기: ${records.regimeCrises}회 (최대 ${RegimeTransition.MAX_CRISES}회$capNote)"))
+        for (change in records.governmentChanges) {
+            sb.appendLine(
+                boxLine("  · T${change.turn} (${TurnClock.dotted(change.turn)}) ${change.cause.labelKo}: ${change.from.labelKo} → ${change.to.labelKo}, ${change.leader}")
+            )
+        }
     }
 
     private fun span(turns: Int): String {

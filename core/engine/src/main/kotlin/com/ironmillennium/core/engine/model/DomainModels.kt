@@ -244,7 +244,9 @@ data class SimulationState(
     var opposition: Double = 0.0,
     var government: Government = Government.DEMOCRACY,
     // Months left of a power struggle (WORLD_AI §3.5): one diplomatic action per month, player relation shocks halved
-    var powerStruggleTurns: Int = 0
+    var powerStruggleTurns: Int = 0,
+    // Months left of the revolutionary government's growth drag (POLITICS_PLAN §3.3, REGIME_GROWTH_DRAG_ANNUAL)
+    var regimeGrowthDragTurns: Int = 0
 ) {
     val politicalPower: Double get() = (stability * 0.8 + publicOpinion * 0.2 + politicalPowerOffset).coerceAtLeast(0.0)
 

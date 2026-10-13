@@ -10,8 +10,10 @@ import com.ironmillennium.core.engine.model.ScorecardResult
 import com.ironmillennium.core.ui.audio.AudioClipId
 import com.ironmillennium.core.ui.audio.AudioEngineService
 import com.ironmillennium.core.ui.audio.MockAudioEngineService
+import com.ironmillennium.core.ui.model.GovernmentChangeCause
 import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.session.GameSessionController
+import com.ironmillennium.core.ui.session.RegimeTransition
 import com.ironmillennium.core.ui.wireframe.CrisisModalPresenter
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -237,5 +239,27 @@ class TurnDriverTest {
         driver.auto(3)
         assertEquals(before, probe.unsuppressed.size)
         assertFalse(probe.suppressPlayback)
+    }
+
+    @Test
+    fun headlessPlaythroughTakesTheFirstRegimeChoiceAndInteractiveAdvanceWaits() {
+        val controller = newController().apply { startSession("KOR", gameSeed = 7L) }
+        val driver = TurnDriver(controller)
+        assertEquals(122, driver.playthrough(122))
+        clearCrisis(controller, driver)
+        // POLITICS_PLAN P4: an extended collapse raises the regime crisis; interactive advances wait for the player.
+        controller.engine.state.stability = 0.0
+        assertTrue(driver.next() is NextResult.Advanced)
+        assertTrue(controller.regimeCrisisPending)
+        assertEquals(NextResult.BlockedByCrisis, driver.next())
+        assertEquals(AutoStopReason.PENDING_CRISIS, driver.auto(3).stopReason)
+
+        // The headless auto-player takes the first listed choice (군부 집권) and plays on.
+        assertEquals(2, driver.playthrough(2))
+        assertEquals(SessionPhase.EXTENDED, controller.sessionState.value.phase)
+        val change = controller.reignRecords.governmentChanges.single()
+        assertEquals(GovernmentChangeCause.MILITARY_TAKEOVER, change.cause)
+        assertEquals(124, change.turn)
+        assertEquals(RegimeTransition.Choice.MILITARY.target(change.from), controller.government)
     }
 }
