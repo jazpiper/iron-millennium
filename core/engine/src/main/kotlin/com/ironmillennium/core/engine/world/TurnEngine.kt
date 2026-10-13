@@ -1,15 +1,20 @@
 package com.ironmillennium.core.engine.world
 
 import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.TurnSnapshot
 import com.ironmillennium.core.engine.model.WarTarget
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.rules.SimulationConstants
+import com.ironmillennium.core.engine.world.agent.LeaderSuccession
 import com.ironmillennium.core.engine.world.agent.MajorNationAgent
+import com.ironmillennium.core.engine.world.agent.PlayerSuccession
+import com.ironmillennium.core.engine.world.agent.PlayerSuccessionKind
 import com.ironmillennium.core.engine.world.diplomacy.Treaty
 import com.ironmillennium.core.engine.world.diplomacy.TreatyType
 import com.ironmillennium.core.engine.world.state.WorldState
+import kotlin.math.abs
 
 /**
  * Result combining single-nation domestic TurnSnapshot and multilateral WorldPhaseResult.
@@ -18,7 +23,9 @@ data class TurnEngineResult(
     val snapshot: TurnSnapshot,
     val worldPhaseResult: WorldPhaseResult,
     /** War the player's rival declared this turn (§2.9 WAR_CRISIS); the caller makes it the active war. */
-    val declaredWar: WarTarget? = null
+    val declaredWar: WarTarget? = null,
+    /** The player's extended term ended this turn (election or succession, POLITICS_PLAN P3). */
+    val playerSuccession: PlayerSuccession? = null
 )
 
 /** Phase 6 entry point; swappable so callers (and tests) can observe a failing world phase. */
@@ -70,14 +77,26 @@ class TurnEngine(
             "World turn ${worldState.turn} != domestic turn ${playerEngine.state.turn}"
         }
 
+        // The player's term ends on the opinion after this month's decisions; the world phase sees the new government.
+        val succession = playerSuccession()
+        val worldIn = succession?.let {
+            worldState.copy(leaders = worldState.leaders + (playerNation to it.next.name), leaderTerms = worldState.leaderTerms + (playerNation to it.next))
+        } ?: worldState
+        val struggling = playerEngine.state.powerStruggleTurns > 0
+
         // Multilateral World AI Simulation Tick (Phase 6), computed on the current state without committing
-        val worldResult = worldPhase.run(worldState, playerOrders, gameSeed, playerNation, playerEngine.state.gdp)
+        val worldResult = worldPhase.run(worldIn, playerOrders, gameSeed, playerNation, playerEngine.state.gdp)
 
         // Domestic Simulation Tick (Phases 1-5 & 7)
-        val snapshot = playerEngine.step(policy, activeWarTarget, gameSeed)
+        val snapshot = playerEngine.step(policy, activeWarTarget, gameSeed, newGovernment = succession?.honeymoon == true)
+        if (struggling) playerEngine.state.powerStruggleTurns -= 1
+        if (succession?.kind == PlayerSuccessionKind.POWER_STRUGGLE) {
+            playerEngine.state.powerStruggleTurns = SimulationConstants.POWER_STRUGGLE_TURNS
+        }
 
+        val worldOut = if (struggling) halvePlayerRelationShocks(worldIn, worldResult.updatedWorldState) else worldResult.updatedWorldState
         val (world, declaredWar) = resolveWarCrisis(
-            applyRivalFeedback(applyDomesticFeedback(applyGovernmentAffinity(worldResult.updatedWorldState)), snapshot, activeWarTarget),
+            applyRivalFeedback(applyDomesticFeedback(applyGovernmentAffinity(worldOut)), snapshot, activeWarTarget),
             snapshot,
             activeWarTarget
         )
@@ -87,20 +106,52 @@ class TurnEngine(
         return TurnEngineResult(
             snapshot = snapshot,
             worldPhaseResult = worldResult,
-            declaredWar = declaredWar
+            declaredWar = declaredWar,
+            playerSuccession = succession
         )
     }
 
+    /** POLITICS_PLAN P3: the player's term due this extended turn, held on its opinion (DEMOCRACY) or stability flag. */
+    private fun playerSuccession(): PlayerSuccession? {
+        val turn = worldState.turn
+        if (turn <= LeaderSuccession.CAMPAIGN_TURNS) return null
+        val term = worldState.leaderTerms[playerNation]?.takeIf { turn >= it.nextElectionTurn } ?: return null
+        val rule = LeaderSuccession.RULES[playerNation] ?: return null
+        val state = playerEngine.state
+        return LeaderSuccession.holdPlayerTerm(
+            rule = rule,
+            term = term,
+            turn = turn,
+            gameSeed = gameSeed,
+            democracy = state.government == Government.DEMOCRACY,
+            opinion = state.publicOpinion,
+            powerStruggle = state.powerStruggleRisk,
+            meanRelation = NationId.MAJOR_NATIONS.filter { it != playerNation }.map { worldState.getRelation(playerNation, it) }.average()
+        )
+    }
+
+    /** WORLD_AI §3.5 POWER_STRUGGLE: this month's world-phase change of every relation with the player counts half. */
+    private fun halvePlayerRelationShocks(before: WorldState, after: WorldState): WorldState {
+        val relations = after.relations.mapValues { (pair, value) ->
+            if (pair.first != playerNation && pair.second != playerNation) value
+            else before.relations[pair]?.let { it + SimulationConstants.POWER_STRUGGLE_RELATION_MUL * (value - it) } ?: value
+        }
+        return after.copy(relations = relations)
+    }
+
     /**
-     * ΔR_ideology of the relation drift (WORLD_AI_DIPLOMACY_INTEL §5.1): the player's government against each major's
-     * starting government, both directions. DEMOCRACY's term is 0, so a democratic player's world is unchanged.
+     * ΔR_ideology of the relation drift (WORLD_AI_DIPLOMACY_INTEL §5.1), both directions: the player's government type
+     * against each major's starting one (0 for DEMOCRACY), plus the leaning term of the two ruling governments (P3).
      */
     private fun applyGovernmentAffinity(world: WorldState): WorldState {
         val own = playerEngine.state.government
+        val ownLeaning = WorldAiEngine.rulingIdeology(world, playerNation)
         var relations = world.relations
         for (other in NationId.MAJOR_NATIONS) {
             if (other == playerNation) continue
-            val delta = own.affinityWith(NationStateFactory.startingGovernment(other.name))
+            val leaning = SimulationConstants.LEANING_AFFINITY_MONTHLY *
+                (1.0 - 2.0 * abs(ownLeaning - WorldAiEngine.rulingIdeology(world, other)))
+            val delta = own.affinityWith(NationStateFactory.startingGovernment(other.name)) + leaning
             if (delta == 0.0) continue
             relations = relations + mapOf(
                 (other to playerNation) to (world.getRelation(other, playerNation) + delta).coerceIn(-100.0, 100.0),

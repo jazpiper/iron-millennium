@@ -63,6 +63,14 @@ object SimulationConstants {
     const val OPPOSITION_KOR_SUMMIT = 15.0
     // New government's honeymoon (POLITICS_PLAN §3.2): one-time relief in the month a scheduled successor takes office.
     const val OPPOSITION_HONEYMOON = 5.0
+    // POLITICS_PLAN P3: crisis opposition costs of a choice on the government's side / the other side.
+    const val OPPOSITION_ALIGNED_MUL = 0.7
+    const val OPPOSITION_OPPOSED_MUL = 1.3
+    // ΔR_leaning per month = coef · (1 − 2|x_player − x_other|); against the 2% drift it moves the resting relation ±2.5.
+    const val LEANING_AFFINITY_MONTHLY = 0.05
+    // WORLD_AI §3.5 POWER_STRUGGLE: months of one diplomatic action per month and halved player relation shocks.
+    const val POWER_STRUGGLE_TURNS = 3
+    const val POWER_STRUGGLE_RELATION_MUL = 0.5
     // Opinion war weariness min(cap, 0.5·warMonths): cap 1.5 rests wartime stability near 46 (cap 6 rests it near 1).
     const val WAR_WEARINESS_CAP = 1.5
 

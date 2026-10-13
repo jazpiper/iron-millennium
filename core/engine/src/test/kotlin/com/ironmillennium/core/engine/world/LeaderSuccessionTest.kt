@@ -89,10 +89,10 @@ class LeaderSuccessionTest {
     }
 
     @Test
-    fun playerTermHoldsNoElectionUntilP3() {
+    fun worldPhaseLeavesThePlayersTermToTurnEngine() {
         val (world, timeline) = run(worldAt(121), 200, seed = 42L)
         val kor = timeline.map { it.getValue(NationId.KOR) }.distinct()
-        assertEquals(1, kor.size, "the player's fictional leader stays through KOR's 2013.02 election date: $kor")
+        assertEquals(1, kor.size, "the world phase alone never holds the player's 2013.02 election: $kor")
         assertEquals(0, world.leaderTerms.getValue(NationId.KOR).generation)
     }
 

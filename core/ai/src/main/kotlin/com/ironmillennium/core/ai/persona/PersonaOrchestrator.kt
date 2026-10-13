@@ -15,7 +15,9 @@ data class PersonaMetrics(
     val stability: Double = 70.0,
     val publicOpinion: Double = 60.0,
     val hasDisaster: Boolean = false,
-    val techFocusActive: Boolean = false
+    val techFocusActive: Boolean = false,
+    /** Ruling government's leaning, 0 dovish .. 1 hawkish (POLITICS_PLAN P3); 0.5 leaves the weights as before. */
+    val governmentIdeology: Double = 0.5
 )
 
 /**
@@ -47,6 +49,9 @@ data class PersonaWeights(
  */
 object PersonaOrchestrator {
 
+    /** Hawk/Dove weight shift at a fully hawkish (+) or dovish (−) government. */
+    const val LEANING_TONE = 15.0
+
     /**
      * Computes multi-factor dynamic weights and determines the winning persona.
      */
@@ -76,10 +81,12 @@ object PersonaOrchestrator {
 
         val warMultiplier = if (metrics.isAtWar) 1.0 else 0.0
         val defconInverted = (5 - defcon).coerceIn(0, 4)
+        // A hawkish government tilts the cabinet tone toward the Hawk, a dovish one toward the Dove (±LEANING_TONE).
+        val leaning = (metrics.governmentIdeology.coerceIn(0.0, 1.0) - 0.5) * 2.0 * LEANING_TONE
 
         // Continuous Dynamic Weighting Formulas (spec §3.1: DEFCON 3 or higher alert favours the Hawk):
         val hawkWeight = 10.0 + (defconInverted * 12.0) + (if (defcon <= 3) 30.0 else 0.0) +
-                (tension * 0.50) + (warMultiplier * 50.0)
+                (tension * 0.50) + (warMultiplier * 50.0) + leaning
 
         val cynicWeight = 25.0 + (debtStress * 0.50) +
                 ((50.0 - abs(stability - 50.0)).coerceAtLeast(0.0) * 0.40) -
@@ -88,7 +95,7 @@ object PersonaOrchestrator {
         val doveWeight = 20.0 +
                 ((100.0 - tension) * 0.35) +
                 (stability * 0.15) -
-                (warMultiplier * 50.0)
+                (warMultiplier * 50.0) - leaning
 
         val bureaucratWeight = 15.0 +
                 (if (stability < 35.0) 40.0 else 0.0) +

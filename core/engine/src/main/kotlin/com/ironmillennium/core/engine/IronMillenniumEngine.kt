@@ -84,11 +84,13 @@ class IronMillenniumEngine(
     /**
      * [gameSeed]: sessions pass their game seed so coercion dice, the business cycle and shock magnitudes differ per
      * campaign; engine-only runs (null) roll coercion on the fixed seed and have no cycle or shock jitter.
+     * [newGovernment]: an extended election or succession seated a new government this month (honeymoon, POLITICS_PLAN P3).
      */
     fun step(
         policy: PolicyControls,
         activeWarTarget: WarTarget? = null,
-        gameSeed: Long? = null
+        gameSeed: Long? = null,
+        newGovernment: Boolean = false
     ): TurnSnapshot {
         val turn = state.turn
         val year = 2000 + (turn - 1) / 12
@@ -571,9 +573,9 @@ class IronMillenniumEngine(
 
         state.opposition = state.opposition * (1.0 - state.government.oppositionDecay) +
             (if (state.isAtWar) SimulationConstants.OPPOSITION_WAR_INFLOW else 0.0)
-        // POLITICS_PLAN §3.2: a scheduled campaign change of government opens with a one-time honeymoon.
-        val honeymoon = NationId.fromString(state.nationIso)?.let { LeaderSuccession.scheduledChange(it, turn) }
-            ?.let { -min(state.opposition, SimulationConstants.OPPOSITION_HONEYMOON) } ?: 0.0
+        // POLITICS_PLAN §3.2: a scheduled campaign or extended change of government opens with a one-time honeymoon.
+        val changed = newGovernment || NationId.fromString(state.nationIso)?.let { LeaderSuccession.scheduledChange(it, turn) } != null
+        val honeymoon = if (changed) -min(state.opposition, SimulationConstants.OPPOSITION_HONEYMOON) else 0.0
         state.opposition += honeymoon
         val oppositionDrag = SimulationConstants.OPPOSITION_STABILITY_COEF * state.opposition
         val stabilitySocial = SimulationConstants.STABILITY_SOCIAL_COEF * socialRatio

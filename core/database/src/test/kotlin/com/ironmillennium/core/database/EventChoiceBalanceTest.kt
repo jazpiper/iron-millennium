@@ -33,7 +33,7 @@ class EventChoiceBalanceTest {
     @Test
     fun `procedural templates are extended-only, GDP-scaled and follow the same choice rules`() {
         val procedural = events.filter { it.recurrence?.extendedOnly == true }
-        assertEquals(32, procedural.size)
+        assertEquals(33, procedural.size)
         for (event in procedural) {
             assertTrue(event.id.startsWith("event_proc_"), event.id)
             assertTrue(event.recurrence!!.cooldownTurns >= 12, "${event.id} cooldown ${event.recurrence!!.cooldownTurns}")

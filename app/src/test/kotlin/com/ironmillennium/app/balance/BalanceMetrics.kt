@@ -3,6 +3,7 @@ package com.ironmillennium.app.balance
 import com.ironmillennium.core.ai.command.DirectiveLimiter
 import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.nation.NationMacroeconomicTable
+import com.ironmillennium.core.engine.world.agent.PlayerSuccessionKind
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -24,6 +25,12 @@ data class MetricResult(val name: String, val value: String, val target: String,
 object BalanceMetrics {
 
     const val PINNED_STABILITY = 99.5
+    private val ELECTION_KINDS = setOf(PlayerSuccessionKind.RE_ELECTED, PlayerSuccessionKind.RULING_SUCCESSOR, PlayerSuccessionKind.OPPOSITION_WIN)
+    /** A new leader in office: every term end except re-election and reconfirmation. */
+    private val GOVERNMENT_CHANGE_KINDS = listOf(
+        PlayerSuccessionKind.RULING_SUCCESSOR, PlayerSuccessionKind.OPPOSITION_WIN,
+        PlayerSuccessionKind.DESIGNATED_SUCCESSOR, PlayerSuccessionKind.POWER_STRUGGLE
+    )
     const val UNEMPLOYMENT_FLOOR = 1.5
     const val GROWTH_CAP_EXEMPT = "CHN"
     /** Nations importing at least this share of their T1 oil demand count as import-dependent. */
@@ -360,6 +367,21 @@ object BalanceMetrics {
         val collapseText = "${collapsed.size} of ${ext.size}" + collapsed.joinToString("") { " ${it.nation}/${it.seed}@T${it.rows.first { r -> r.stability <= 0.0 }.turn}" }
         out += if (mode == AutoPlayerMode.AUTO && difficulty != Difficulty.HARD) MetricResult("Ext: runs with regime collapse", collapseText, "0", collapsed.isEmpty())
         else MetricResult("Ext: runs with regime collapse", collapseText, "-", null, info = true)
+
+        // POLITICS_PLAN P3: the player's term ends (elections for democracies, successions otherwise).
+        val ends = ext.flatMap { r -> r.rows.mapNotNull { row -> row.succession.takeIf { it.isNotEmpty() }?.let(PlayerSuccessionKind::valueOf) } }
+        val elections = ends.filter { it in ELECTION_KINDS }
+        val changes = ends.filter { it in GOVERNMENT_CHANGE_KINDS }
+        out += MetricResult(
+            "Ext: player elections per run",
+            "${f1(elections.size.toDouble() / ext.size)} (${elections.size} in ${ext.size} runs, opposition wins ${elections.count { it == PlayerSuccessionKind.OPPOSITION_WIN }})",
+            "-", null, info = true
+        )
+        out += MetricResult(
+            "Ext: player government changes per run",
+            "${f1(changes.size.toDouble() / ext.size)} (" + GOVERNMENT_CHANGE_KINDS.joinToString(" / ") { k -> "${k.name} ${changes.count { it == k }}" } + ")",
+            "-", null, info = true
+        )
 
         val decades = ext.associateWith { extendedDecades(it) }
         val decadeIds = decades.values.flatMap { it.keys }.distinct().sorted()

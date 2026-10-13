@@ -65,6 +65,8 @@ data class SessionExtras(
     val unOutcomes: List<VoteOutcome> = emptyList(),
     /** War declared/ended notice of the saved turn's briefing (it always belongs to the saved engine turn). */
     val warNotice: String? = null,
+    /** The player's extended election/succession notice of the saved turn's briefing (POLITICS_PLAN P3). */
+    val leaderNotice: String? = null,
     /** Fixed at campaign start; saves written before difficulty existed load as NORMAL. */
     val difficulty: Difficulty = Difficulty.NORMAL,
     /** Default-plan imports are re-planned each step; saves without the key predate player-set imports, so true. */
@@ -369,6 +371,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .put("worldFeedback", e.worldFeedback?.let { JSONArray(it) } ?: JSONObject.NULL)
                 .put("unOutcomes", TurnStateCodec.encodeOutcomes(e.unOutcomes))
                 .put("warNotice", e.warNotice ?: JSONObject.NULL)
+                .put("leaderNotice", e.leaderNotice ?: JSONObject.NULL)
                 .put("difficulty", e.difficulty.name)
                 .put("gameSeed", e.gameSeed)
                 .put("policy", policy)
@@ -476,6 +479,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                     worldFeedback = o.optJSONArray("worldFeedback")?.let { a -> (0 until a.length()).map { a.getString(it) } },
                     unOutcomes = TurnStateCodec.decodeOutcomes(o.optJSONArray("unOutcomes")),
                     warNotice = if (o.isNull("warNotice")) null else o.getString("warNotice"),
+                    leaderNotice = if (o.isNull("leaderNotice")) null else o.getString("leaderNotice"),
                     difficulty = Difficulty.parse(o.optString("difficulty")) ?: Difficulty.NORMAL,
                     importsFollowDemand = o.optBoolean("importsFollowDemand", true),
                     budgetFollowsTarget = o.optBoolean("budgetFollowsTarget", true),

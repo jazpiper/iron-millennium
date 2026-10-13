@@ -43,10 +43,35 @@ data class LeaderTerm(
 
 data class LeaderChange(val nation: NationId, val previous: String, val successor: String, val cause: String)
 
+/** How the player's extended term ended (POLITICS_PLAN P3). */
+enum class PlayerSuccessionKind {
+    RE_ELECTED,
+    RULING_SUCCESSOR,
+    OPPOSITION_WIN,
+    RECONFIRMED,
+    DESIGNATED_SUCCESSOR,
+    POWER_STRUGGLE
+}
+
+/** One term-end of the player's government; [rulingVoteShare] (percent) and [keepProbability] are set for elections only. */
+data class PlayerSuccession(
+    val kind: PlayerSuccessionKind,
+    val previous: LeaderTerm,
+    val next: LeaderTerm,
+    val opinion: Double,
+    val keepProbability: Double? = null,
+    val rulingVoteShare: Double? = null
+) {
+    /** An orderly new government opens with the honeymoon; a power struggle does not. */
+    val honeymoon: Boolean
+        get() = kind == PlayerSuccessionKind.RULING_SUCCESSOR || kind == PlayerSuccessionKind.OPPOSITION_WIN ||
+            kind == PlayerSuccessionKind.DESIGNATED_SUCCESSOR
+}
+
 /**
  * Leader succession after the 2009 timeline (EXTENDED_RULE_PLAN §3.2): at T121 each major's government (the player's
  * included, POLITICS_PLAN §3.2) is handed to a fictional leader of the same leaning, then NPC elections/successions roll at
- * term end from (gameSeed, nation, turn), stability and mean relations. The player's nation holds no election yet.
+ * term end from (gameSeed, nation, turn), stability and mean relations. The player's term is held by [holdPlayerTerm].
  */
 object LeaderSuccession {
 
@@ -55,6 +80,10 @@ object LeaderSuccession {
     const val SCHEDULED_CAUSE = "역사 일정에 따른 정권 교체"
     private const val SALT_LEADER = 4L
     private const val DEFAULT_STABILITY = 75.0
+    const val ELECTION_SLOPE = 0.08
+    const val ELECTION_NEUTRAL_OPINION = 45.0
+    /** Ruling vote share = 50 ± 15 × (P(keep) − roll), so a landslide needs both a lopsided P and roll. */
+    private const val VOTE_SHARE_SPREAD = 15.0
 
     private val SEARCH_PATHS = listOf("data/leaders", "../data/leaders", "../../data/leaders", "../../../data/leaders")
 
@@ -120,7 +149,7 @@ object LeaderSuccession {
             var term = terms[nation] ?: handover(rule, incumbent, turn, gameSeed).also {
                 if (it.name != incumbent) changes += LeaderChange(nation, incumbent, it.name, HANDOVER_CAUSE)
             }
-            // The player's term is stored (nextElectionTurn included) but its elections are POLITICS_PLAN P3.
+            // The player's term ends in TurnEngine (holdPlayerTerm), which reads the player's opinion and stability.
             if (nation != playerNation && turn >= term.nextElectionTurn) {
                 val rng = DeterministicRng.fromSeed(gameSeed, SALT_LEADER, turn.toLong(), nation.ordinal.toLong())
                 val (next, cause) = hold(rule, term, turn, rng, stability(nation) ?: DEFAULT_STABILITY, meanRelation(nation), gameSeed)
@@ -139,6 +168,53 @@ object LeaderSuccession {
         val previous = LeaderProfileCatalog.historicalProfile(nation, turn - 1) ?: return null
         val next = LeaderProfileCatalog.historicalProfile(nation, turn) ?: return null
         return if (previous.name == next.name) null else LeaderChange(nation, previous.name, next.name, SCHEDULED_CAUSE)
+    }
+
+    /** P(ruling camp holds) = σ(0.08 × (PO − 45)) for the player's elections (WORLD_AI_DIPLOMACY_INTEL §3.5). */
+    fun keepProbability(opinion: Double): Double = 1.0 / (1.0 + exp(-ELECTION_SLOPE * (opinion - ELECTION_NEUTRAL_OPINION)))
+
+    /**
+     * The player's term end at [turn] on the NPC stream of (gameSeed, nation, turn): [democracy] holds an election on
+     * [opinion], other governments follow the A3 succession, a power struggle when P1's [powerStruggle] flag is set.
+     */
+    fun holdPlayerTerm(
+        rule: SuccessionRule,
+        term: LeaderTerm,
+        turn: Int,
+        gameSeed: Long,
+        democracy: Boolean,
+        opinion: Double,
+        powerStruggle: Boolean,
+        meanRelation: Double
+    ): PlayerSuccession {
+        val rng = DeterministicRng.fromSeed(gameSeed, SALT_LEADER, turn.toLong(), rule.nation.ordinal.toLong())
+        val nextElection = nextElectionTurn(rule, turn, rng)
+        val roll = rng.nextDouble()
+        val swing = rng.nextDouble()
+        val drift = rule.ideologyDrift
+        val eligible = rule.maxTerms == 0 || term.termsServed < rule.maxTerms
+        val stays = term.copy(termsServed = term.termsServed + 1, nextElectionTurn = nextElection)
+        fun successor(ideology: Double) = successorTerm(rule, term, ideology, nextElection, gameSeed)
+
+        if (democracy) {
+            val p = keepProbability(opinion)
+            val holds = roll < p
+            // The roll's distance from the threshold sets the margin, so the share always agrees with the outcome.
+            val share = (50.0 + VOTE_SHARE_SPREAD * (p - roll)).let { if (holds) it.coerceAtLeast(50.1) else it.coerceAtMost(49.9) }
+            val (kind, next) = when {
+                holds && eligible -> PlayerSuccessionKind.RE_ELECTED to stays
+                holds -> PlayerSuccessionKind.RULING_SUCCESSOR to successor(term.ideology + (swing * 2.0 - 1.0) * drift * 0.3)
+                else -> PlayerSuccessionKind.OPPOSITION_WIN to successor(opposingIdeology(rule, term, swing))
+            }
+            return PlayerSuccession(kind, term, next, opinion, p, share)
+        }
+        val (kind, next) = when {
+            powerStruggle -> PlayerSuccessionKind.POWER_STRUGGLE to successor(term.ideology + (swing * 2.0 - 1.0) * drift)
+            eligible -> PlayerSuccessionKind.RECONFIRMED to stays
+            else -> PlayerSuccessionKind.DESIGNATED_SUCCESSOR to
+                successor(term.ideology + ((swing * 2.0 - 1.0) * 0.5 - meanRelation / 200.0) * drift)
+        }
+        return PlayerSuccession(kind, term, next, opinion)
     }
 
     /** Fictional profile of an extended-reign leader: personality from ideology, goals and regime from the nation's rule. */
@@ -205,21 +281,14 @@ object LeaderSuccession {
         meanRelation: Double,
         gameSeed: Long
     ): Pair<LeaderTerm, String?> {
-        val jitter = rule.termJitterMonths
-        val nextElection = turn + rule.termMonths + if (jitter > 0) rng.nextInt(2 * jitter + 1) - jitter else 0
+        val nextElection = nextElectionTurn(rule, turn, rng)
         val eligible = rule.maxTerms == 0 || term.termsServed < rule.maxTerms
         val roll = rng.nextDouble()
         val swing = rng.nextDouble()
         val drift = rule.ideologyDrift
 
         fun stays() = term.copy(termsServed = term.termsServed + 1, nextElectionTurn = nextElection) to null
-        fun successor(ideology: Double, cause: String) = LeaderTerm(
-            name = nameAt(rule, gameSeed, term.generation + 1),
-            ideology = clamp(rule, ideology),
-            generation = term.generation + 1,
-            termsServed = 1,
-            nextElectionTurn = nextElection
-        ) to cause
+        fun successor(ideology: Double, cause: String) = successorTerm(rule, term, ideology, nextElection, gameSeed) to cause
 
         if (rule.system.isDemocracy) {
             // Ruling camp holds with σ(stability, mean relations, incumbent fatigue) (WORLD_AI_DIPLOMACY_INTEL §3.5).
@@ -228,10 +297,7 @@ object LeaderSuccession {
             return when {
                 holds && eligible -> stays()
                 holds -> successor(term.ideology + (swing * 2.0 - 1.0) * drift * 0.3, "여당 후보 당선")
-                else -> {
-                    val otherSide = if (term.ideology >= (rule.ideologyMin + rule.ideologyMax) / 2.0) -1.0 else 1.0
-                    successor(term.ideology + otherSide * (0.5 + 0.5 * swing) * drift, "선거로 정권 교체")
-                }
+                else -> successor(opposingIdeology(rule, term, swing), "선거로 정권 교체")
             }
         }
         return when {
@@ -240,6 +306,26 @@ object LeaderSuccession {
             // Designated successor: a hostile environment (negative mean relation) pushes the pick hawkish.
             else -> successor(term.ideology + ((swing * 2.0 - 1.0) * 0.5 - meanRelation / 200.0) * drift, "지명 후계자 승계")
         }
+    }
+
+    /** Term end plus seeded jitter; draws first on [rng] (when the rule has jitter) so the outcome rolls keep their order. */
+    private fun nextElectionTurn(rule: SuccessionRule, turn: Int, rng: DeterministicRng): Int {
+        val jitter = rule.termJitterMonths
+        return turn + rule.termMonths + if (jitter > 0) rng.nextInt(2 * jitter + 1) - jitter else 0
+    }
+
+    private fun successorTerm(rule: SuccessionRule, term: LeaderTerm, ideology: Double, nextElection: Int, gameSeed: Long) = LeaderTerm(
+        name = nameAt(rule, gameSeed, term.generation + 1),
+        ideology = clamp(rule, ideology),
+        generation = term.generation + 1,
+        termsServed = 1,
+        nextElectionTurn = nextElection
+    )
+
+    /** An opposition win moves the leaning 0.5-1.0 × drift toward the other side of the nation's range. */
+    private fun opposingIdeology(rule: SuccessionRule, term: LeaderTerm, swing: Double): Double {
+        val otherSide = if (term.ideology >= (rule.ideologyMin + rule.ideologyMax) / 2.0) -1.0 else 1.0
+        return term.ideology + otherSide * (0.5 + 0.5 * swing) * rule.ideologyDrift
     }
 
     private fun clamp(rule: SuccessionRule, ideology: Double): Double = ideology.coerceIn(rule.ideologyMin, rule.ideologyMax)

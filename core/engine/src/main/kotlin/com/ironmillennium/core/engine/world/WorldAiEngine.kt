@@ -763,6 +763,15 @@ object WorldAiEngine {
         return LeaderSuccession.Outcome(leaders, worldState.leaderTerms, emptyList())
     }
 
+    /** Ruling government's leaning (0 dovish .. 1 hawkish): the extended term's value, else the leader's catalog profile. */
+    fun rulingIdeology(world: WorldState, nation: NationId): Double {
+        world.leaderTerms[nation]?.let { return it.ideology }
+        val name = world.leaders[nation]
+        val profile = LeaderProfileCatalog.PROFILES.firstOrNull { it.nation == nation && it.name == name }
+            ?: LeaderProfileCatalog.getProfile(nation, world.turn)
+        return LeaderSuccession.ideologyOf(profile.personality)
+    }
+
     internal fun profileFor(
         nation: NationId,
         leaders: Map<NationId, String>,

@@ -1,5 +1,5 @@
 {
-  "total_events": 212,
+  "total_events": 213,
   "counts": {
     "historical_act1": 18,
     "historical_act2": 18,
@@ -8,7 +8,7 @@
     "historical_total": 60,
     "nations_unique": 60,
     "conditional_generic": 60,
-    "extended_procedural": 32
+    "extended_procedural": 33
   },
   "events": [
     {
@@ -2647,6 +2647,21 @@
         "target_country": null,
         "required_flags": [
           "state_stability_low"
+        ]
+      },
+      "image_fallback_key": "fallback_domestic",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_pol_power_struggle",
+      "title": "집권 세력 내부 권력 투쟁",
+      "category": "정치",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_power_struggle"
         ]
       },
       "image_fallback_key": "fallback_domestic",

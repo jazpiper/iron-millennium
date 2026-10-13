@@ -27,19 +27,19 @@ class DatabaseModuleTest {
     }
 
     // --------------------------------------------------------------------------
-    // 1. Master Event Dataset Loading & Uniqueness Verification (180 campaign events + 32 extended templates)
+    // 1. Master Event Dataset Loading & Uniqueness Verification (180 campaign events + 33 extended templates)
     // --------------------------------------------------------------------------
 
     @Test
-    @DisplayName("EventJsonLoader successfully loads all 212 canonical events from data/events")
+    @DisplayName("EventJsonLoader successfully loads all 213 canonical events from data/events")
     fun testLoadAll180Events() {
         assertTrue(eventsDir.exists(), "Events directory must exist: ${eventsDir.absolutePath}")
 
         val events = EventJsonLoader.loadAllFromDirectory(eventsDir)
-        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, events.size, "Must load exactly 212 canonical events")
+        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, events.size, "Must load exactly 213 canonical events")
 
         val uniqueIds = events.map { it.id }.toSet()
-        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, uniqueIds.size, "All 212 event IDs must be strictly unique")
+        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, uniqueIds.size, "All 213 event IDs must be strictly unique")
         assertEquals(180, events.count { it.recurrence?.extendedOnly != true }, "The campaign keeps exactly 180 events")
 
         // Validate each event structure
@@ -57,10 +57,10 @@ class DatabaseModuleTest {
     }
 
     @Test
-    @DisplayName("Verify event distribution: 60 historical, 60 nation unique, 60 conditional generic, 32 extended-only")
+    @DisplayName("Verify event distribution: 60 historical, 60 nation unique, 60 conditional generic, 33 extended-only")
     fun testEventDistribution() {
         val (procedural, events) = EventJsonLoader.loadAllFromDirectory(eventsDir).partition { it.recurrence?.extendedOnly == true }
-        assertEquals(32, procedural.size, "Expected exactly 32 extended-only procedural templates")
+        assertEquals(33, procedural.size, "Expected exactly 33 extended-only procedural templates")
         assertTrue(procedural.all { it.trigger.year == null && it.trigger.targetCountry == null && it.trigger.requiredFlags.isNotEmpty() })
 
         val historical = events.filter { it.trigger.year != null && it.trigger.month != null && it.trigger.targetCountry == null }
@@ -257,7 +257,7 @@ class DatabaseModuleTest {
     }
 
     @Test
-    @DisplayName("GameStateRepository seeds all 212 events into SQLite and executes DB queries")
+    @DisplayName("GameStateRepository seeds all 213 events into SQLite and executes DB queries")
     fun testSeedAndQueryHistoricalEventsInDb() {
         val events = EventJsonLoader.loadAllFromDirectory(eventsDir)
         assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, events.size)
@@ -265,7 +265,7 @@ class DatabaseModuleTest {
         gameStateRepo.seedHistoricalEvents(events)
 
         val countInDb = gameStateRepo.getEventCountInDb()
-        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, countInDb, "All 212 events must be persisted in SQLite table")
+        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, countInDb, "All 213 events must be persisted in SQLite table")
 
         // Query events from SQLite table
         val events200001 = gameStateRepo.queryHistoricalEventsFromDb(year = 2000, month = 1)
@@ -297,9 +297,9 @@ class DatabaseModuleTest {
         val events = EventJsonLoader.loadAllFromDirectory(eventsDir)
         gameStateRepo.seedHistoricalEvents(events)
 
-        // Query conditional generic events from DB (60 campaign + 32 extended-only templates)
+        // Query conditional generic events from DB (60 campaign + 33 extended-only templates)
         val genericEventsFromDb = gameStateRepo.queryConditionalGenericEventsFromDb()
-        assertEquals(92, genericEventsFromDb.size, "Must retrieve exactly 92 conditional generic events from DB")
+        assertEquals(93, genericEventsFromDb.size, "Must retrieve exactly 93 conditional generic events from DB")
         val recession = genericEventsFromDb.single { it.id == "event_proc_eco_recession" }
         assertEquals(events.single { it.id == recession.id }.recurrence, recession.recurrence)
         assertEquals(EventRecurrence(cooldownTurns = 24, extendedOnly = true), recession.recurrence)

@@ -9,11 +9,12 @@ class AiWarFrequencyTest {
 
     @Test
     fun sameSeedGivesTheSameAiWarAndAnotherSeedMayGiveNone() {
-        val first = BalanceRunner.run("KOR", 1L, 1, 120, AutoPlayerMode.AUTO)
-        val again = BalanceRunner.run("KOR", 1L, 1, 120, AutoPlayerMode.AUTO)
+        // Seed 1 lost its war to P3's leaning terms (POLITICS_PLAN §5.3); 2026 is a war run before and after.
+        val first = BalanceRunner.run("KOR", 2026L, 1, 120, AutoPlayerMode.AUTO)
+        val again = BalanceRunner.run("KOR", 2026L, 1, 120, AutoPlayerMode.AUTO)
         val wars = BalanceMetrics.aiWars(first)
         assertEquals(wars, BalanceMetrics.aiWars(again))
-        assertTrue(wars.isNotEmpty(), "KOR seed 1 is one of the tuned AI-war runs")
+        assertTrue(wars.isNotEmpty(), "KOR seed 2026 is one of the tuned AI-war runs")
         assertTrue(first.rows.filter { it.warEnemy.isNotEmpty() }.all { it.warEnemy == "CHN" }, "KOR's only rival is CHN")
         assertTrue(first.rows.none { it.stability <= 0.0 })
 

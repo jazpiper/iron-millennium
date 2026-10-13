@@ -5,7 +5,9 @@ import com.ironmillennium.core.database.model.EventRecurrence
 import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.engine.model.Difficulty
+import com.ironmillennium.core.engine.model.Leaning
 import com.ironmillennium.core.engine.model.SimulationState
+import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.world.math.DeterministicRng
 import com.ironmillennium.core.ui.model.TurnClock
 import com.ironmillennium.core.ui.wireframe.CrisisModalPresenter
@@ -25,12 +27,13 @@ sealed interface CrisisResolution {
 /**
  * Crisis event selection and resolution: owns the campaign's event flags, resolved event ids and the turn each
  * event was last resolved, and applies choice state modifiers to the live [SimulationState]. Events leave here
- * already scaled by [nationGdp] (`money_gdp_share`) and [difficulty], so the modal, affordability and the applied
- * deltas all see the same numbers.
+ * already scaled by [nationGdp] (`money_gdp_share`), the [governmentIdeology]'s leaning ([leaningScaled]) and
+ * [difficulty], so the modal, affordability and the applied deltas all see the same numbers.
  */
 class CrisisDirector(
     private val eventRepository: EventRepository,
     private val nationGdp: () -> Double = { 0.0 },
+    private val governmentIdeology: () -> Double = { 0.5 },
     private val difficulty: () -> Difficulty = { Difficulty.NORMAL }
 ) {
 
@@ -129,9 +132,10 @@ class CrisisDirector(
 
     private fun scaled(event: HistoricalEvent): HistoricalEvent {
         val mul = difficulty().eventSeverityMul
-        if (mul == 1.0 && event.choices.none { MONEY_GDP_SHARE in it.stateModifiers }) return event
+        val leaning = Leaning.of(governmentIdeology())
+        if (mul == 1.0 && leaning == Leaning.CENTRIST && event.choices.none { MONEY_GDP_SHARE in it.stateModifiers }) return event
         return event.copy(choices = event.choices.map { c ->
-            val mods = withGdpMoney(c.stateModifiers)
+            val mods = leaningScaled(withGdpMoney(c.stateModifiers), leaning)
             c.copy(stateModifiers = if (mul == 1.0) mods else scaleHarmful(mods, mul))
         })
     }
@@ -180,6 +184,7 @@ class CrisisDirector(
         val opposition = (modifiers["opposition_delta"] as? Number)?.toDouble() ?: 0.0
         val readiness = (modifiers["military_readiness_delta"] as? Number)?.toDouble() ?: 0.0
         val flag = modifiers["add_flag"] as? String
+        val struggle = (modifiers[POWER_STRUGGLE_TURNS_KEY] as? Number)?.toInt() ?: 0
 
         if (stab != 0.0) state.stability = max(0.0, min(100.0, state.stability + stab))
         if (money != 0.0) {
@@ -192,6 +197,7 @@ class CrisisDirector(
         if (opposition != 0.0) state.opposition = max(0.0, state.opposition + opposition)
         if (readiness != 0.0) state.supplyLevel = max(0.0, min(100.0, state.supplyLevel + readiness))
         if (!flag.isNullOrBlank()) flags.add(flag)
+        if (struggle > 0) state.powerStruggleTurns = max(state.powerStruggleTurns, struggle)
     }
 
     fun deriveDynamicStateFlags(state: SimulationState, defcon: Int): Set<String> {
@@ -210,7 +216,7 @@ class CrisisDirector(
         if (state.unemployment >= state.naturalUnemployment + 1.0) dynamic.add("state_unemployment_high")
         if (state.money < state.gdp * 0.02) dynamic.add("state_treasury_low")
         if (state.opposition >= 15.0) dynamic.add("state_opposition_high")
-        // Non-democracy under its power-struggle threshold (POLITICS_PLAN §3.1); no template requires it until P4.
+        // Non-democracy under its power-struggle threshold (POLITICS_PLAN §3.1); the extended power-struggle template needs it.
         if (state.powerStruggleRisk) dynamic.add(POWER_STRUGGLE_FLAG)
         return dynamic
     }
@@ -219,6 +225,8 @@ class CrisisDirector(
         /** Active on every extended-reign turn; templates that fit any situation require only this flag. */
         const val PHASE_EXTENDED_FLAG = "phase_extended"
         const val POWER_STRUGGLE_FLAG = "state_power_struggle"
+        /** Choice modifier starting a power struggle of that many months (WORLD_AI §3.5). */
+        const val POWER_STRUGGLE_TURNS_KEY = "power_struggle_turns"
         /** Extended-reign monthly crisis odds, the campaign's measured crisis-turn share (~64%); without it every month has one. */
         const val EXTENDED_CRISIS_CHANCE = 0.65
         /** T121-126: the new government's honeymoon has no procedural crises, so the T120 trough can recover first. */
@@ -239,6 +247,29 @@ class CrisisDirector(
             val sign = HARMFUL_SIGN[key]
             val v = (value as? Number)?.toDouble()
             if (sign == null || v == null || v * sign <= 0.0) value else v * mul
+        }
+
+        /**
+         * A choice's side: military readiness sign, else political power sign. Asserting state power (PP gain, readiness
+         * up) reads hawkish, spending it on concessions (PP cost, readiness down) dovish; neither is centrist.
+         */
+        fun choiceLeaning(modifiers: Map<String, Any>): Leaning {
+            val readiness = (modifiers["military_readiness_delta"] as? Number)?.toDouble() ?: 0.0
+            val side = if (readiness != 0.0) readiness else (modifiers["political_power_delta"] as? Number)?.toDouble() ?: 0.0
+            return when {
+                side > 0.0 -> Leaning.HAWKISH
+                side < 0.0 -> Leaning.DOVISH
+                else -> Leaning.CENTRIST
+            }
+        }
+
+        /** POLITICS_PLAN P3: an opposition cost on the [government]'s side ×0.7, on the other side ×1.3; centrist either way ×1. */
+        fun leaningScaled(modifiers: Map<String, Any>, government: Leaning): Map<String, Any> {
+            val cost = (modifiers["opposition_delta"] as? Number)?.toDouble() ?: return modifiers
+            val side = choiceLeaning(modifiers)
+            if (cost <= 0.0 || government == Leaning.CENTRIST || side == Leaning.CENTRIST) return modifiers
+            val mul = if (side == government) SimulationConstants.OPPOSITION_ALIGNED_MUL else SimulationConstants.OPPOSITION_OPPOSED_MUL
+            return modifiers + ("opposition_delta" to cost * mul)
         }
 
         fun anyAffordable(event: HistoricalEvent, state: SimulationState): Boolean =

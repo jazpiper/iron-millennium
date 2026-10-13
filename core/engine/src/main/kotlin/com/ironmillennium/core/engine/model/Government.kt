@@ -34,3 +34,21 @@ enum class Government(
         fun parse(code: String?): Government? = entries.firstOrNull { it.name.equals(code?.trim(), ignoreCase = true) }
     }
 }
+
+/** Side of a government leaning (0 dovish .. 1 hawkish, POLITICS_PLAN §3.2) or of a crisis choice. */
+enum class Leaning(val labelKo: String) {
+    DOVISH("온건"),
+    CENTRIST("중도"),
+    HAWKISH("강경");
+
+    companion object {
+        const val DOVISH_MAX = 0.4
+        const val HAWKISH_MIN = 0.6
+
+        fun of(ideology: Double): Leaning = when {
+            ideology >= HAWKISH_MIN -> HAWKISH
+            ideology <= DOVISH_MAX -> DOVISH
+            else -> CENTRIST
+        }
+    }
+}
