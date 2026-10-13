@@ -368,7 +368,9 @@ class IronMillenniumEngine(
             state.armisticePressure = newAps
             deltaAps = dAps
 
-            if (state.armisticePressure >= 100.0 || activeWarTarget.forcePeace) {
+            // A regime near collapse gets a UN-imposed ceasefire (§9.7 "brutal but recoverable").
+            val collapsing = state.stability < SimulationConstants.FORCED_ARMISTICE_STABILITY
+            if (state.armisticePressure >= 100.0 || activeWarTarget.forcePeace || collapsing) {
                 state.isAtWar = false
                 state.warMonths = 0
                 // The truce settles the pressure; carrying ~100 into peace would re-trigger it in the next war's first month.

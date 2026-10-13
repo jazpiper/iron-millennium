@@ -50,7 +50,8 @@ object WorldStateCodec {
         "regionalGravity" to state.regionalGravity.entries.associate { (r, g) -> r.name to g },
         "lastDigest" to state.lastDigest?.let(::encodeDigest),
         "leaders" to encodeNationMap(state.leaders),
-        "playerWarCrisisTurns" to state.playerWarCrisisTurns
+        "playerWarCrisisTurns" to state.playerWarCrisisTurns,
+        "npcWarCrisisTurns" to encodePairMap(state.npcWarCrisisTurns)
     )
 
     fun decode(tree: Map<String, Any?>): WorldState {
@@ -82,7 +83,9 @@ object WorldStateCodec {
             lastDigest = tree["lastDigest"]?.let { decodeDigest(it.asMap()) },
             leaders = decodeNationMap(tree["leaders"]) { it.asString() },
             // Absent in pre-B4 saves.
-            playerWarCrisisTurns = tree["playerWarCrisisTurns"]?.asInt() ?: 0
+            playerWarCrisisTurns = tree["playerWarCrisisTurns"]?.asInt() ?: 0,
+            // Absent in pre-T2 saves.
+            npcWarCrisisTurns = tree["npcWarCrisisTurns"]?.let { raw -> decodePairMap(raw) { it.asInt() } } ?: emptyMap()
         )
     }
 
@@ -215,15 +218,20 @@ object WorldStateCodec {
         "aggressors" to w.aggressors.map { it.name },
         "defenders" to w.defenders.map { it.name },
         "startTurn" to w.startTurn,
-        "intensity" to w.intensity
+        "theater" to w.theater.name,
+        "intensity" to w.intensity,
+        "armisticePressure" to w.armisticePressure
     )
 
+    // Pre-T2 saves never held a war, so theater and armisticePressure are always present when a war is.
     private fun decodeWar(m: Map<*, *>): WarState = WarState(
         warId = m.string("warId"),
         aggressors = m["aggressors"].asList().map(::nation).toSet(),
         defenders = m["defenders"].asList().map(::nation).toSet(),
         startTurn = m.int("startTurn"),
-        intensity = m["intensity"].asDouble()
+        theater = Region.valueOf(m.string("theater")),
+        intensity = m["intensity"].asDouble(),
+        armisticePressure = m["armisticePressure"].asDouble()
     )
 
     private fun encodeDigest(d: WorldDigest): Map<String, Any?> = linkedMapOf(

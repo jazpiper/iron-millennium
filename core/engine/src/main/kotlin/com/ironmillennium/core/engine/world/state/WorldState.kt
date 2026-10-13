@@ -41,7 +41,9 @@ data class WorldState(
     /** Ruling leader name per major nation; compared against the catalog for D_lead (§3.2). */
     val leaders: Map<NationId, String> = emptyMap(),
     /** Consecutive turns the player's rival relation has been in WAR_CRISIS (<= -70), §2.9. */
-    val playerWarCrisisTurns: Int = 0
+    val playerWarCrisisTurns: Int = 0,
+    /** Consecutive WAR_CRISIS turns per NPC pair (lower ordinal first), §2.9 gate 1; pairs at 0 are absent. */
+    val npcWarCrisisTurns: Map<Pair<NationId, NationId>, Int> = emptyMap()
 ) {
     /**
      * The player's rival: the major non-ally with the lowest relation to [player], then the strongest, then by name.
@@ -53,9 +55,9 @@ data class WorldState(
             .minWithOrNull(compareBy<NationId>({ getRelation(it, player) }, { -(militaryStrengths[it] ?: 0.0) }, { it.name }))
     }
 
-    /** A war with 3+ belligerents that touches [region]. */
+    /** A war with 3+ belligerents fought in [region]; distant expeditions (e.g. Iraq) do not raise the home region's band. */
     fun hasRegionalWorldWar(region: Region): Boolean =
-        activeWars.any { war -> (war.aggressors + war.defenders).let { it.size >= 3 && it.any { n -> n.region == region } } }
+        activeWars.any { war -> war.theater == region && (war.aggressors + war.defenders).size >= 3 }
 
     fun getRelation(a: NationId, b: NationId): Double {
         if (a == b) return 100.0

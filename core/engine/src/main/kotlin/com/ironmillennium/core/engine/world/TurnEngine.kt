@@ -111,7 +111,7 @@ class TurnEngine(
 
     /**
      * §2.9 WAR_CRISIS with the player as a party: after WAR_CRISIS_TURNS turns at <= -70 only the rival's U_war is judged;
-     * >= 0 declares war, otherwise the standoff holds and is judged again next turn. One war at a time.
+     * >= PLAYER_WAR_UTILITY_THRESHOLD declares war, otherwise the standoff holds and is judged again next turn. One war at a time.
      */
     private fun resolveWarCrisis(world: WorldState, snapshot: TurnSnapshot, activeWarTarget: WarTarget?): Pair<WorldState, WarTarget?> {
         fun withCounter(turns: Int) = if (turns == world.playerWarCrisisTurns) world else world.copy(playerWarCrisisTurns = turns)
@@ -132,7 +132,7 @@ class TurnEngine(
             predictedCombatGain = ((ratio - 1.0) / 2.0).coerceIn(-1.0, 1.0),
             defensePactCountOfDefender = world.defensePactPartners(playerNation).size
         )
-        if (uWar < 0.0) return withCounter(crisisTurns) to null
+        if (uWar < SimulationConstants.PLAYER_WAR_UTILITY_THRESHOLD) return withCounter(crisisTurns) to null
         return withCounter(0) to WarTarget(enemyCp = snapshot.rivalThreat, targetNationId = rival.name)
     }
 
