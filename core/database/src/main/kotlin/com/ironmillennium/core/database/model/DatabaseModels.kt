@@ -66,9 +66,10 @@ data class SaveGameRecord(
 ) {
     init {
         require(slotId in ALL_SLOTS) { "Slot ID must be between 0 (Autosave) and $MAX_SLOT_ID" }
-        require(currentYear in 2000..2009) { "Year must be within 2000..2009" }
+        // No upper bound: the extended reign continues past T120 (2009.12).
+        require(currentYear >= 2000) { "Year must be 2000 or later" }
         require(currentMonth in 1..12) { "Month must be within 1..12" }
-        require(currentTurn in 1..120) { "Turn must be within 1..120" }
+        require(currentTurn >= 1) { "Turn must be 1 or later" }
     }
 
     companion object {

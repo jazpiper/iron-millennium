@@ -23,6 +23,10 @@ sealed class CliCommand {
     data class Save(val args: String) : CliCommand()
     data class Load(val args: String) : CliCommand()
     data object Next : CliCommand()
+
+    /** Scorecard choices after T120: keep ruling into the extended reign, or end the session. */
+    data object Continue : CliCommand()
+    data object Retire : CliCommand()
     data class Auto(val turns: Int) : CliCommand()
     data class Report(val reason: AiReportReason, val note: String?) : CliCommand()
     data object ReportCount : CliCommand()
@@ -96,6 +100,8 @@ object CliCommandParser {
             "save" -> if (arg.isNotEmpty()) CliCommand.Save(arg) else CliCommand.Usage("[-] Usage: save <slot: 1..10> <name>")
             "load" -> if (arg.isNotEmpty()) CliCommand.Load(arg) else CliCommand.Usage("[-] Usage: load <slot: 0..13>")
             "n", "next" -> CliCommand.Next
+            "continue" -> CliCommand.Continue
+            "retire" -> CliCommand.Retire
             "auto" -> {
                 val n = if (arg.isEmpty()) DEFAULT_AUTO_TURNS else arg.toIntOrNull()
                 if (n == null || n < 1) CliCommand.Usage("[-] Usage: auto <N> (N >= 1)") else CliCommand.Auto(n)

@@ -6,9 +6,11 @@ import com.ironmillennium.core.database.model.EventChoice
 import com.ironmillennium.core.database.model.EventTrigger
 import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.database.repository.EventRepository
+import com.ironmillennium.core.engine.model.ScorecardResult
 import com.ironmillennium.core.ui.audio.AudioClipId
 import com.ironmillennium.core.ui.audio.AudioEngineService
 import com.ironmillennium.core.ui.audio.MockAudioEngineService
+import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.session.GameSessionController
 import com.ironmillennium.core.ui.wireframe.CrisisModalPresenter
 import org.junit.jupiter.api.AfterEach
@@ -198,10 +200,31 @@ class TurnDriverTest {
         for ((nation, allowed) in expected) {
             val controller = GameSessionController(aiGameMaster = AiGameMaster(UnavailableLlmEngine())).also { controllers += it }
             controller.startSession(nation, null, null, 42L)
-            assertEquals(GameSessionController.MAX_TURNS, TurnDriver(controller).playthrough(GameSessionController.MAX_TURNS))
+            assertEquals(GameSessionController.CAMPAIGN_TURNS, TurnDriver(controller).playthrough(GameSessionController.CAMPAIGN_TURNS))
             val card = checkNotNull(controller.sessionState.value.finalScorecard) { "$nation finished without a scorecard" }
             assertTrue(card.grade.name in allowed, "$nation graded ${card.grade.name} (${card.totalScore}), expected one of $allowed")
         }
+    }
+
+    @Test
+    fun headlessPlaythroughContinuesPastTheScorecardIntoTheExtendedReign() {
+        val controller = GameSessionController(aiGameMaster = AiGameMaster(UnavailableLlmEngine())).also { controllers += it }
+        controller.startSession("KOR", null, null, 42L)
+        var official: ScorecardResult? = null
+        val played = TurnDriver(controller).playthrough(130) { t, _ ->
+            if (t == GameSessionController.CAMPAIGN_TURNS) official = controller.sessionState.value.finalScorecard
+        }
+        assertEquals(130, played)
+        assertEquals(SessionPhase.EXTENDED, controller.sessionState.value.phase)
+        assertEquals(131, controller.engine.state.turn)
+        assertNotNull(official)
+        assertEquals(official, controller.sessionState.value.finalScorecard, "the T120 grade stays frozen")
+        assertEquals(true, controller.lastCommitSucceeded)
+        // An interactive `next` still halts on the scorecard; only the headless run continues by itself.
+        controller.startSession("KOR", null, null, 42L)
+        TurnDriver(controller).playthrough(GameSessionController.CAMPAIGN_TURNS)
+        assertEquals(SessionPhase.CAMPAIGN_COMPLETE, controller.sessionState.value.phase)
+        assertEquals(NextResult.GameOver, TurnDriver(controller).next())
     }
 
     @Test

@@ -44,7 +44,7 @@ data class ActionResult(val success: Boolean, val message: String)
 
 /**
  * Interactive Game Session Controller and Presentation Orchestrator.
- * Drives the 120-turn loop through [TurnEngine] (domestic + world AI) and publishes the screen StateFlows.
+ * Drives the monthly turn loop (120-turn campaign, then the optional extended phase) through [TurnEngine] (domestic + world AI) and publishes the screen StateFlows.
  * Persistence, projects, crises, covert ops, research, AI briefings and audio are delegated to [SaveSlotService],
  * [NationalProjectManager], [CrisisDirector], [CovertOpsManager], [ResearchCoordinator], [AiBriefingCoordinator]
  * and [SessionAudioDirector]. Not thread-safe: call from one thread (or one coroutine context).
@@ -59,7 +59,8 @@ class GameSessionController(
 
     companion object {
         const val MAX_CONCURRENT_PROJECTS = NationalProjectManager.MAX_CONCURRENT_PROJECTS
-        const val MAX_TURNS = 120
+        /** Official score freeze point; the session phase decides whether turns continue past it. */
+        const val CAMPAIGN_TURNS = TurnClock.CAMPAIGN_TURNS
         const val ENGINE_MODE = "SLM_FAST"
 
         /** Turn reached after a commit → read-only act checkpoint slot. */
@@ -212,11 +213,10 @@ class GameSessionController(
         _sessionState.value = SessionState(
             activeView = WarRoomScreenView.BRIEFING,
             currentTurn = newEngine.state.turn,
-            maxTurns = MAX_TURNS,
             playerNationId = iso,
             playerNationName = resolvedNationName,
             playerLeaderName = resolvedLeaderName,
-            isGameOver = false,
+            phase = SessionPhase.CAMPAIGN,
             finalScorecard = null,
             eventFlags = crisis.eventFlags
         )
@@ -229,6 +229,30 @@ class GameSessionController(
     override fun close() {
         aiGameMaster.close()
         audio.close()
+    }
+
+    /**
+     * Scorecard → extended reign (T121+, "continue"): the official score stays frozen and the next turn is
+     * prepared. Only valid in CAMPAIGN_COMPLETE; the phase change is written to the autosave.
+     */
+    fun continueCampaign(): Boolean {
+        if (_sessionState.value.phase != SessionPhase.CAMPAIGN_COMPLETE) return false
+        _sessionState.value = _sessionState.value.copy(phase = SessionPhase.EXTENDED, activeView = WarRoomScreenView.BRIEFING)
+        audio.startAmbient()
+        prepareTurn()
+        _commandState.value = _commandState.value.copy(lastFeedback = null)
+        saveAutosave()
+        return true
+    }
+
+    /** "retire" from the scorecard or the extended reign: ends the session on the frozen official scorecard. */
+    fun retire(): Boolean {
+        val session = _sessionState.value
+        if (session.phase != SessionPhase.CAMPAIGN_COMPLETE && session.phase != SessionPhase.EXTENDED) return false
+        _sessionState.value = session.copy(phase = SessionPhase.ENDED, activeView = WarRoomScreenView.SCORECARD)
+        audio.stopAll()
+        saveAutosave()
+        return true
     }
 
     // ---- Turn flow ----
@@ -282,7 +306,7 @@ class GameSessionController(
         val choice = event?.let { ev ->
             ev.choices.firstOrNull { it.choiceId == resolvedChoiceId } ?: CrisisDirector.likelyChoice(ev, state)
         }
-        briefings.speculate(turn, MAX_TURNS, event, choice, engine, _sessionState.value, worldState, lastWorldPhase)
+        briefings.speculate(turn, event, choice, engine, _sessionState.value, worldState, lastWorldPhase)
         resolvedChoiceId?.let(briefings::choiceResolved)
     }
 
@@ -408,24 +432,31 @@ class GameSessionController(
             snapshot = snapshot.copy(stability = 0.0)
         }
 
-        // 3. Campaign end (turn 120 done) or regime collapse, decided before the commit so the autosave records it
+        // 3. Phase change (campaign complete at T120, regime collapse in any phase), decided before the commit
         val turnsCompleted = completedTurn
-        val campaignOver = completedTurn >= MAX_TURNS || wasRegimeCollapsed ||
-            engine.state.stability <= 0.0 || snapshot.stability <= 0.0
-        _sessionState.value = if (campaignOver) {
-            _sessionState.value.copy(
+        val collapsed = wasRegimeCollapsed || engine.state.stability <= 0.0 || snapshot.stability <= 0.0
+        val session = _sessionState.value
+        val phase = when {
+            collapsed -> SessionPhase.ENDED
+            session.phase == SessionPhase.CAMPAIGN && completedTurn >= CAMPAIGN_TURNS -> SessionPhase.CAMPAIGN_COMPLETE
+            else -> session.phase
+        }
+        val halted = !phase.acceptsTurns
+        _sessionState.value = if (halted) {
+            session.copy(
                 activeView = WarRoomScreenView.SCORECARD,
-                isGameOver = true,
-                finalScorecard = engine.getEndingScorecard(),
+                phase = phase,
+                // The official score is computed once; an extended reign that ends keeps the T120 one.
+                finalScorecard = session.finalScorecard ?: engine.getEndingScorecard(),
                 turnsCompleted = turnsCompleted
             )
         } else {
-            _sessionState.value.copy(turnsCompleted = turnsCompleted)
+            session.copy(turnsCompleted = turnsCompleted)
         }
 
         // 4. Commit autosave + history (single transaction)
         commitCompletedTurn(completedTurn)
-        if (campaignOver) {
+        if (halted) {
             audio.stopAll()
             return snapshot
         }
@@ -676,7 +707,8 @@ class GameSessionController(
         crisisTurn = -1
         audio.resetDefcon(calculateDefcon())
 
-        val gameOver = extras?.gameOver == true
+        val phase = extras?.phase ?: SessionPhase.CAMPAIGN
+        val gameOver = !phase.acceptsTurns
         val stats = extras?.stats ?: SessionStats(turnsCompleted = meta.currentTurn - 1)
         _crisisState.value = null
         _commandState.value = CommandConsolePresenter.present(
@@ -685,12 +717,12 @@ class GameSessionController(
         _sessionState.value = SessionState(
             activeView = if (gameOver) WarRoomScreenView.SCORECARD else WarRoomScreenView.BRIEFING,
             currentTurn = meta.currentTurn,
-            maxTurns = MAX_TURNS,
             playerNationId = iso,
             playerNationName = meta.playerNationName,
             playerLeaderName = meta.playerLeader,
-            isGameOver = gameOver,
-            finalScorecard = if (gameOver) engine.getEndingScorecard() else null,
+            phase = phase,
+            // Pre-v4 finished saves have no frozen scorecard; their engine history ends at the final turn.
+            finalScorecard = if (phase == SessionPhase.CAMPAIGN) null else extras?.officialScorecard ?: engine.getEndingScorecard(),
             turnsCompleted = stats.turnsCompleted,
             totalDirectivesIssued = stats.directivesIssued,
             totalCrisesResolved = stats.crisesResolved,
@@ -759,7 +791,7 @@ class GameSessionController(
         if (slotId in SaveGameRecord.ALL_SLOTS) saves.slot(slotId) else null
 
     private fun autosaveName(): String =
-        "${_sessionState.value.playerNationName}-${TurnClock.year(engine.state.turn).coerceAtMost(2009)}-Autosave"
+        "${_sessionState.value.playerNationName}-${TurnClock.year(engine.state.turn)}-Autosave"
 
     private fun snapshot(): SessionSnapshot {
         val session = _sessionState.value
@@ -791,7 +823,8 @@ class GameSessionController(
                 crashProgramActive = crashProgramActive,
                 commandProjectSequence = projects.commandSequence,
                 researchJson = StateSerialization.serializeResearch(engine.research),
-                gameOver = session.isGameOver,
+                phase = session.phase,
+                officialScorecard = session.finalScorecard,
                 engineHistory = engine.history.toList(),
                 turnCrisis = TurnCrisis(crisisTurn, modal?.eventId, modal?.selectedChoiceId),
                 pendingOrders = pendingOrders,

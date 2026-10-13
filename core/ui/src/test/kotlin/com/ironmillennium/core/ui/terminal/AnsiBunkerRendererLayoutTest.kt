@@ -1,5 +1,6 @@
 package com.ironmillennium.core.ui.terminal
 
+import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.HistoryGrade
 import com.ironmillennium.core.engine.model.ScorecardResult
 import com.ironmillennium.core.engine.model.SimulationState
@@ -10,6 +11,7 @@ import com.ironmillennium.core.ui.model.CrisisChoiceState
 import com.ironmillennium.core.ui.model.CrisisModalState
 import com.ironmillennium.core.ui.model.DiplomacyMatrixUiState
 import com.ironmillennium.core.ui.model.ModifierDiffChipState
+import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.model.TechNodeDisplayItem
 import com.ironmillennium.core.ui.model.TechNodeStatus
 import com.ironmillennium.core.ui.model.TechTreeUiState
@@ -166,6 +168,15 @@ class AnsiBunkerRendererLayoutTest {
         assertEquals("\u001B[38;2;255;140;0m", palette.defcon(2))
         assertEquals(palette.DEFCON_RED, palette.defcon(1))
         assertEquals("", AnsiPalette(enabled = false).defcon(2))
+    }
+
+    @Test
+    fun extendedScorecardKeepsFullTitleAndDifficulty() {
+        val card = ScorecardResult(610.7, HistoryGrade.B, "Pragmatic Guardian", mapOf("economy" to 156.7))
+        val output = AnsiBunkerRenderer(enableAnsiColor = false).renderScorecard(card, 360, SessionPhase.ENDED, Difficulty.HARD)
+        assertAllLinesAre69Columns("scorecard-extended", output)
+        assertTrue(output.contains("연장 통치 240턴 | 난이도: ${Difficulty.HARD.labelKo}"))
+        assertTrue(output.contains("B 등급 (Pragmatic Guardian)"))
     }
 
     @Test

@@ -8,8 +8,11 @@ import com.ironmillennium.core.database.model.EventTrigger
 import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
+import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.tech.TechCatalog
+import com.ironmillennium.core.ui.model.SessionPhase
+import com.ironmillennium.core.ui.model.WarRoomScreenView
 import com.ironmillennium.core.ui.session.GameSessionController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -138,11 +141,14 @@ class GameSessionControllerIntegrationTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun finishedCampaignResumesAsGameOverWithItsWorldIntact() {
+    fun completedCampaignResumesOnItsScorecardWithItsWorldIntact() {
         val dbPath = tempDir.resolve("finished.db")
         val first = newController(repo = GameStateRepository.openFile(dbPath))
         first.startSession("KOR")
-        repeat(GameSessionController.MAX_TURNS) { first.advanceTurn() }
+        assertFalse(first.continueCampaign(), "continue is only offered on the T120 scorecard")
+        assertFalse(first.retire(), "retire is not offered during the campaign")
+        repeat(GameSessionController.CAMPAIGN_TURNS) { first.advanceTurn() }
+        assertEquals(SessionPhase.CAMPAIGN_COMPLETE, first.sessionState.value.phase)
         assertTrue(first.sessionState.value.isGameOver)
         val relations = first.worldState.relations
         val scorecard = first.sessionState.value.finalScorecard
@@ -150,30 +156,128 @@ class GameSessionControllerIntegrationTest {
         first.gameStateRepository.close()
 
         val second = newController(repo = GameStateRepository.openFile(dbPath))
-        assertTrue(second.getSaveSlot(0)!!.campaignFinished)
+        assertEquals(SessionPhase.CAMPAIGN_COMPLETE, second.getSaveSlot(0)!!.phase)
+        assertEquals(GameSessionController.CAMPAIGN_TURNS + 1, second.getSaveSlot(0)!!.turnNumber, "no T120 clamp")
         assertTrue(second.loadSession(0))
         assertNull(second.lastLoadNotice)
         val session = second.sessionState.value
-        assertTrue(session.isGameOver, "a finished campaign must not resume as a live game")
-        assertEquals(com.ironmillennium.core.ui.model.WarRoomScreenView.SCORECARD, session.activeView)
-        assertEquals(GameSessionController.MAX_TURNS + 1, second.worldState.turn)
+        assertEquals(SessionPhase.CAMPAIGN_COMPLETE, session.phase, "a completed campaign must not resume as a live game")
+        assertEquals(WarRoomScreenView.SCORECARD, session.activeView)
+        assertEquals(GameSessionController.CAMPAIGN_TURNS + 1, second.worldState.turn)
         assertEquals(relations, second.worldState.relations, "the world must not be reset to its initial state")
-        assertEquals(scorecard, session.finalScorecard, "same history, same scorecard")
+        assertEquals(scorecard, session.finalScorecard, "the official scorecard is persisted as frozen")
     }
 
     @Test
-    fun regimeCollapseIsPersistedAsGameOver() {
+    fun extendedReignSavesLoadsAndResumesDeterministicallyPastTurn120() {
+        val dbPath = tempDir.resolve("extended.db")
+        val first = newController(repo = GameStateRepository.openFile(dbPath))
+        first.startSession("KOR", gameSeed = 11L)
+        repeat(GameSessionController.CAMPAIGN_TURNS) { first.advanceTurn() }
+        val official = first.sessionState.value.finalScorecard
+        assertNotNull(official)
+
+        assertTrue(first.continueCampaign())
+        assertFalse(first.continueCampaign(), "continue is a one-way transition")
+        assertEquals(SessionPhase.EXTENDED, first.sessionState.value.phase)
+        assertEquals(WarRoomScreenView.BRIEFING, first.sessionState.value.activeView)
+        assertEquals(121, first.engine.state.turn)
+        assertTrue(first.saveSession(1, "T121"))
+        assertEquals(2010, first.gameStateRepository.loadSaveGame(1)!!.saveGame.currentYear)
+
+        val firstRun = (1..3).map { first.advanceTurn() }
+        assertEquals(124, first.engine.state.turn)
+        assertEquals(true, first.lastCommitSucceeded, "T121..T123 commits must pass the v4 schema")
+        assertEquals(official, first.sessionState.value.finalScorecard, "the official score stays frozen")
+
+        assertTrue(first.loadSession(1))
+        assertEquals(SessionPhase.EXTENDED, first.sessionState.value.phase)
+        assertEquals(121, first.engine.state.turn)
+        assertEquals(official, first.sessionState.value.finalScorecard)
+        val replay = (1..3).map { first.advanceTurn() }
+        assertEquals(firstRun, replay, "same save, same seed: the extended turns replay identically")
+        first.close()
+        first.gameStateRepository.close()
+
+        val second = newController(repo = GameStateRepository.openFile(dbPath))
+        assertTrue(second.loadSession(0))
+        assertEquals(SessionPhase.EXTENDED, second.sessionState.value.phase)
+        assertEquals(124, second.engine.state.turn)
+        assertEquals(123, second.gameStateRepository.getTurnHistories(0).size)
+        assertTrue(second.retire())
+        assertEquals(SessionPhase.ENDED, second.sessionState.value.phase)
+        assertTrue(second.loadSession(0))
+        assertEquals(SessionPhase.ENDED, second.sessionState.value.phase, "retire is persisted")
+        assertEquals(official, second.sessionState.value.finalScorecard)
+    }
+
+    @Test
+    fun extendedSavesAtTurn121And300ReplayIdenticallyWithCappedRecords() {
+        val dbPath = tempDir.resolve("extended300.db")
+        val controller = newController(repo = GameStateRepository.openFile(dbPath))
+        controller.startSession("KOR", gameSeed = 23L)
+        repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
+        val official = controller.sessionState.value.finalScorecard
+        assertEquals(GameSessionController.CAMPAIGN_TURNS, controller.engine.history.size)
+        assertTrue(controller.continueCampaign())
+
+        for ((slot, turn) in listOf(1 to 121, 2 to 300)) {
+            while (controller.engine.state.turn < turn) controller.advanceTurn()
+            assertTrue(controller.saveSession(slot, "T$turn"))
+            val history = controller.engine.history.toList()
+            val firstRun = (1..3).map { controller.advanceTurn() }
+
+            assertTrue(controller.loadSession(slot))
+            assertEquals(turn, controller.engine.state.turn)
+            assertEquals(history, controller.engine.history, "T$turn: the history window survives save and load")
+            assertEquals(firstRun, (1..3).map { controller.advanceTurn() }, "T$turn replay")
+        }
+
+        val history = controller.engine.history
+        assertEquals(IronMillenniumEngine.HISTORY_WINDOW, history.size)
+        assertEquals((183..302).toList(), history.map { it.turn }, "only the newest snapshots are kept")
+        val rows = controller.gameStateRepository.getTurnHistories(0)
+        assertEquals((63..302).toList(), rows.map { it.turnNumber }, "autosave keeps the newest 240 turn histories")
+        assertEquals(controller.activeEventFlags.sorted(), rows.last().eventFlags, "cumulative flags rebuilt from per-turn deltas")
+        assertEquals(GameStateRepository.MAX_TURN_HISTORIES, controller.gameStateRepository.getTurnHistories(2).size)
+        assertEquals(official, controller.sessionState.value.finalScorecard, "the official score stays frozen")
+    }
+
+    @Test
+    fun preWindowSavesWithLongerEngineHistoryLoadTheNewestWindow() {
+        val controller = newController()
+        controller.startSession("KOR")
+        repeat(2) { controller.advanceTurn() }
+        val long = (1..130).map { controller.engine.history.last().copy(turn = it) }
+        controller.engine.history.clear()
+        controller.engine.history.addAll(long)
+        assertTrue(controller.saveSession(1, "legacy-length history"))
+
+        assertTrue(controller.loadSession(1))
+        assertEquals(long.takeLast(IronMillenniumEngine.HISTORY_WINDOW), controller.engine.history)
+    }
+
+    @Test
+    fun regimeCollapseEndsTheSessionInEveryPhase() {
         val controller = newController()
         controller.startSession("KOR")
         assertTrue(controller.saveSession(1, "alive"))
         controller.engine.state.stability = 0.0
         controller.advanceTurn()
-        assertTrue(controller.sessionState.value.isGameOver)
+        assertEquals(SessionPhase.ENDED, controller.sessionState.value.phase)
 
         assertTrue(controller.loadSession(0))
-        assertTrue(controller.sessionState.value.isGameOver, "the collapse autosave must load as finished")
+        assertEquals(SessionPhase.ENDED, controller.sessionState.value.phase, "the collapse autosave must load as finished")
         assertTrue(controller.loadSession(1))
-        assertFalse(controller.sessionState.value.isGameOver)
+        assertEquals(SessionPhase.CAMPAIGN, controller.sessionState.value.phase)
+
+        repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
+        val official = controller.sessionState.value.finalScorecard
+        assertTrue(controller.continueCampaign())
+        controller.engine.state.stability = 0.0
+        controller.advanceTurn()
+        assertEquals(SessionPhase.ENDED, controller.sessionState.value.phase, "a collapse in the extended reign ends it")
+        assertEquals(official, controller.sessionState.value.finalScorecard, "the T120 grade is never recomputed")
     }
 
     @Test

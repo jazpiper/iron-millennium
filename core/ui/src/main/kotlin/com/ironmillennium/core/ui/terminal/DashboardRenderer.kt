@@ -19,7 +19,7 @@ internal class DashboardRenderer(private val palette: AnsiPalette) {
         val sb = StringBuilder()
         sb.appendLine("+$BORDER_LINE+")
         sb.appendLine(
-            boxLine(" $BOLD$RADAR_GREEN[${h.nationId}] ${h.nationName}$RESET $TEXT_PRIMARY| ${h.dateFormatted} (Turn ${h.turn}/${h.maxTurns})$RESET")
+            boxLine(" $BOLD$RADAR_GREEN[${h.nationId}] ${h.nationName}$RESET $TEXT_PRIMARY| ${h.dateFormatted} (${TurnClock.turnLabel(h.turn)})$RESET")
         )
         sb.appendLine(
             boxLine(" $defconColor$BOLD[DEFCON ${h.defcon}]$RESET $TEXT_PRIMARY| PP: ${h.politicalPower.toInt()} PP | 국고: ${h.treasuryDisplay} | 난이도: ${h.difficulty.labelKo}$RESET")

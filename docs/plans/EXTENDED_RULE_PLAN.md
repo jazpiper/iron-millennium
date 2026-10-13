@@ -1,6 +1,6 @@
 # 연장 통치 모드 계획 (A안: 120턴 이후 계속 플레이)
 
-작성 2026-10-13 · 상태: 계획 · 선행 조건: [BALANCE_PLAN.md](BALANCE_PLAN.md) B0~B5 완료
+작성 2026-10-13 · 상태: A1 완료(§5.1), A2 완료(§5.2), A3~A8 계획 · 선행 조건: [BALANCE_PLAN.md](BALANCE_PLAN.md) B0~B5 완료
 
 ## 1. 목표와 범위
 
@@ -89,14 +89,14 @@ CAMPAIGN (T1~120) ──120턴 완료──▶ CAMPAIGN_COMPLETE ──"계속 �
 
 ## 4. 스키마 변경 (승인 필요)
 
-`Schema.kt:88,156`의 CHECK `year ≤ 2009`와 `DatabaseModels.kt:69-71`의 `require`를 풀어야 한다. SQLite는 CHECK를 수정할 수 없으므로 v3→v4 마이그레이션에서 `save_games`·`turn_histories`를 다시 만든다(v3 마이그레이션과 같은 방식). DB 스키마 변경이므로 구현 전에 따로 승인을 받는다.
+`Schema.kt:88,156`의 CHECK `year ≤ 2009`와 `DatabaseModels.kt:69-71`의 `require`를 풀어야 한다. SQLite는 CHECK를 수정할 수 없으므로 v3→v4 마이그레이션에서 `save_games`·`turn_histories`를 다시 만든다(v3 마이그레이션과 같은 방식). DB 스키마 변경이므로 구현 전에 따로 승인을 받는다. → 2026-10-13 승인, A1에서 구현(`turn_histories`에는 연도 CHECK가 없어 `save_games`만 다시 만든다).
 
 ## 5. 작업 단계
 
 | 단계 | 내용 | 주요 파일 | 완료 기준 |
 |---|---|---|---|
-| A1 | 세션 단계, `continue`/`retire`, 클램프·하드코딩 제거, 스키마 v4 | `GameSessionController`, `SaveSlotService`, `DatabaseModels`, `Schema`, `CliArgs`, `Main`, 화면 3종 | T121 저장·로드·재개 왕복 테스트 통과, 기존 v3 저장이 그대로 열림 |
-| A2 | 기록 상한(§3.4), 만료 조약 정리 | `IronMillenniumEngine`, `TurnStateCodec`, `TurnHistoryDao`, `WorldAiEngine` | T600 헤드리스 진행에서 저장 크기·턴 시간 목표 충족 |
+| A1 (완료, §5.1) | 세션 단계, `continue`/`retire`, 클램프·하드코딩 제거, 스키마 v4 | `GameSessionController`, `SaveSlotService`, `DatabaseModels`, `Schema`, `CliArgs`, `Main`, 화면 3종 | T121 저장·로드·재개 왕복 테스트 통과, 기존 v3 저장이 그대로 열림 |
+| A2 (완료, §5.2) | 기록 상한(§3.4), 만료 조약 정리 | `IronMillenniumEngine`, `TurnStateCodec`, `TurnHistoryDao`, `WorldAiEngine` | T600 헤드리스 진행에서 저장 크기·턴 시간 목표 충족 |
 | A3 | 지도자 승계, 라이벌 위협 상한, `Act.EXTENDED` | `LeaderProfile`, `WorldAiEngine`, `SimulationFormulas`, `DomainModels`, 데이터 파일 | 같은 시드면 승계 결과 동일, 실존 인물 이름이 연장 구간에 나오지 않음 |
 | A4 | 이벤트 재등장, 절차형 위기 30종 | `CrisisDirector`, `data/events/*`, `DATA_SCHEMA.md` | T121~240 동안 위기 없는 턴 비율 ≤ 50% |
 | A5 | 반복 연구 | `ResearchManager`, `TechCatalog` | 반복 연구 효과가 상한 안에 머묾 |
@@ -105,6 +105,44 @@ CAMPAIGN (T1~120) ──120턴 완료──▶ CAMPAIGN_COMPLETE ──"계속 �
 | A8 | 문서·테스트 정리 | 아래 §6 | 전체 테스트 통과 |
 
 A1과 A2를 먼저 하고, A3~A7은 서로 독립이라 병렬로 진행할 수 있다.
+
+### 5.1 A1 결과 (2026-10-13 완료)
+
+- **세션 단계:** `SessionPhase`(`CAMPAIGN`·`CAMPAIGN_COMPLETE`·`EXTENDED`·`ENDED`)가 `gameOver`를 대신한다. `SessionState.isGameOver`는 "턴을 진행할 수 없는 단계"를 뜻하는 계산 속성으로만 남겼다. 공식 점수는 `CAMPAIGN_COMPLETE`(또는 붕괴) 때 한 번 계산해 extras `officialScorecard`에 저장하고 다시 계산하지 않는다. `GameSessionController.continueCampaign()`/`retire()`가 단계를 바꾸고 자동 저장에 기록한다. `MAX_TURNS`는 `CAMPAIGN_TURNS = 120`(`TurnClock.CAMPAIGN_TURNS`)으로 바꿨다.
+- **클램프·하드코딩:** 저장 연도·턴 클램프, 자동 저장 이름의 2009 상한, `SaveGameRecord`의 상한 검사를 지웠다. 화면 턴 표기는 `TurnClock.turnLabel`(`Turn n/120` → `연장 N년차 (Turn n)`)로 모았다. `AiBriefingCoordinator`의 선행 생성 중단은 `CAMPAIGN` 단계의 120턴에만 걸린다.
+- **스키마 v4:** `save_games`를 다시 만들어 `check_year`를 `current_year >= 2000`으로 바꿨다. v3 재생성과 같은 함수(`Schema.rebuildSaveGames`)를 쓰고 한 트랜잭션 안에서 끝난다. 옛 코드로 만든 실제 v3 파일(`core/ui/src/test/resources/fixtures/v3_legacy_saves.db`)로 마이그레이션과 단계 판정(T120 완료 → `CAMPAIGN_COMPLETE`, T6 붕괴 → `ENDED`)을 검사한다.
+- **CLI:** 결과 보고서에서 `continue`/`retire`를 받는다. `--turns` 상한은 600이고, 120보다 큰 값만 결과 보고서 뒤에 자동으로 계속 통치한다(기본 `--playthrough`는 지금처럼 결과 보고서에서 멈춤). `--resume`으로 `CAMPAIGN_COMPLETE` 세이브를 열면 결과 보고서와 선택지가 나온다.
+- **연장 구간 동작:** 지금 규칙 그대로 계속 진행한다. 지도자는 2009년 인물이 남고(`LeaderProfile` 클램프), 막은 Act 4에 머물며 날짜 이벤트는 더 나오지 않는다. 이 부분은 A3~A7 몫이다.
+- **검증:** 전체 테스트 596개 통과. `:app:balanceReport` 요약과 50개 실행 CSV가 변경 전과 바이트 단위로 같다(T1~120 밸런스 불변). KOR 헤드리스(시드 무작위, JVM 기동 포함) 기준선은 아래와 같다. A2의 비교 기준으로 쓴다.
+
+| 턴 | 실행 시간 | DB 파일 | 슬롯 0 extras | 슬롯 0 world | 슬롯 0 `turn_histories` |
+|---|---|---|---|---|---|
+| T120 | 3.4초 | 1.53MB | 111KB | 40KB | 120행, 56KB |
+| T240 | 2.3초 | 1.87MB | 216KB | 40KB | 240행, 125KB |
+| T360 | 3.5초 | 2.20MB | 321KB | 40KB | 360행, 199KB |
+
+extras는 턴당 약 0.9KB(`engineHistory`), 히스토리 행은 누적 플래그 때문에 행당 크기가 점점 커진다. §3.4의 상한이 이 두 가지를 겨냥한다.
+
+### 5.2 A2 결과 (2026-10-13 완료)
+
+- **엔진 히스토리 창:** `IronMillenniumEngine.history`는 최근 120개(`HISTORY_WINDOW`)만 남기고, extras `engineHistory`도 그만큼만 저장한다. 120개보다 긴 옛 저장은 불러올 때 마지막 120개만 쓴다. 창 크기가 캠페인 길이와 같아서 T1~120에서는 전체 히스토리와 똑같고, 점수표·밸런스 하네스 결과도 바뀌지 않는다. T121부터 `getEndingScorecard()`는 자연히 최근 120턴 평균이 된다(A6의 "최근 10년 통치 평가"가 이 창을 쓴다). 공식 등급은 A1의 `officialScorecard`가 이미 고정하므로 §3.4의 "누적 합계 고정 저장"은 따로 만들지 않았다. 통치 기간·최고 GDP·최장 평화 기간 같은 연장 기록 집계는 A6에서 정한다.
+- **`turn_histories` 상한:** 슬롯당 최근 240행(`GameStateRepository.MAX_TURN_HISTORIES`)만 남긴다. `commitTurn`·`recordTurnHistory`·`saveGameWithHistories`·`copyTurnHistories`가 같은 트랜잭션 안에서 오래된 행을 지운다. 옛 저장에 240행을 넘는 슬롯이 있으면 다음 쓰기 때 정리된다.
+- **플래그 증분 저장:** `event_flags_json`에 그 턴에 추가된 플래그만 `{"added":[...]}`로 쓰고, 읽을 때 턴 순서로 누적해 지금처럼 전체 목록을 돌려준다. JSON 배열은 "그 턴의 전체 목록"으로 읽으므로 누적 배열이 든 옛 행도 그대로 맞게 읽힌다. 형식은 첫 글자(`[`/`{`)로 가르고 스키마는 바꾸지 않았다(v4 유지). 정리로 맨 앞 행이 바뀌거나 중간 턴을 다시 쓰면 다음 행을 전체 배열로 다시 써서 누적이 끊기지 않는다.
+- **만료 조약:** 먼저 테스트로 확인한 결과 `WorldAiEngine.kt:285`의 중복 검사는 이미 `!isExpired(turn)`로 만료 조약을 빼고 있어 재체결을 막지 않았다(`TreatyExpiryTest`). 월드 단계 시작 때 만료 조약을 `activeTreaties`에서 지우도록 바꿨다. 지금 코드에는 `expiresTurn`을 넣는 곳이 없어 모든 조약이 무기한이므로 이 정리는 현재 실행 결과에 영향을 주지 않는다.
+- **검증:** 전체 테스트 606개 통과(새 테스트: 플래그 증분·옛 누적 행·240행 상한·복사 정리·중간 턴 교체, 조약 만료 2건, T121·T300 저장/로드 재현과 히스토리 창, 긴 옛 `engineHistory` 로드). `:app:balanceReport` 요약과 50개 실행 CSV가 변경 전과 바이트 단위로 같다.
+
+헤드리스 측정(`--playthrough --mock-llm --turns=N`, 시드 무작위, JVM 기동 약 0.5초 포함). A1 열은 같은 장비에서 A1 커밋을 빌드해 함께 잰 값이다. 히스토리 크기는 슬롯 0 행의 텍스트 컬럼 길이 합이라 §5.1 표와 재는 방법이 다르다.
+
+| KOR | 실행 시간 (A1 → A2) | DB 파일 | 슬롯 0 extras | 슬롯 0 `turn_histories` |
+|---|---|---|---|---|
+| T120 | 1.78초 → 1.64초 | 1.37MB → 1.36MB | 111KB → 111KB | 120행 39KB → 120행 32KB |
+| T240 | 2.06초 → 2.07초 | 1.71MB → 1.44MB | 216KB → 107KB | 240행 108KB → 240행 71KB |
+| T360 | 3.18초 → 2.71초 | 2.05MB → 1.45MB | 321KB → 106KB | 360행 183KB → 240행 77KB |
+| T600 | 6.42초 → 3.97초 | 2.72MB → 1.46MB | 535KB → 109KB | 600행 332KB → 240행 78KB |
+
+- **저장 크기 목표 충족:** T600 DB는 T120의 1.08배다(목표 2배 이하). T240 이후로는 extras·히스토리가 거의 늘지 않는다. world 상태는 두 버전 모두 약 40KB로 일정하다.
+- **턴 시간 목표 충족:** 턴당 한계 시간은 T1~120 약 6~7ms, T120~600 약 5~6ms, T360~600 약 5ms다. A1은 T120~600이 약 11ms였다(저장마다 커지는 extras 직렬화와 누적 플래그 행 때문).
+- **USA:** T120 1.16초·1.37MB, T240 1.90초·1.45MB(extras 112KB, 240행), T360 2.52초·1.46MB. `--turns=600`은 세 번 모두 T389~419에서 정권 붕괴로 끝났고 DB는 1.46MB였다. A1도 T417에서 붕괴했다(2.22MB). 붕괴 자체는 연장 구간 밸런스 문제로 A2 범위 밖이다. KOR도 A1 측정 중 한 번 T571에서 붕괴했다.
 
 ## 6. 테스트
 

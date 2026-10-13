@@ -376,7 +376,7 @@ class GameStatePersistenceTest {
             repo.saveGame(save(slot = 2))
             rawConnection().use { raw ->
                 raw.createStatement().use {
-                    it.execute("UPDATE save_games SET current_turn = 999 WHERE slot_id = 2")
+                    it.execute("UPDATE save_games SET current_turn = 0 WHERE slot_id = 2")
                 }
             }
             assertEquals(listOf(1), repo.listSaveGames().map { it.slotId })
@@ -440,11 +440,11 @@ class GameStatePersistenceTest {
     }
 
     @Test
-    fun migrationV0toV3() {
+    fun migrationV0toV4() {
         createV0Database(dbFile())
 
         GameStateRepository(url()).use { repo ->
-            // The v3 save_games rebuild must not cascade into the child history rows.
+            // The v3/v4 save_games rebuilds must not cascade into the child history rows.
             assertEquals(listOf("dup-newer", "second"), repo.getTurnHistories(1).map { it.worldNews })
             // New columns usable on the migrated save row, existing data preserved.
             val loaded = repo.loadSaveGame(1)!!.saveGame
@@ -458,11 +458,15 @@ class GameStatePersistenceTest {
             repo.copyTurnHistories(1, 13)
             repo.deleteSaveGame(13)
             assertTrue(repo.getTurnHistories(13).isEmpty(), "Foreign-key cascade must still work after the rebuild")
+            // v4: the extended reign saves past 2009.12 / T120.
+            repo.saveGame(loaded.copy(currentYear = 2049, currentMonth = 12, currentTurn = 600))
+            assertEquals(600, repo.loadSaveGame(1)!!.saveGame.currentTurn)
         }
 
         rawConnection().use { raw ->
             assertEquals(GameStateRepository.SCHEMA_VERSION.toLong(), raw.scalarLong("PRAGMA user_version"))
-            assertEquals(3L, raw.scalarLong("PRAGMA user_version"))
+            assertEquals(4L, raw.scalarLong("PRAGMA user_version"))
+            assertThrows(Exception::class.java, { raw.createStatement().use { it.execute("UPDATE save_games SET current_year = 1999") } }, "the lower year bound stays")
             assertThrows(Exception::class.java) {
                 raw.createStatement().use {
                     it.execute("INSERT INTO save_games VALUES (14,'x',2000,1,1,'KOR','K','L','I','NORMAL','SLM_FAST','[]',0,1,1,NULL,NULL,NULL,NULL)")

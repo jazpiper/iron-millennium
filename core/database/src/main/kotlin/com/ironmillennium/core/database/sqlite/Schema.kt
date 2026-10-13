@@ -5,7 +5,7 @@ import java.sql.Connection
 /** DDL and `PRAGMA user_version` migrations (docs/DATABASE_SCHEMA.md §3 and §7). */
 internal object Schema {
 
-    const val SCHEMA_VERSION = 3
+    const val SCHEMA_VERSION = 4
 
     private val SAVE_GAMES_V2_COLUMNS = listOf("world_state_json", "resolved_event_ids_json", "session_extras_json")
 
@@ -23,14 +23,15 @@ internal object Schema {
             "Database schema version $version is newer than supported version $SCHEMA_VERSION"
         }
         if (version == SCHEMA_VERSION) return
-        // The v3 table rebuild must not cascade-delete child rows; foreign_keys is a no-op inside a transaction.
-        val restoreForeignKeys = version < 3 && conn.autoCommit && foreignKeysEnabled(conn)
+        // The v3/v4 table rebuilds must not cascade-delete child rows; foreign_keys is a no-op inside a transaction.
+        val restoreForeignKeys = version < 4 && conn.autoCommit && foreignKeysEnabled(conn)
         if (restoreForeignKeys) setForeignKeys(conn, false)
         try {
             db.inTransaction {
                 if (version < 1) createV1Tables(conn)
                 if (version < 2) migrateToV2(conn)
-                if (version < 3) migrateToV3(conn)
+                if (version < 3) rebuildSaveGames(conn, "save_games_v3", "current_year >= 2000 AND current_year <= 2009")
+                if (version < 4) rebuildSaveGames(conn, "save_games_v4", "current_year >= 2000")
                 conn.createStatement().use { it.execute("PRAGMA user_version = $SCHEMA_VERSION") }
             }
         } finally {
@@ -48,23 +49,26 @@ internal object Schema {
         conn.createStatement().use { it.execute("PRAGMA foreign_keys = ${if (enabled) "ON" else "OFF"}") }
     }
 
-    /** Widens check_slot_id to 0..13 (act checkpoint slots 11..13) via the SQLite table-rebuild procedure. */
-    private fun migrateToV3(conn: Connection) {
+    /**
+     * SQLite table-rebuild procedure (CHECK constraints cannot be altered): v3 widened check_slot_id to 0..13
+     * (act checkpoints 11..13), v4 drops the `current_year <= 2009` cap for the extended reign.
+     */
+    private fun rebuildSaveGames(conn: Connection, newTable: String, yearCheck: String) {
         val columns = SAVE_GAMES_COLUMNS.joinToString(", ")
         conn.createStatement().use { stmt ->
-            stmt.execute(SAVE_GAMES_V3_DDL)
-            stmt.execute("INSERT INTO save_games_v3 ($columns) SELECT $columns FROM save_games")
+            stmt.execute(saveGamesDdl(newTable, yearCheck))
+            stmt.execute("INSERT INTO $newTable ($columns) SELECT $columns FROM save_games")
             stmt.execute("DROP TABLE save_games")
-            stmt.execute("ALTER TABLE save_games_v3 RENAME TO save_games")
+            stmt.execute("ALTER TABLE $newTable RENAME TO save_games")
             stmt.executeQuery("PRAGMA foreign_key_check").use { rs ->
                 check(!rs.next()) { "Foreign key violation after save_games rebuild in table ${rs.getString(1)}" }
             }
         }
     }
 
-    private val SAVE_GAMES_V3_DDL: String =
+    private fun saveGamesDdl(table: String, yearCheck: String): String =
         """
-        CREATE TABLE save_games_v3 (
+        CREATE TABLE $table (
             slot_id INTEGER PRIMARY KEY NOT NULL,
             save_name TEXT NOT NULL,
             current_year INTEGER NOT NULL,
@@ -85,7 +89,7 @@ internal object Schema {
             resolved_event_ids_json TEXT,
             session_extras_json TEXT,
             CONSTRAINT check_slot_id CHECK (slot_id >= 0 AND slot_id <= 13),
-            CONSTRAINT check_year CHECK (current_year >= 2000 AND current_year <= 2009),
+            CONSTRAINT check_year CHECK ($yearCheck),
             CONSTRAINT check_month CHECK (current_month >= 1 AND current_month <= 12)
         )
         """.trimIndent()

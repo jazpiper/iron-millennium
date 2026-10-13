@@ -35,8 +35,12 @@ class AnsiBunkerRenderer(
 
     fun renderCommandConsole(state: CommandConsoleState): String = commandConsole.render(state)
 
-    fun renderScorecard(result: ScorecardResult, turn: Int, difficulty: Difficulty = Difficulty.NORMAL): String =
-        scorecard.render(result, turn, difficulty)
+    fun renderScorecard(
+        result: ScorecardResult,
+        turn: Int,
+        phase: SessionPhase = SessionPhase.ENDED,
+        difficulty: Difficulty = Difficulty.NORMAL
+    ): String = scorecard.render(result, turn, phase, difficulty)
 
     fun renderDiplomacyMatrix(state: DiplomacyMatrixUiState): String = diplomacyMatrix.render(state)
 

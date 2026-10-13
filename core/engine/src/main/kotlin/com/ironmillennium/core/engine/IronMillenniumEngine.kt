@@ -19,6 +19,8 @@ class IronMillenniumEngine(
 ) {
     val initialGdp: Double = state.gdp
     val initialMoney: Double = state.money
+
+    /** The most recent [HISTORY_WINDOW] snapshots; within the campaign this is the full history. */
     val history: MutableList<TurnSnapshot> = mutableListOf()
 
     /** Per-term diagnostics of the last [step]; read-only, never persisted. */
@@ -603,6 +605,7 @@ class IronMillenniumEngine(
             coercionEvent = coercionEvent
         )
         history.add(snapshot)
+        if (history.size > HISTORY_WINDOW) history.removeAt(0)
         state.turn += 1
         return snapshot
     }
@@ -637,6 +640,7 @@ class IronMillenniumEngine(
             iso != state.nationIso && baseline.gdp > state.gdp
         }
 
+    /** Averages over [history], so past T120 it scores the recent window; the official T120 card is frozen by the session. */
     fun getEndingScorecard(): ScorecardResult {
         val avgSupply = if (history.isEmpty()) state.supplyLevel else history.map { it.supplyLevel }.average()
         val deterredShare = if (history.isEmpty()) 1.0 else history.count { it.deterrenceRatio >= 1.0 }.toDouble() / history.size
@@ -661,6 +665,9 @@ class IronMillenniumEngine(
     }
 
     companion object {
+        /** Snapshots kept in [history] and in saves; equals the campaign length, so T1–120 aggregates are unchanged. */
+        const val HISTORY_WINDOW = 120
+
         // Outside the world phase's salts (1-3), which fork the same (gameSeed, turn) stream.
         private const val PRESSURE_STREAM_KEY = 0x50524553L
         private const val RESEARCH_STREAM_KEY = 2L

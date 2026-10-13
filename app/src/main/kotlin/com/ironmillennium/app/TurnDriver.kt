@@ -1,6 +1,7 @@
 package com.ironmillennium.app
 
 import com.ironmillennium.core.engine.model.TurnSnapshot
+import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.session.GameSessionController
 
 /** Why an `auto` run ended. */
@@ -99,12 +100,15 @@ class TurnDriver(private val controller: GameSessionController, private val debu
 
     /**
      * Headless campaign of up to [maxTurns] turns: signs every briefing, auto-resolves crises, issues a yearly
-     * directive and starts an affordable national project; [onTurn] sees every completed turn.
+     * directive and starts an affordable national project; [onTurn] sees every completed turn. Only a run asked for
+     * more than a campaign's turns continues past the T120 scorecard into the extended reign; a collapse ends it.
      */
     fun playthrough(maxTurns: Int, onTurn: (index: Int, snapshot: TurnSnapshot) -> Unit = { _, _ -> }): Int {
         var played = 0
+        val extend = maxTurns > GameSessionController.CAMPAIGN_TURNS
         withAudioSuppressed {
             for (t in 1..maxTurns) {
+                if (extend && controller.sessionState.value.phase == SessionPhase.CAMPAIGN_COMPLETE) controller.continueCampaign()
                 if (controller.sessionState.value.isGameOver) break
                 controller.signBriefing()
                 autoResolveCrisis()
