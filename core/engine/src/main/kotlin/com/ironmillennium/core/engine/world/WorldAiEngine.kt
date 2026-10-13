@@ -416,6 +416,11 @@ object WorldAiEngine {
             minorActors[minorId] = nextState
         }
 
+        // 5b. NPC-vs-NPC wars: armistice, §2.9 war gate, §5.7 call to arms; declarations execute their anchors below
+        val warOutcome = NpcWarResolver.resolve(worldState, relations, playerNation, leaders, liveAnchors)
+        executedActions.addAll(warOutcome.actions)
+        digestCandidates.addAll(warOutcome.digest)
+
         // 6. Anchor bookkeeping: executed on an exact match inside the window, derailed once the window closes
         val updatedAnchors = worldState.activeAnchors.map { anchor ->
             when {
@@ -523,6 +528,8 @@ object WorldAiEngine {
             minorActors = minorActors,
             activeAnchors = updatedAnchors,
             activeTreaties = treaties,
+            activeWars = warOutcome.wars,
+            npcWarCrisisTurns = warOutcome.crisisTurns,
             flags = flags,
             globalGravity = updatedGlobalGravity,
             regionalGravity = updatedRegionalGravity,
@@ -638,6 +645,8 @@ object WorldAiEngine {
         }
         for (anchor in liveAnchors) {
             if (nation !in anchor.actors || anchor.target == nation || anchor.ramp(turn) <= 0.0) continue
+            // §2.9: wars on a state go through the war gate (NpcWarResolver); the targetless Afghan campaign stays a slot action.
+            if (anchor.action == ActionKey.DECLARE_WAR && anchor.target != null) continue
             val meta = DiplomaticActionCatalog.CATALOG[anchor.action]
             val cand = CandidateAction(
                 key = anchor.action,

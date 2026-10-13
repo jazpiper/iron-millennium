@@ -1,6 +1,7 @@
 package com.ironmillennium.core.engine.world.diplomacy
 
 import com.ironmillennium.core.engine.world.NationId
+import com.ironmillennium.core.engine.world.Region
 
 enum class TreatyType {
     NON_AGGRESSION_PACT,
@@ -41,10 +42,13 @@ enum class AllianceResponse {
     DECLINE        // Dishonor treaty obligations (breach penalty applies)
 }
 
+/** An NPC-vs-NPC war (§2.9). [theater] is the first defender's home region; [armisticePressure] ends it at 100. */
 data class WarState(
     val warId: String,
     val aggressors: Set<NationId>,
     val defenders: Set<NationId>,
     val startTurn: Int,
-    val intensity: Double = 1.0
+    val theater: Region,
+    val intensity: Double = 1.0,
+    val armisticePressure: Double = 0.0
 )

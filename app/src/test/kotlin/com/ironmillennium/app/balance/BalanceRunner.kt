@@ -49,7 +49,13 @@ data class TurnRow(
     val debtRatio: Double,
     val politicalPower: Double,
     val deterrence: Double,
-    val atWar: Boolean
+    val atWar: Boolean,
+    val rivalRelation: Double = 0.0,
+    /** Nation the player is at war with after this turn ("" at peace); in auto play only the world AI opens wars. */
+    val warEnemy: String = "",
+    val regionalWar: Boolean = false,
+    /** Active NPC-vs-NPC war ids after this turn, ';'-joined. */
+    val npcWars: String = ""
 ) {
     val year: Int get() = 2000 + (turn - 1) / 12
 }
@@ -118,7 +124,9 @@ object BalanceRunner {
             naturalUnemployment = s.naturalUnemployment, inflation = snap.inflation, techTier = s.techTier,
             defcon = c.calculateDefcon(), coercion = snap.coercionEvent, oilDeficit = snap.oilDeficitRatio,
             electronicsShortage = s.electronicsShortage, moneyBillions = s.money / 1e9, debtRatio = s.debt / s.gdp,
-            politicalPower = s.politicalPower, deterrence = snap.deterrenceRatio, atWar = snap.isAtWar
+            politicalPower = s.politicalPower, deterrence = snap.deterrenceRatio, atWar = snap.isAtWar,
+            rivalRelation = s.rivalRelation, warEnemy = c.activeWarTarget?.targetNationId ?: "", regionalWar = s.regionalWar,
+            npcWars = c.worldState.activeWars.joinToString(";") { w -> w.warId + (w.defenders.drop(1).takeIf { it.isNotEmpty() }?.joinToString("+", "+") ?: "") }
         )
     }
 

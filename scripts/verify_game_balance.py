@@ -249,6 +249,7 @@ OPPOSITION_STABILITY_COEF = 0.05
 OPPOSITION_WAR_INFLOW = 2.0          # a long war drives the stock to the old wartime constant 40
 OPPOSITION_KOR_SUMMIT = 15.0
 WAR_WEARINESS_CAP = 1.5              # opinion weariness min(cap, 0.5 * war_months) (BALANCE_PLAN.md B4)
+FORCED_ARMISTICE_STABILITY = 30.0    # a war ends at once below this stability (BALANCE_PLAN.md T2)
 
 # Economic shocks (BALANCE_PLAN.md B3); mirrors SimulationConstants in the Kotlin engine.
 TRADE_EXPOSURE = 1.0                 # SimulationState default (factory KOR uses its data value 1.30)
@@ -901,7 +902,8 @@ class IronMillenniumEngine:
             self.state.armistice_pressure = new_aps
 
             # Armistice / Victory resolution check
-            if self.state.armistice_pressure >= 100.0 or active_war_target.get("force_peace", False):
+            collapsing = self.state.stability < FORCED_ARMISTICE_STABILITY
+            if self.state.armistice_pressure >= 100.0 or active_war_target.get("force_peace", False) or collapsing:
                 self.state.is_at_war = False
                 self.state.war_months = 0
                 if dmg_enemy >= dmg_player:

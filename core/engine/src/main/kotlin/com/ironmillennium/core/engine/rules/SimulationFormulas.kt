@@ -64,11 +64,17 @@ object SimulationConstants {
     // Opinion war weariness min(cap, 0.5·warMonths): cap 1.5 rests wartime stability near 46 (cap 6 rests it near 1).
     const val WAR_WEARINESS_CAP = 1.5
 
-    // AI war on the player (BALANCE_PLAN.md B4, WORLD_AI_DIPLOMACY_INTEL.md §2.9 WAR_CRISIS).
-    const val COERCION_RIVAL_RELATION_DELTA = -10.0
+    // AI war on the player (BALANCE_PLAN.md B4/T2, WORLD_AI_DIPLOMACY_INTEL.md §2.9 WAR_CRISIS).
+    // Runs see 0-3 coercions, so two of them (+10 → −55 → about −100) must open the crisis; −10 never reached −70.
+    const val COERCION_RIVAL_RELATION_DELTA = -65.0
     const val WAR_CRISIS_RELATION = -70.0
     const val WAR_CRISIS_TURNS = 3
-    const val TRUCE_RIVAL_RELATION = -40.0
+    // The rival declares at U_war >= this; Act 4 KOR/JPN (one US pact) sit just below 0.
+    const val PLAYER_WAR_UTILITY_THRESHOLD = -0.1
+    // After a truce the next crisis again needs two coercions (0 → −65 → −100).
+    const val TRUCE_RIVAL_RELATION = 0.0
+    // A war ends at once below this stability: an Act 4 war on KOR's financial-crisis trough otherwise collapses the regime.
+    const val FORCED_ARMISTICE_STABILITY = 30.0
     const val COERCION_DAMPING_STABILITY = 30.0
 
     // Economic shocks (BALANCE_PLAN.md B3); mirrored in scripts/verify_game_balance.py.

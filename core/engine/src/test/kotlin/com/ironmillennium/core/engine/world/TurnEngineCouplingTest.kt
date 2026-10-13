@@ -154,7 +154,7 @@ class TurnEngineCouplingTest {
         val world = initial.copy(
             relations = initial.relations +
                 others.flatMap { listOf((it to NationId.KOR) to 20.0, (NationId.KOR to it) to 20.0) } +
-                mapOf((NationId.RUS to NationId.KOR) to -25.0, (NationId.KOR to NationId.RUS) to -25.0)
+                mapOf((NationId.RUS to NationId.KOR) to 15.0, (NationId.KOR to NationId.RUS) to 15.0)
         )
         val phaseOutputs = mutableListOf<WorldState>()
         val engine = TurnEngine(
