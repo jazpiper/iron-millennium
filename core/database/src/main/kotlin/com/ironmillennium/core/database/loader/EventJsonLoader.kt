@@ -7,12 +7,12 @@ import java.io.File
 import java.io.InputStream
 
 /**
- * High-performance, resilient JSON Loader for Master Event Dataset (180 canonical events).
- * Conforms to docs/DATA_SCHEMA.md & docs/DATABASE_SCHEMA.md §10.
+ * High-performance, resilient JSON Loader for Master Event Dataset (180 campaign events + 32 extended-reign
+ * procedural templates). Conforms to docs/DATA_SCHEMA.md & docs/DATABASE_SCHEMA.md §10.
  */
 object EventJsonLoader {
 
-    const val CANONICAL_EVENT_COUNT: Int = 180
+    const val CANONICAL_EVENT_COUNT: Int = 212
 
     val CANONICAL_EVENT_FILES = listOf(
         "events_2000_2002.json",
@@ -20,7 +20,8 @@ object EventJsonLoader {
         "events_2006_2008.json",
         "events_2008_2009.json",
         "events_nations_unique.json",
-        "events_conditional_generic.json"
+        "events_conditional_generic.json",
+        "events_extended_procedural.json"
     )
 
     /**

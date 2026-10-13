@@ -66,7 +66,9 @@ data class SessionExtras(
     /** Fixed at campaign start; saves written before difficulty existed load as NORMAL. */
     val difficulty: Difficulty = Difficulty.NORMAL,
     /** Default-plan imports are re-planned each step; saves without the key predate player-set imports, so true. */
-    val importsFollowDemand: Boolean = true
+    val importsFollowDemand: Boolean = true,
+    /** Event id → turn it was last resolved (extended-reign recurrence cooldowns); empty in saves before A4. */
+    val eventLastResolved: Map<String, Int> = emptyMap()
 )
 
 /** The crisis shown on [turn] and the choice taken (null = still pending); restored only on that same turn. */
@@ -369,6 +371,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .put("crashProgramActive", e.crashProgramActive)
                 .put("commandProjectSequence", e.commandProjectSequence)
                 .put("research", e.researchJson?.let { JSONObject(it) } ?: JSONObject.NULL)
+                .put("eventLastResolved", JSONObject(e.eventLastResolved))
                 .toString()
         }
 
@@ -456,7 +459,8 @@ class SaveSlotService(private val repository: GameStateRepository) {
                     unOutcomes = TurnStateCodec.decodeOutcomes(o.optJSONArray("unOutcomes")),
                     warNotice = if (o.isNull("warNotice")) null else o.getString("warNotice"),
                     difficulty = Difficulty.parse(o.optString("difficulty")) ?: Difficulty.NORMAL,
-                    importsFollowDemand = o.optBoolean("importsFollowDemand", true)
+                    importsFollowDemand = o.optBoolean("importsFollowDemand", true),
+                    eventLastResolved = intMap(o.optJSONObject("eventLastResolved"))
                 )
             }.getOrNull()
         }

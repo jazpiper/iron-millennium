@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Master Event Dataset Builder & Validator for Iron Millennium.
-Assembles, validates, and writes all 180 canonical events into data/events/.
+Assembles, validates, and writes the 180 campaign events and the extended-reign procedural templates into data/events/.
 """
 
 import os
@@ -23,6 +23,7 @@ from nations_unique_builder_part3 import get_nations_unique_part3
 from nations_unique_builder_part4 import get_nations_unique_part4
 from conditional_generic_builder_part1 import get_conditional_generic_part1
 from conditional_generic_builder_part2 import get_conditional_generic_part2
+from extended_procedural_builder import get_extended_procedural
 
 VALID_FALLBACK_KEYS = {
     "fallback_military",
@@ -122,6 +123,11 @@ def main():
     print(f"\nGrand Total Events: {grand_total} (Expected: 180)")
     assert grand_total == 180, f"Expected 180 events total, got {grand_total}"
 
+    # 4. Extended-reign procedural templates (outside the 180 campaign events)
+    procedural_all = get_extended_procedural()
+    print(f"Extended Procedural Templates: {len(procedural_all)}")
+    grand_total += len(procedural_all)
+
     # Schema & Uniqueness Validation
     all_events_grouped = [
         ("Act 1", act1),
@@ -129,7 +135,8 @@ def main():
         ("Act 3", act3),
         ("Act 4", act4),
         ("Nation Unique", nations_all),
-        ("Conditional Generic", generic_all)
+        ("Conditional Generic", generic_all),
+        ("Extended Procedural", procedural_all)
     ]
     
     seen_ids = set()
@@ -165,6 +172,7 @@ def main():
         ("events_2008_2009.json", act4),
         ("events_nations_unique.json", nations_all),
         ("events_conditional_generic.json", generic_all),
+        ("events_extended_procedural.json", procedural_all),
         ("index.json", {
             "total_events": grand_total,
             "counts": {
@@ -174,7 +182,8 @@ def main():
                 "historical_act4": len(act4),
                 "historical_total": total_historical,
                 "nations_unique": len(nations_all),
-                "conditional_generic": len(generic_all)
+                "conditional_generic": len(generic_all),
+                "extended_procedural": len(procedural_all)
             },
             "events": master_index
         })
@@ -186,7 +195,7 @@ def main():
             json.dump(data, f, ensure_ascii=False, indent=2)
         print(f"Successfully wrote {fname} ({len(data) if isinstance(data, list) else data['total_events']} records)")
 
-    print("\n[SUCCESS] Master Event Dataset build complete: Exactly 180 canonical events validated and written!")
+    print(f"\n[SUCCESS] Master Event Dataset build complete: 180 campaign events + {len(procedural_all)} extended templates validated and written!")
 
 if __name__ == "__main__":
     main()

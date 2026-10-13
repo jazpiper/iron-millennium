@@ -26,6 +26,29 @@ class EventChoiceBalanceTest {
     fun `data carries the rebalance revision marker`() {
         val index = JSONObject(File(eventsDir, "index.json").readText())
         assertEquals("b2-v1", index.optString("balance_revision"), "run scripts/rebalance_events.py after scripts/events/build_all.py")
+        val files = index.getJSONArray("balance_files").toList()
+        assertEquals(EventJsonLoader.CANONICAL_EVENT_FILES, files, "every event file must carry the revision; rerun scripts/rebalance_events.py")
+    }
+
+    @Test
+    fun `procedural templates are extended-only, GDP-scaled and follow the same choice rules`() {
+        val procedural = events.filter { it.recurrence?.extendedOnly == true }
+        assertEquals(32, procedural.size)
+        for (event in procedural) {
+            assertTrue(event.id.startsWith("event_proc_"), event.id)
+            assertTrue(event.recurrence!!.cooldownTurns >= 12, "${event.id} cooldown ${event.recurrence!!.cooldownTurns}")
+            for (choice in event.choices) {
+                val share = choice.num("money_gdp_share")
+                assertTrue(share in -0.01..0.01, "${event.id}/${choice.choiceId} money_gdp_share $share")
+                assertTrue("money_delta" !in choice.stateModifiers, "${event.id}/${choice.choiceId} must scale money by GDP only")
+            }
+        }
+        val proceduralChoices = procedural.flatMap { it.choices }
+        val stability = proceduralChoices.map { it.num("stability_delta") }.average()
+        val opinion = proceduralChoices.map { it.num("opinion_delta") }.average()
+        assertTrue(stability in -1.3..-0.6, "procedural mean stability_delta $stability")
+        assertTrue(abs(opinion) <= 0.2, "procedural mean opinion_delta $opinion")
+        assertTrue(proceduralChoices.any { it.num("opposition_delta") >= 5.0 }, "hard choices must cost opposition")
     }
 
     @Test

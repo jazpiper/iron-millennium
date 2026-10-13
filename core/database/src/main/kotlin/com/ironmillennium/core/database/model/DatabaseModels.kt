@@ -23,7 +23,20 @@ data class EventTrigger(
 )
 
 /**
- * Master Historical Event Model representing one of the 180 canonical events.
+ * Extended-reign recurrence of a conditional generic event (EXTENDED_RULE_PLAN §3.2). Events without one recur
+ * with the default cooldown; [extendedOnly] events never appear in the 120-turn campaign.
+ */
+data class EventRecurrence(
+    val cooldownTurns: Int = DEFAULT_COOLDOWN_TURNS,
+    val extendedOnly: Boolean = false
+) {
+    companion object {
+        const val DEFAULT_COOLDOWN_TURNS = 24
+    }
+}
+
+/**
+ * Master Historical Event Model: the 180 campaign events plus the extended-reign procedural templates.
  */
 data class HistoricalEvent(
     val id: String,
@@ -36,7 +49,8 @@ data class HistoricalEvent(
     val imageFallbackKey: String? = null,
     val sfxCue: String? = null,
     val isDeterministic: Boolean = true,
-    val isBlackSwan: Boolean = false
+    val isBlackSwan: Boolean = false,
+    val recurrence: EventRecurrence? = null
 )
 
 /**

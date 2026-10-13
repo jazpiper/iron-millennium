@@ -1,6 +1,7 @@
 package com.ironmillennium.core.ui.session
 
 import com.ironmillennium.core.database.model.EventChoice
+import com.ironmillennium.core.database.model.EventRecurrence
 import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.engine.model.Difficulty
@@ -10,6 +11,7 @@ import com.ironmillennium.core.ui.model.TurnClock
 import com.ironmillennium.core.ui.wireframe.CrisisModalPresenter
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToLong
 
 /** Outcome of [CrisisDirector.resolve]. */
 sealed interface CrisisResolution {
@@ -21,17 +23,20 @@ sealed interface CrisisResolution {
 }
 
 /**
- * Crisis event selection and resolution: owns the campaign's event flags and resolved event ids,
- * and applies choice state modifiers to the live [SimulationState]. Events leave here already scaled by
- * [difficulty], so the modal, affordability and the applied deltas all see the same numbers.
+ * Crisis event selection and resolution: owns the campaign's event flags, resolved event ids and the turn each
+ * event was last resolved, and applies choice state modifiers to the live [SimulationState]. Events leave here
+ * already scaled by [nationGdp] (`money_gdp_share`) and [difficulty], so the modal, affordability and the applied
+ * deltas all see the same numbers.
  */
 class CrisisDirector(
     private val eventRepository: EventRepository,
+    private val nationGdp: () -> Double = { 0.0 },
     private val difficulty: () -> Difficulty = { Difficulty.NORMAL }
 ) {
 
     private val flags = mutableSetOf<String>()
     private val resolved = mutableSetOf<String>()
+    private val lastResolved = mutableMapOf<String, Int>()
 
     /** The crisis selected for the current turn; null once resolved or when none triggered. */
     var currentEvent: HistoricalEvent? = null
@@ -39,12 +44,20 @@ class CrisisDirector(
 
     val eventFlags: Set<String> get() = flags.toSet()
     val resolvedEventIds: Set<String> get() = resolved.toSet()
+    val lastResolvedTurns: Map<String, Int> get() = lastResolved.toMap()
 
-    fun restore(eventFlags: Collection<String>, resolvedIds: Collection<String>, current: HistoricalEvent? = null) {
+    fun restore(
+        eventFlags: Collection<String>,
+        resolvedIds: Collection<String>,
+        current: HistoricalEvent? = null,
+        lastResolvedTurns: Map<String, Int> = emptyMap()
+    ) {
         flags.clear()
         flags.addAll(eventFlags)
         resolved.clear()
         resolved.addAll(resolvedIds)
+        lastResolved.clear()
+        lastResolved.putAll(lastResolvedTurns)
         currentEvent = current
     }
 
@@ -58,17 +71,21 @@ class CrisisDirector(
     fun addFlags(newFlags: Collection<String>): Boolean = flags.addAll(newFlags)
 
     /**
-     * Picks this turn's crisis among unresolved events whose triggers match [triggerFlags]: the highest tier wins
+     * Picks this turn's crisis among events whose triggers match [triggerFlags]: the highest tier wins
      * (nation-specific, then scheduled historical, then generic), and a (gameSeed, turn) draw picks within the tier.
+     * In the campaign every event fires once and extended-only templates are skipped. In the [extended] reign
+     * generic events recur once their cooldown has passed since they were last resolved, [PHASE_EXTENDED_FLAG]
+     * is active, a month passes quietly with 1 − [EXTENDED_CRISIS_CHANCE], and the draw is weighted toward events
+     * whose state flags match ([selectionWeight]).
      */
-    fun selectEvent(turn: Int, nationId: String, triggerFlags: Set<String>, gameSeed: Long): HistoricalEvent? {
+    fun selectEvent(turn: Int, nationId: String, triggerFlags: Set<String>, gameSeed: Long, extended: Boolean = false): HistoricalEvent? {
         val (year, month) = TurnClock.yearMonth(turn)
         val tiers = eventRepository.getEventsMatchingTriggers(
             year = year,
             month = month,
             nationId = nationId,
-            activeFlags = triggerFlags
-        ).filter { it.id !in resolved }
+            activeFlags = if (extended) triggerFlags + PHASE_EXTENDED_FLAG else triggerFlags
+        ).filter { if (extended) isEligibleExtended(it, turn) else it.id !in resolved && it.recurrence?.extendedOnly != true }
             .groupBy { ev ->
                 when {
                     ev.trigger.targetCountry?.equals(nationId, ignoreCase = true) == true -> 3
@@ -78,16 +95,53 @@ class CrisisDirector(
             }
         // Sorted by id so the draw does not depend on repository iteration order.
         val candidates = tiers.maxByOrNull { it.key }?.value?.sortedBy { it.id }.orEmpty()
-        currentEvent = candidates.takeIf { it.isNotEmpty() }
-            ?.let { it[DeterministicRng.fromSeed(gameSeed, CRISIS_STREAM_KEY, turn.toLong()).nextInt(it.size)] }
-            ?.let(::scaled)
+        val rng = DeterministicRng.fromSeed(gameSeed, CRISIS_STREAM_KEY, turn.toLong())
+        val picked = when {
+            candidates.isEmpty() -> null
+            !extended -> candidates[rng.nextInt(candidates.size)]
+            rng.nextDouble() >= EXTENDED_CRISIS_CHANCE -> null
+            else -> weightedPick(candidates, rng)
+        }
+        // A recurring event is re-armed so resolve() accepts it again.
+        picked?.let { resolved.remove(it.id) }
+        currentEvent = picked?.let(::scaled)
         return currentEvent
     }
 
+    private fun isEligibleExtended(event: HistoricalEvent, turn: Int): Boolean {
+        val recurs = event.trigger.year == null && event.trigger.targetCountry == null
+        if (!recurs) return event.id !in resolved
+        // No record (saves written before recurrence) means the event is due.
+        val last = lastResolved[event.id] ?: return true
+        val cooldown = event.recurrence?.cooldownTurns ?: EventRecurrence.DEFAULT_COOLDOWN_TURNS
+        return turn - last >= cooldown
+    }
+
+    private fun weightedPick(candidates: List<HistoricalEvent>, rng: DeterministicRng): HistoricalEvent {
+        var roll = rng.nextInt(candidates.sumOf(::selectionWeight))
+        for (ev in candidates) {
+            roll -= selectionWeight(ev)
+            if (roll < 0) return ev
+        }
+        return candidates.last()
+    }
+
     private fun scaled(event: HistoricalEvent): HistoricalEvent {
-        val d = difficulty()
-        if (d.eventSeverityMul == 1.0) return event
-        return event.copy(choices = event.choices.map { it.copy(stateModifiers = scaleHarmful(it.stateModifiers, d.eventSeverityMul)) })
+        val mul = difficulty().eventSeverityMul
+        if (mul == 1.0 && event.choices.none { MONEY_GDP_SHARE in it.stateModifiers }) return event
+        return event.copy(choices = event.choices.map { c ->
+            val mods = withGdpMoney(c.stateModifiers)
+            c.copy(stateModifiers = if (mul == 1.0) mods else scaleHarmful(mods, mul))
+        })
+    }
+
+    /** Replaces `money_gdp_share` (fraction of annual GDP) with `money_delta`, rounded to $1M, in the same position. */
+    private fun withGdpMoney(modifiers: Map<String, Any>): Map<String, Any> {
+        if (MONEY_GDP_SHARE !in modifiers) return modifiers
+        return modifiers.entries.associate { (key, value) ->
+            if (key != MONEY_GDP_SHARE) key to value
+            else "money_delta" to ((value as Number).toDouble() * nationGdp() / 1e6).roundToLong() * 1e6
+        }
     }
 
     fun scheduledEvent(turn: Int): HistoricalEvent? {
@@ -110,6 +164,7 @@ class CrisisDirector(
         }
 
         resolved.add(event.id)
+        lastResolved[event.id] = state.turn
         applyStateModifiers(choice.stateModifiers, state)
         currentEvent = null
         return CrisisResolution.Applied(event, choice)
@@ -150,13 +205,25 @@ class CrisisDirector(
         if (state.borderProvocations > 0 || state.isAtWar) dynamic.add("state_border_tension_high")
         if (state.coercionEvents > 0) dynamic.add("state_intel_exposed")
         if (state.techTier >= 2) dynamic.add("state_covert_active")
+        // Only extended-only templates require these three, so campaign selection is unaffected.
+        if (state.unemployment >= state.naturalUnemployment + 1.0) dynamic.add("state_unemployment_high")
+        if (state.money < state.gdp * 0.02) dynamic.add("state_treasury_low")
+        if (state.opposition >= 15.0) dynamic.add("state_opposition_high")
         return dynamic
     }
 
     companion object {
+        /** Active on every extended-reign turn; templates that fit any situation require only this flag. */
+        const val PHASE_EXTENDED_FLAG = "phase_extended"
+        /** Extended-reign monthly crisis odds, the campaign's measured crisis-turn share (~64%); without it every month has one. */
+        const val EXTENDED_CRISIS_CHANCE = 0.65
+        private const val MONEY_GDP_SHARE = "money_gdp_share"
         private const val PP_OFFSET_LIMIT = 100.0
         // Distinct from the engine's pressure/cycle/shock stream keys on the same game seed.
         private const val CRISIS_STREAM_KEY = 0x43524953L
+
+        /** Extended-reign draw weight: 1, plus 2 per matched state flag, so situational crises outweigh baseline ones. */
+        fun selectionWeight(event: HistoricalEvent): Int = 1 + 2 * event.trigger.requiredFlags.count { it != PHASE_EXTENDED_FLAG }
 
         /** Keys whose harmful sign is scaled: falls in stability/opinion/treasury, rises in opposition. */
         private val HARMFUL_SIGN = mapOf("stability_delta" to -1, "opinion_delta" to -1, "money_delta" to -1, "opposition_delta" to 1)

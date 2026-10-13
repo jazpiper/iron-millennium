@@ -4,7 +4,10 @@ Crisis choice rebalancing for data/events (BALANCE_PLAN.md B2).
 
 Run after scripts/events/build_all.py. Reports per-file and overall choice statistics, then rewrites the
 choice modifiers and choice order by the fixed rules below. Narrative text, event ids and triggers are
-never touched. The applied revision is recorded in data/events/index.json, so a second run changes nothing.
+never touched. The applied revision and the files carrying it are recorded in data/events/index.json
+(`balance_revision`, `balance_files`), so a second run changes nothing and a newly added or regenerated file
+(scripts/events/extended_procedural_builder.py drops its own entry) is transformed alone.
+Money scale coefficients (`money_gdp_share`) are left as written; only s drives the rules.
 
 Usage:
   python3 scripts/rebalance_events.py            # transform (no-op when already applied) and print stats
@@ -37,7 +40,10 @@ EVENT_FILES = [
     "events_2008_2009.json",
     "events_nations_unique.json",
     "events_conditional_generic.json",
+    "events_extended_procedural.json",
 ]
+# Files covered by REVISION before index.json listed them (a `balance_revision` without `balance_files`).
+LEGACY_FILES = EVENT_FILES[:6]
 
 STAB_KEEP = 0.5
 CRISIS_HIT = 2
@@ -153,25 +159,27 @@ def main():
     data = {name: load(name) for name in EVENT_FILES}
     index = load("index.json")
     applied = index.get("balance_revision")
-
-    if args.check or applied == REVISION:
-        print(report(f"Current data (revision: {applied or 'none'})", data))
-        if applied == REVISION and not args.check:
-            print(f"\nRevision {REVISION} already applied; nothing changed.")
-        return 0
-    if applied is not None:
+    if applied is not None and applied != REVISION:
         print(f"data/events carries revision {applied}, not {REVISION}; regenerate it with "
               "scripts/events/build_all.py first, then rerun.", file=sys.stderr)
         return 2
+    done = set(index.get("balance_files", LEGACY_FILES if applied == REVISION else []))
+    pending = [name for name in EVENT_FILES if name not in done]
 
-    before = report("Before", data)
-    for events in data.values():
-        for ev in events:
+    if args.check or not pending:
+        print(report(f"Current data (revision: {applied or 'none'}, pending: {', '.join(pending) or 'none'})", data))
+        if not pending and not args.check:
+            print(f"\nRevision {REVISION} already applied; nothing changed.")
+        return 0
+
+    before = report("Before (pending files)", {name: data[name] for name in pending})
+    for name in pending:
+        for ev in data[name]:
             rebalance_event(ev)
-    after = report(f"After ({REVISION})", data)
-    for name, events in data.items():
-        save(name, events)
+        save(name, data[name])
+    after = report(f"After ({REVISION}, all files)", data)
     index["balance_revision"] = REVISION
+    index["balance_files"] = EVENT_FILES
     save("index.json", index)
     print(before)
     print()

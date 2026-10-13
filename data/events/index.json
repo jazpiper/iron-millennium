@@ -1,5 +1,5 @@
 {
-  "total_events": 180,
+  "total_events": 212,
   "counts": {
     "historical_act1": 18,
     "historical_act2": 18,
@@ -7,7 +7,8 @@
     "historical_act4": 10,
     "historical_total": 60,
     "nations_unique": 60,
-    "conditional_generic": 60
+    "conditional_generic": 60,
+    "extended_procedural": 32
   },
   "events": [
     {
@@ -2350,7 +2351,496 @@
       },
       "image_fallback_key": "fallback_domestic",
       "choices_count": 3
+    },
+    {
+      "id": "event_proc_eco_recession",
+      "title": "경기 침체 경보와 성장률 급락",
+      "category": "경제",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_unemployment_high"
+        ]
+      },
+      "image_fallback_key": "fallback_economy",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_eco_commodity_shock",
+      "title": "국제 원자재 가격 폭등",
+      "category": "경제",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_inflation_high"
+        ]
+      },
+      "image_fallback_key": "fallback_economy",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_eco_bank_run",
+      "title": "대형 시중은행 유동성 위기",
+      "category": "경제",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_debt_ratio_high"
+        ]
+      },
+      "image_fallback_key": "fallback_economy",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_eco_currency_slide",
+      "title": "자국 통화 급락과 외화 유출",
+      "category": "경제",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_treasury_low"
+        ]
+      },
+      "image_fallback_key": "fallback_economy",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_eco_property_bubble",
+      "title": "부동산 거품 붕괴 조짐",
+      "category": "경제",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "phase_extended"
+        ]
+      },
+      "image_fallback_key": "fallback_economy",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_eco_supply_chain",
+      "title": "핵심 부품 공급망 차질",
+      "category": "경제",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "phase_extended"
+        ]
+      },
+      "image_fallback_key": "fallback_tech",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_eco_credit_downgrade",
+      "title": "국가 신용등급 하향 경고",
+      "category": "경제",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_treasury_low"
+        ]
+      },
+      "image_fallback_key": "fallback_economy",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_eco_youth_jobs",
+      "title": "청년 실업률 사상 최고치",
+      "category": "경제",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_unemployment_high"
+        ]
+      },
+      "image_fallback_key": "fallback_domestic",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_soc_earthquake",
+      "title": "규모 6.8 대지진 발생",
+      "category": "사회",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "phase_extended"
+        ]
+      },
+      "image_fallback_key": "fallback_disaster",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_soc_flood",
+      "title": "초대형 태풍과 하천 범람",
+      "category": "사회",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "phase_extended"
+        ]
+      },
+      "image_fallback_key": "fallback_disaster",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_soc_epidemic",
+      "title": "신종 호흡기 감염병 확산 경보",
+      "category": "사회",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "phase_extended"
+        ]
+      },
+      "image_fallback_key": "fallback_domestic",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_soc_refugee_wave",
+      "title": "국경 지대 대규모 난민 유입",
+      "category": "사회",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_border_tension_high"
+        ]
+      },
+      "image_fallback_key": "fallback_domestic",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_soc_general_strike",
+      "title": "전국 단위 총파업",
+      "category": "사회",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_opposition_high"
+        ]
+      },
+      "image_fallback_key": "fallback_domestic",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_soc_industrial_blast",
+      "title": "석유화학 단지 대형 폭발 사고",
+      "category": "사회",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "phase_extended"
+        ]
+      },
+      "image_fallback_key": "fallback_disaster",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_soc_drought",
+      "title": "100년 만의 가뭄과 폭염",
+      "category": "사회",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "phase_extended"
+        ]
+      },
+      "image_fallback_key": "fallback_disaster",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_soc_mass_protest",
+      "title": "수도 광장 대규모 반정부 시위",
+      "category": "사회",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_unrest_high"
+        ]
+      },
+      "image_fallback_key": "fallback_domestic",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_pol_bribery_scandal",
+      "title": "정권 실세 뇌물 스캔들",
+      "category": "정치",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "phase_extended"
+        ]
+      },
+      "image_fallback_key": "fallback_domestic",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_pol_party_revolt",
+      "title": "집권당 내분과 탈당 사태",
+      "category": "정치",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_opposition_high"
+        ]
+      },
+      "image_fallback_key": "fallback_domestic",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_pol_budget_deadlock",
+      "title": "예산안 국회 처리 교착",
+      "category": "정치",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_treasury_low"
+        ]
+      },
+      "image_fallback_key": "fallback_domestic",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_pol_election_dispute",
+      "title": "지방선거 부정 의혹 확산",
+      "category": "정치",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_stability_low"
+        ]
+      },
+      "image_fallback_key": "fallback_domestic",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_pol_leader_health",
+      "title": "최고 지도자 건강 이상설",
+      "category": "정치",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "phase_extended"
+        ]
+      },
+      "image_fallback_key": "fallback_domestic",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_int_cyber_attack",
+      "title": "국가 기반시설 사이버 공격",
+      "category": "첩보",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "phase_extended"
+        ]
+      },
+      "image_fallback_key": "fallback_intel",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_int_spy_ring",
+      "title": "첨단기술 산업 스파이 조직 적발",
+      "category": "첩보",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_covert_active"
+        ]
+      },
+      "image_fallback_key": "fallback_intel",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_int_disinformation",
+      "title": "대규모 허위정보 공작 포착",
+      "category": "첩보",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "phase_extended"
+        ]
+      },
+      "image_fallback_key": "fallback_intel",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_mil_border_clash",
+      "title": "국경 초소 무력 충돌",
+      "category": "군사",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_border_tension_high"
+        ]
+      },
+      "image_fallback_key": "fallback_military",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_mil_naval_incident",
+      "title": "분쟁 해역 함정 충돌 사고",
+      "category": "군사",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_defcon_le_3"
+        ]
+      },
+      "image_fallback_key": "fallback_military",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_mil_arms_buildup",
+      "title": "주변국 군비 급증",
+      "category": "군사",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_relation_crisis"
+        ]
+      },
+      "image_fallback_key": "fallback_military",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_mil_depot_explosion",
+      "title": "탄약고 연쇄 폭발 사고",
+      "category": "군사",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "phase_extended"
+        ]
+      },
+      "image_fallback_key": "fallback_military",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_dip_trade_war",
+      "title": "보복 관세 전쟁",
+      "category": "외교",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_relation_crisis"
+        ]
+      },
+      "image_fallback_key": "fallback_diplomacy",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_dip_embassy_siege",
+      "title": "해외 공관 피습과 외교관 억류",
+      "category": "외교",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "state_defcon_le_3"
+        ]
+      },
+      "image_fallback_key": "fallback_diplomacy",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_dip_sanctions_pressure",
+      "title": "국제 제재 동참 압박",
+      "category": "외교",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "phase_extended"
+        ]
+      },
+      "image_fallback_key": "fallback_diplomacy",
+      "choices_count": 3
+    },
+    {
+      "id": "event_proc_tech_network_outage",
+      "title": "전국 통신망 대규모 장애",
+      "category": "기술",
+      "trigger": {
+        "year": null,
+        "month": null,
+        "target_country": null,
+        "required_flags": [
+          "phase_extended"
+        ]
+      },
+      "image_fallback_key": "fallback_tech",
+      "choices_count": 3
     }
   ],
-  "balance_revision": "b2-v1"
+  "balance_revision": "b2-v1",
+  "balance_files": [
+    "events_2000_2002.json",
+    "events_2003_2005.json",
+    "events_2006_2008.json",
+    "events_2008_2009.json",
+    "events_nations_unique.json",
+    "events_conditional_generic.json",
+    "events_extended_procedural.json"
+  ]
 }

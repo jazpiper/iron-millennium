@@ -19,7 +19,13 @@
    - 5대 퍼스널리티 한줄 논평(`minister_quip`), 막후 외교 배신 경보(`betrayal_alert`), 임계 돌파 블랙스완 플래그(`is_black_swan`)가 명세에 반영되어 있습니다.
 3. **선택지 델타 손실 방지 (Lossless State Modifiers)**:
    - 역사적 시나리오 및 AI 위기에서 선택한 결과가 군사 준비태세(`military_readiness_delta`), 사상자(`casualty_count`), 후속 플래그(`event_flags`), 외교 관계도 증감(`diplomacy_relation_delta`), 전략 자원 증감(`resource_deltas`)에 누락 없이 전달됩니다.
-   - `data/events`의 선택지 수치(`stability_delta`, `opinion_delta`, `opposition_delta`)와 선택지 순서는 `scripts/events/build_all.py`로 만든 뒤 `scripts/rebalance_events.py`로 조정한 값입니다(BALANCE_PLAN B2). 이벤트를 다시 생성하면 이 스크립트를 다시 돌려야 합니다.
+   - `data/events`의 선택지 수치(`stability_delta`, `opinion_delta`, `opposition_delta`)와 선택지 순서는 `scripts/events/build_all.py`로 만든 뒤 `scripts/rebalance_events.py`로 조정한 값입니다(BALANCE_PLAN B2). 이벤트를 다시 생성하면 이 스크립트를 다시 돌려야 합니다. 스크립트는 적용한 리비전을 `index.json`의 `balance_revision`에, 적용한 파일 목록을 `balance_files`에 적는다. 그래서 다시 돌려도 바뀌는 것이 없고, 새로 생긴 파일만 따로 변환한다.
+4. **이벤트 재등장과 절차형 위기 (EXTENDED_RULE_PLAN §3.2, A4)**:
+   - 이벤트 최상위의 선택 필드 `recurrence`: `{"cooldown_turns": 정수, "extended_only": 불리언}`. 코드에서는 `EventRecurrence(cooldownTurns, extendedOnly)`이고, SQLite에서는 `precondition_expression` JSON의 `recurrence` 키로 보존된다.
+   - 연장 구간(`SessionPhase.EXTENDED`)에서 날짜·국가 조건이 없는 조건부 이벤트는 마지막으로 해결한 턴부터 `cooldown_turns`(필드가 없으면 24)가 지나면 다시 나온다. 날짜 이벤트와 국가 고유 이벤트는 다시 나오지 않는다. `extended_only: true`인 이벤트는 120턴 캠페인에 나오지 않는다.
+   - 마지막 해결 턴은 `session_extras_json`의 `eventLastResolved`(`{이벤트 id: 턴}`)에 저장한다. 이 키가 없는 옛 저장은 기록이 없는 것으로 보고 해결된 조건부 이벤트를 바로 다시 낼 수 있다.
+   - 절차형 위기 32종은 `data/events/events_extended_procedural.json`에 있다(`scripts/events/extended_procedural_builder.py`가 만들고 `rebalance_events.py`가 B2 규칙으로 조정). 돈은 `money_delta` 대신 `money_gdp_share`(연간 GDP 대비 비율)로 적는다. 위기를 고를 때 그 나라 GDP를 곱해 100만 달러 단위로 반올림한 `money_delta`로 바꾸고, 난이도 배율은 그 다음에 건다.
+   - 연장 구간 전용 트리거 플래그: `phase_extended`(연장 구간 매 턴), `state_unemployment_high`(실업률 ≥ 자연실업률 + 1pp), `state_treasury_low`(국고 < GDP의 2%), `state_opposition_high`(야당 압력 ≥ 15). 뒤의 세 플래그는 캠페인에서도 계산하지만 이 플래그를 요구하는 이벤트가 연장 전용 템플릿뿐이라 캠페인 선택은 바뀌지 않는다.
 
 ---
 
