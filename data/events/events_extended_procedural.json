@@ -1182,6 +1182,69 @@
     "sfx_cue": "radio_chirp"
   },
   {
+    "id": "event_proc_pol_power_struggle",
+    "title": "집권 세력 내부 권력 투쟁",
+    "description": "통치 기반이 흔들리자 집권 세력 안의 파벌 대립이 공개적으로 터져 나왔습니다. 군 지휘부와 당 원로들이 서로 다른 후계 구도를 밀고 있고, 정상 외교 일정이 잇따라 미뤄지고 있습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_power_struggle"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "struggle_purge",
+        "label": "반대 파벌 숙청과 친위 세력 결집",
+        "expected_impact": "지도부를 장악하지만 내부 반발과 국제 비난을 부릅니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 15,
+          "power_struggle_turns": 3,
+          "opinion_delta": -2,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "struggle_security_council",
+        "label": "안보 기구 중심의 비상 집단 지도 체제",
+        "expected_impact": "질서는 유지하지만 군의 발언권이 커집니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": 5,
+          "military_readiness_delta": 5,
+          "power_struggle_turns": 3,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "struggle_elder_mediation",
+        "label": "원로 회의 중재로 권력 분점",
+        "expected_impact": "갈등을 봉합하는 대신 지도부의 결정이 느려집니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": 0.0,
+          "political_power_delta": -10,
+          "power_struggle_turns": 3,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_pol_power_struggle.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
     "id": "event_proc_pol_leader_health",
     "title": "최고 지도자 건강 이상설",
     "description": "최고 지도자가 공식 일정을 잇따라 취소하자 중병설이 퍼지고 있습니다. 권력 공백을 노린 정치권의 움직임이 감지됩니다.",

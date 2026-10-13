@@ -28,8 +28,8 @@ import com.ironmillennium.core.engine.world.TurnEngine
 import com.ironmillennium.core.engine.world.TurnEngineResult
 import com.ironmillennium.core.engine.world.WorldAiEngine
 import com.ironmillennium.core.engine.world.WorldPhaseResult
-import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
 import com.ironmillennium.core.engine.world.agent.LeaderSuccession
+import com.ironmillennium.core.engine.world.agent.PlayerSuccession
 import com.ironmillennium.core.engine.world.diplomacy.DiplomaticActionCatalog
 import com.ironmillennium.core.engine.world.state.WorldState
 import com.ironmillennium.core.ui.audio.AudioEngineService
@@ -107,19 +107,19 @@ class GameSessionController(
     var warNotice: String? = null
         private set
 
+    /** The player's extended election or succession in the last turn (Korean, user-facing); shown in the next briefing. */
+    var leaderNotice: String? = null
+        private set
+
+    /** The player's term end held in the last turn, null otherwise; not saved (the notice is). */
+    var lastPlayerSuccession: PlayerSuccession? = null
+        private set
+
     /** The player nation's government type, held by the engine state so saves carry it. */
     val government: Government get() = engine.state.government
 
     /** Ruling government's leaning (0 dovish .. 1 hawkish): the extended term's value, else the leader's catalog profile. */
-    val governmentIdeology: Double
-        get() {
-            val nation = turnEngine.playerNation
-            worldState.leaderTerms[nation]?.let { return it.ideology }
-            val name = worldState.leaders[nation]
-            val profile = LeaderProfileCatalog.PROFILES.firstOrNull { it.nation == nation && it.name == name }
-                ?: LeaderProfileCatalog.getProfile(nation, worldState.turn)
-            return LeaderSuccession.ideologyOf(profile.personality)
-        }
+    val governmentIdeology: Double get() = WorldAiEngine.rulingIdeology(worldState, turnEngine.playerNation)
 
     /** Outcome of this session's latest autosave commit; null until a turn has been committed. */
     var lastCommitSucceeded: Boolean? = null
@@ -130,7 +130,7 @@ class GameSessionController(
         private set
 
     internal val projects = NationalProjectManager()
-    internal val crisis = CrisisDirector(eventRepository, { this.engine.state.gdp }) { this.engine.difficulty }
+    internal val crisis = CrisisDirector(eventRepository, { this.engine.state.gdp }, { governmentIdeology }) { this.engine.difficulty }
     private val covert = CovertOpsManager()
     private val research = ResearchCoordinator()
     private val briefings = AiBriefingCoordinator(aiGameMaster, ENGINE_MODE)
@@ -326,7 +326,7 @@ class GameSessionController(
         }
         crisisTurn = turn
         briefings.syncEra(_sessionState.value, worldState)
-        val persona = briefings.adaptPersona(engine, defcon, event, crashProgramActive)
+        val persona = briefings.adaptPersona(engine, defcon, event, crashProgramActive, governmentIdeology)
 
         audio.turnPrepared(event, defcon)
 
@@ -355,10 +355,13 @@ class GameSessionController(
     }
 
     private fun lastActionSummary(turn: Int): String? {
-        val leaderNotice = LeaderSuccession.scheduledChange(turnEngine.playerNation, turn)?.let {
+        val scheduledNotice = LeaderSuccession.scheduledChange(turnEngine.playerNation, turn)?.let {
             "- 정권 교체: ${it.previous} → ${it.successor}. 새 정부 허니문으로 야당 압력이 " +
                 "${SimulationConstants.OPPOSITION_HONEYMOON.toInt()} 줄어듭니다."
         }
+        val termEnd = worldState.leaderTerms[turnEngine.playerNation]
+            ?.takeIf { _sessionState.value.phase == SessionPhase.EXTENDED && turn >= it.nextElectionTurn }
+            ?.let { PlayerSuccessionNotice.upcoming(it, government, engine.state.publicOpinion, turnEngine.playerNation) }
         val lastCmd = _commandState.value.lastFeedback?.let {
             "- 직전 통치 명령: \"${it.rawCommand}\" (${it.dispositionBadge}) 행정 반영 완료."
         }
@@ -366,7 +369,7 @@ class GameSessionController(
             val label = modal.choices.firstOrNull { it.choiceId == modal.selectedChoiceId }?.label ?: modal.selectedChoiceId
             "- 직전 위기 결단: $label 조치 채택 및 현장 집행 착수."
         }
-        return listOfNotNull(leaderNotice, warNotice, lastCmd, lastChoice).joinToString("\n").ifBlank { null }
+        return listOfNotNull(scheduledNotice, leaderNotice, termEnd, warNotice, lastCmd, lastChoice).joinToString("\n").ifBlank { null }
     }
 
     /** T121 world-news lines for the "continue" handover of every major (the player's first), as the old T122 digest showed. */
@@ -502,6 +505,8 @@ class GameSessionController(
         }
         var snapshot = result.snapshot
         updateWarTarget(result)
+        lastPlayerSuccession = result.playerSuccession
+        leaderNotice = result.playerSuccession?.let { PlayerSuccessionNotice.result(it, turnEngine.playerNation) }
         if (wasRegimeCollapsed) {
             engine.state.stability = 0.0
             snapshot = snapshot.copy(stability = 0.0)
@@ -690,6 +695,8 @@ class GameSessionController(
     fun queueDiplomaticAction(target: NationId, action: ActionKey): Boolean {
         val meta = DiplomaticActionCatalog.CATALOG[action] ?: return false
         if (target == playerNation()) return false
+        // A power struggle leaves one diplomatic slot per month (WORLD_AI §3.5).
+        if (engine.state.powerStruggleTurns > 0 && pendingOrders.diplomaticProposals.isNotEmpty()) return false
         val proposal = CandidateAction(
             key = action,
             target = target,
@@ -778,6 +785,7 @@ class GameSessionController(
         val extras = loaded.extras
         resetTransientTurnState()
         warNotice = extras?.warNotice
+        leaderNotice = extras?.leaderNotice
         restoreSimulation(loaded, restored, world, current = null)
         identity = NationIdentity.of(iso, meta.playerNationName, NationIdentity.loadDefinition(iso))
         newCampaignPending = false
@@ -913,6 +921,7 @@ class GameSessionController(
                 worldFeedback = lastWorldPhase?.playerFeedbackMessages,
                 unOutcomes = lastWorldPhase?.unResolutionOutcomes.orEmpty(),
                 warNotice = warNotice,
+                leaderNotice = leaderNotice,
                 difficulty = engine.difficulty,
                 eventLastResolved = crisis.lastResolvedTurns,
                 reignRecords = reignRecords,
@@ -938,6 +947,8 @@ class GameSessionController(
         pendingOrders = PlayerOrders()
         lastWorldPhase = null
         warNotice = null
+        leaderNotice = null
+        lastPlayerSuccession = null
         briefings.reset()
         _commandState.value = _commandState.value.copy(lastFeedback = null)
     }

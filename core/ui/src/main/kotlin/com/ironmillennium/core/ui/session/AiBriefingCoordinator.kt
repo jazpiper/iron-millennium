@@ -57,7 +57,13 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         aiGameMaster.deniedNames = if (extended) deniedLeaderNames(world.leaders.values.toSet()) else emptySet()
     }
 
-    fun adaptPersona(engine: IronMillenniumEngine, defcon: Int, event: HistoricalEvent?, techFocusActive: Boolean): AiPersona {
+    fun adaptPersona(
+        engine: IronMillenniumEngine,
+        defcon: Int,
+        event: HistoricalEvent?,
+        techFocusActive: Boolean,
+        governmentIdeology: Double = 0.5
+    ): AiPersona {
         val state = engine.state
         return aiGameMaster.adaptPersona(
             PersonaMetrics(
@@ -68,7 +74,8 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
                 stability = state.stability,
                 publicOpinion = state.publicOpinion,
                 hasDisaster = event?.isBlackSwan == true,
-                techFocusActive = techFocusActive
+                techFocusActive = techFocusActive,
+                governmentIdeology = governmentIdeology
             )
         )
     }

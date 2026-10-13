@@ -24,8 +24,8 @@
    - 이벤트 최상위의 선택 필드 `recurrence`: `{"cooldown_turns": 정수, "extended_only": 불리언}`. 코드에서는 `EventRecurrence(cooldownTurns, extendedOnly)`이고, SQLite에서는 `precondition_expression` JSON의 `recurrence` 키로 보존된다.
    - 연장 구간(`SessionPhase.EXTENDED`)에서 날짜·국가 조건이 없는 조건부 이벤트는 마지막으로 해결한 턴부터 `cooldown_turns`(필드가 없으면 24)가 지나면 다시 나온다. 날짜 이벤트와 국가 고유 이벤트는 다시 나오지 않는다. `extended_only: true`인 이벤트는 120턴 캠페인에 나오지 않는다.
    - 마지막 해결 턴은 `session_extras_json`의 `eventLastResolved`(`{이벤트 id: 턴}`)에 저장한다. 이 키가 없는 옛 저장은 기록이 없는 것으로 보고 해결된 조건부 이벤트를 바로 다시 낼 수 있다.
-   - 절차형 위기 32종은 `data/events/events_extended_procedural.json`에 있다(`scripts/events/extended_procedural_builder.py`가 만들고 `rebalance_events.py`가 B2 규칙으로 조정). 돈은 `money_delta` 대신 `money_gdp_share`(연간 GDP 대비 비율)로 적는다. 위기를 고를 때 그 나라 GDP를 곱해 100만 달러 단위로 반올림한 `money_delta`로 바꾸고, 난이도 배율은 그 다음에 건다.
-   - 연장 구간 전용 트리거 플래그: `phase_extended`(연장 구간 매 턴), `state_unemployment_high`(실업률 ≥ 자연실업률 + 1pp), `state_treasury_low`(국고 < GDP의 2%), `state_opposition_high`(야당 압력 ≥ 15). 뒤의 세 플래그는 캠페인에서도 계산하지만 이 플래그를 요구하는 이벤트가 연장 전용 템플릿뿐이라 캠페인 선택은 바뀌지 않는다.
+   - 절차형 위기 33종은 `data/events/events_extended_procedural.json`에 있다(`scripts/events/extended_procedural_builder.py`가 만들고 `rebalance_events.py`가 B2 규칙으로 조정). 돈은 `money_delta` 대신 `money_gdp_share`(연간 GDP 대비 비율)로 적는다. 위기를 고를 때 그 나라 GDP를 곱해 100만 달러 단위로 반올림한 `money_delta`로 바꾸고, 난이도 배율은 그 다음에 건다.
+   - 연장 구간 전용 트리거 플래그: `phase_extended`(연장 구간 매 턴), `state_unemployment_high`(실업률 ≥ 자연실업률 + 1pp), `state_treasury_low`(국고 < GDP의 2%), `state_opposition_high`(야당 압력 ≥ 15), `state_power_struggle`(비민주 체제가 권력 투쟁 임계 미만, 템플릿 `event_proc_pol_power_struggle`). 뒤의 네 플래그는 캠페인에서도 계산하지만 이 플래그를 요구하는 이벤트가 연장 전용 템플릿뿐이라 캠페인 선택은 바뀌지 않는다.
 
 ---
 
@@ -333,7 +333,8 @@
                   "properties": {
                     "stability_delta": { "type": "integer", "description": "안정도 일시 변동치 (매달 25%씩 여론 쪽으로 되돌아감)" },
                     "opinion_delta": { "type": "integer", "description": "여론 변동치 (선택적, data/events 전용). 평균 회귀(k_O = 0.10) 때문에 효과가 약 10개월 남으므로 데이터 전체 평균은 약 0으로 둔다" },
-                    "opposition_delta": { "type": "integer", "description": "야당 압력 누적값 변동치 (선택적, data/events 전용). 어려운 선택의 비용으로 +5~+15. 매달 5%씩 줄고 안정도를 월 0.05×누적값만큼 끌어내린다" },
+                    "opposition_delta": { "type": "integer", "description": "야당 압력 누적값 변동치 (선택적, data/events 전용). 어려운 선택의 비용으로 +5~+15. 매달 5%씩 줄고 안정도를 월 0.05×누적값만큼 끌어내린다. 비용(+)은 정부 성향과 같은 쪽 선택이면 ×0.7, 반대쪽이면 ×1.3 (POLITICS_PLAN §5.3)" },
+                    "power_struggle_turns": { "type": "integer", "description": "권력 투쟁 개월 수 (선택적, data/events 전용). 그동안 외교 행동은 한 달 1건, 플레이어 관계 변화는 절반" },
                     "money_delta": { "type": "number", "description": "국고 변동치 (USD)" },
                     "political_power_delta": { "type": "integer", "description": "정치력 변동치 (PP)" },
                     "military_readiness_delta": { "type": "integer", "description": "전비 준비태세 변동치 (%)" },

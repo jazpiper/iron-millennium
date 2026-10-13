@@ -19,12 +19,16 @@ import os
 OUT_FILE = "events_extended_procedural.json"
 BASELINE_COOLDOWN = 36  # always-eligible templates (phase_extended) come back more slowly than situational ones
 SITUATIONAL_COOLDOWN = 24
+# WORLD_AI_DIPLOMACY_INTEL §3.5: every power-struggle choice opens 3 months of one diplomatic slot and halved relation shocks.
+POWER_STRUGGLE_TURNS = 3
 
 
-def choice(choice_id, label, impact, s, gdp_share, pp, readiness=None):
+def choice(choice_id, label, impact, s, gdp_share, pp, readiness=None, struggle_turns=None):
     mods = {"stability_delta": s, "money_gdp_share": gdp_share, "political_power_delta": pp}
     if readiness is not None:
         mods["military_readiness_delta"] = readiness
+    if struggle_turns is not None:
+        mods["power_struggle_turns"] = struggle_turns
     return {"choice_id": choice_id, "label": label, "expected_impact": impact, "state_modifiers": mods}
 
 
@@ -193,6 +197,17 @@ def templates():
                      choice("dispute_full_recount", "전면 수작업 재검표 실시", "신뢰를 회복하지만 시간과 비용이 듭니다.", 3, -0.0003, -5),
                      choice("dispute_court_ruling", "선거 소송 절차에 맡기기", "법적 절차를 존중하되 갈등이 길어집니다.", 1, 0.0, 0),
                      choice("dispute_dismiss_claims", "부정 의혹을 가짜뉴스로 규정", "논란을 차단하려 하지만 반발이 커집니다.", -2, 0.0, 5),
+                 ]),
+        # POLITICS_PLAN P3: only a non-democracy under its power-struggle threshold raises state_power_struggle.
+        template("pol_power_struggle", "집권 세력 내부 권력 투쟁",
+                 "통치 기반이 흔들리자 집권 세력 안의 파벌 대립이 공개적으로 터져 나왔습니다. 군 지휘부와 당 원로들이 서로 다른 후계 구도를 밀고 있고, 정상 외교 일정이 잇따라 미뤄지고 있습니다.",
+                 "정치", ["state_power_struggle"], "fallback_domestic", "alert_klaxon", [
+                     choice("struggle_purge", "반대 파벌 숙청과 친위 세력 결집", "지도부를 장악하지만 내부 반발과 국제 비난을 부릅니다.", -2, 0.0, 15,
+                            struggle_turns=POWER_STRUGGLE_TURNS),
+                     choice("struggle_elder_mediation", "원로 회의 중재로 권력 분점", "갈등을 봉합하는 대신 지도부의 결정이 느려집니다.", 2, 0.0, -10,
+                            struggle_turns=POWER_STRUGGLE_TURNS),
+                     choice("struggle_security_council", "안보 기구 중심의 비상 집단 지도 체제", "질서는 유지하지만 군의 발언권이 커집니다.", 1, -0.0005, 5,
+                            readiness=5, struggle_turns=POWER_STRUGGLE_TURNS),
                  ]),
         template("pol_leader_health", "최고 지도자 건강 이상설",
                  "최고 지도자가 공식 일정을 잇따라 취소하자 중병설이 퍼지고 있습니다. 권력 공백을 노린 정치권의 움직임이 감지됩니다.",

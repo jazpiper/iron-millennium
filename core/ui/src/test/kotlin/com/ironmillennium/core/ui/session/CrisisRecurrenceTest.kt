@@ -7,6 +7,7 @@ import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.model.Difficulty
+import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.model.SimulationState
 import org.json.JSONObject
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -109,14 +110,15 @@ class CrisisRecurrenceTest {
     @Test
     fun `every procedural template trigger can be raised by the director`() {
         val repo = EventRepository().apply { loadFromDirectory(File("../../data/events")) }
+        // A one-party state under its threshold also raises state_power_struggle.
         val stressed = SimulationState(
-            stability = 30.0, publicOpinion = 30.0, inflation = 0.08, debt = 1e12, gdp = 1e12, money = 1e9,
+            stability = 25.0, publicOpinion = 30.0, inflation = 0.08, debt = 1e12, gdp = 1e12, money = 1e9,
             unemployment = 9.0, naturalUnemployment = 4.0, techTier = 2, bilateralRelations = 20.0,
-            borderProvocations = 1, coercionEvents = 1, opposition = 20.0
+            borderProvocations = 1, coercionEvents = 1, opposition = 20.0, government = Government.ONE_PARTY
         )
         val raisable = CrisisDirector(repo).deriveDynamicStateFlags(stressed, defcon = 3) + CrisisDirector.PHASE_EXTENDED_FLAG
         val procedural = repo.getAllEvents().filter { it.recurrence?.extendedOnly == true }
-        assertEquals(32, procedural.size)
+        assertEquals(33, procedural.size)
         for (ev in procedural) assertTrue(raisable.containsAll(ev.trigger.requiredFlags), "${ev.id} needs ${ev.trigger.requiredFlags}")
         assertTrue(procedural.count { it.trigger.requiredFlags == listOf(CrisisDirector.PHASE_EXTENDED_FLAG) } >= 10)
     }
