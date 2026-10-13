@@ -1,5 +1,6 @@
 package com.ironmillennium.core.ui.session
 
+import com.ironmillennium.core.ai.command.DirectiveUse
 import com.ironmillennium.core.database.model.CabinetMinisterRecord
 import com.ironmillennium.core.database.model.NationStateRecord
 import com.ironmillennium.core.database.model.SaveGameRecord
@@ -73,7 +74,9 @@ data class SessionExtras(
     /** Event id → turn it was last resolved (extended-reign recurrence cooldowns); empty in saves before A4. */
     val eventLastResolved: Map<String, Int> = emptyMap(),
     /** Null in saves written before the records existed; the session rebuilds them from [engineHistory]. */
-    val reignRecords: ReignRecords? = null
+    val reignRecords: ReignRecords? = null,
+    /** Directive budget and diminishing-returns window ([DirectiveLimiter]); empty in older saves. */
+    val directiveUses: List<DirectiveUse> = emptyList()
 )
 
 /** The crisis shown on [turn] and the choice taken (null = still pending); restored only on that same turn. */
@@ -386,6 +389,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .put("research", e.researchJson?.let { JSONObject(it) } ?: JSONObject.NULL)
                 .put("eventLastResolved", JSONObject(e.eventLastResolved))
                 .put("reignRecords", records ?: JSONObject.NULL)
+                .put("directiveUses", JSONArray(e.directiveUses.map { JSONObject().put("turn", it.turn).put("category", it.category) }))
                 .toString()
         }
 
@@ -483,7 +487,10 @@ class SaveSlotService(private val repository: GameStateRepository) {
                             peaceStreak = r.getInt("peaceStreak"),
                             longestPeaceStreak = r.getInt("longestPeaceStreak")
                         )
-                    }
+                    },
+                    directiveUses = o.optJSONArray("directiveUses")?.let { a ->
+                        (0 until a.length()).map { i -> a.getJSONObject(i).let { DirectiveUse(it.getInt("turn"), it.getString("category")) } }
+                    }.orEmpty()
                 )
             }.getOrNull()
         }

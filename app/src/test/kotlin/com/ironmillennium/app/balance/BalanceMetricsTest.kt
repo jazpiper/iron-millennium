@@ -24,6 +24,26 @@ class BalanceMetricsTest {
         RunResult("KOR", 1L, rows, grade, 700.0, mapOf("economy" to 100.0))
 
     @Test
+    fun spammerIsJudgedAgainstAutoOnPinningLiftCollapseAndBudget() {
+        val auto = listOf(run((1..120).map { row(it, stability = 60.0) }, grade = "B"))
+        fun spam(stability: (Int) -> Double, applied: Int = 1) =
+            listOf(run((1..120).map { row(it, stability = stability(it)).copy(directivesApplied = applied) }, grade = "A"))
+
+        val mild = BalanceMetrics.evaluateSpammer(spam({ 65.0 }), auto).associateBy { it.name }
+        assertTrue(mild.values.filter { !it.info }.all { it.pass == true }, mild.values.joinToString("\n"))
+        assertTrue(mild.getValue("Spammer: grade distribution (spammer vs auto)").value.startsWith("S 0.0% / A 100.0%"))
+
+        val pinned = BalanceMetrics.evaluateSpammer(spam({ if (it > 100) 100.0 else 67.0 }), auto).associateBy { it.name }
+        assertEquals(false, pinned.getValue("Spammer: turns with stability >= ${BalanceMetrics.PINNED_STABILITY}").pass)
+        assertEquals(false, pinned.getValue("Spammer: Act 4 median stability minus auto").pass)
+        assertEquals(true, pinned.getValue("Spammer: Act 1 median stability minus auto").pass, "+7 is inside the +8 allowance")
+
+        val broken = BalanceMetrics.evaluateSpammer(spam({ if (it == 50) 0.0 else 60.0 }, applied = 2), auto).associateBy { it.name }
+        assertEquals(false, broken.getValue("Spammer: runs with regime collapse").pass)
+        assertEquals(false, broken.getValue("Spammer: directives applied per turn (max / mean)").pass)
+    }
+
+    @Test
     fun floorDwellCountsOnlyConsecutiveTurnsAtTheFloor() {
         val rows = listOf(1.5, 1.5, 3.0, 1.5, 1.5, 1.5, 4.0).mapIndexed { i, u -> row(i + 1, unemployment = u) }
         assertEquals(3, BalanceMetrics.maxFloorDwell(run(rows)))

@@ -1,5 +1,6 @@
 package com.ironmillennium.app.balance
 
+import com.ironmillennium.core.ai.command.DirectiveLimiter
 import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.nation.NationMacroeconomicTable
 import java.util.Locale
@@ -32,6 +33,8 @@ object BalanceMetrics {
     const val MIN_SEEDS_FOR_VARIANCE = 3
     val SEED_SCORE_STDEV_TARGET = 20.0..40.0
     val OFF_MODAL_GRADE_TARGET = 10.0..30.0
+    /** Largest Act median lift a directive spammer may get over the auto player. */
+    const val SPAMMER_ACT_LIFT = 8.0
 
     /** Targets that a difficulty moves by design (BALANCE_PLAN §3 difficulty table); everything else is NORMAL's. */
     data class DifficultyTargets(
@@ -441,6 +444,52 @@ object BalanceMetrics {
             "-", null, info = true
         )
         return out
+    }
+
+    /** Spammer vs auto on the same nations and seeds: free-text directives must not re-pin stability (CMD track). */
+    fun evaluateSpammer(spam: List<RunResult>, auto: List<RunResult>): List<MetricResult> {
+        val out = ArrayList<MetricResult>()
+        val rows = spam.flatMap { it.rows }
+        val autoRows = auto.flatMap { it.rows }
+        val pinned = if (rows.isEmpty()) 0.0 else 100.0 * rows.count { it.stability >= PINNED_STABILITY } / rows.size
+        out += MetricResult("Spammer: turns with stability >= $PINNED_STABILITY", "${f1(pinned)}%", "<= 5%", pinned <= 5.0)
+        for (act in 1..4) {
+            val s = rows.filter { actOf(it.turn) == act }.map { it.stability }
+            val a = autoRows.filter { actOf(it.turn) == act }.map { it.stability }
+            out += if (s.isEmpty() || a.isEmpty()) MetricResult("Spammer: Act $act median stability minus auto", "n/a", "<= +$SPAMMER_ACT_LIFT", null)
+            else (median(s) - median(a)).let { lift ->
+                MetricResult("Spammer: Act $act median stability minus auto", "${signed(lift)} (${f1(median(s))} vs ${f1(median(a))})", "<= +$SPAMMER_ACT_LIFT", lift <= SPAMMER_ACT_LIFT)
+            }
+        }
+        val collapsed = spam.filter { r -> r.rows.any { it.stability <= 0.0 } }
+        out += MetricResult("Spammer: runs with regime collapse", "${collapsed.size} of ${spam.size}" + collapsed.joinToString("") { " ${it.nation}/${it.seed}" }, "0", collapsed.isEmpty())
+        val maxApplied = rows.maxOfOrNull { it.directivesApplied } ?: 0
+        out += MetricResult(
+            "Spammer: directives applied per turn (max / mean)", "$maxApplied / ${f1(rows.map { it.directivesApplied.toDouble() }.average())}",
+            "<= ${DirectiveLimiter.PER_TURN}", maxApplied <= DirectiveLimiter.PER_TURN
+        )
+        fun grades(runs: List<RunResult>) = listOf("S", "A", "B", "C", "D").joinToString(" / ") { g ->
+            "$g ${f1(if (runs.isEmpty()) 0.0 else 100.0 * runs.count { it.grade == g } / runs.size)}%"
+        }
+        out += MetricResult("Spammer: grade distribution (spammer vs auto)", "${grades(spam)} vs ${grades(auto)}", "-", null, info = true)
+        out += MetricResult(
+            "Spammer: mean score (spammer vs auto)", "${f1(spam.map { it.score }.average())} vs ${f1(auto.map { it.score }.average())}", "-", null, info = true
+        )
+        return out
+    }
+
+    fun renderSpammerMarkdown(metrics: List<MetricResult>): String {
+        val sb = StringBuilder()
+        sb.appendLine()
+        sb.appendLine("## Spammer vs auto")
+        sb.appendLine()
+        sb.appendLine("| Metric | Value | Target | Result |")
+        sb.appendLine("|---|---|---|---|")
+        for (m in metrics) sb.appendLine("| ${m.name} | ${m.value} | ${m.target} | ${if (m.info) "info" else m.pass?.let { if (it) "PASS" else "FAIL" } ?: "n/a"} |")
+        val judged = metrics.filter { it.pass != null }
+        sb.appendLine()
+        sb.appendLine("${judged.count { it.pass == true }} of ${judged.size} judged spammer metrics pass.")
+        return sb.toString()
     }
 
     fun renderExtendedMarkdown(runs: List<RunResult>, metrics: List<MetricResult>): String {
