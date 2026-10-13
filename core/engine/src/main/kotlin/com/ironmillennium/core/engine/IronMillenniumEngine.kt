@@ -150,9 +150,11 @@ class IronMillenniumEngine(
 
         // Act 4 Shocks
         // The GFC keeps its calibrated size: it is the campaign's stability trough, where extra depth means collapse.
+        // So HARD does not deepen it (EASY still softens it); HARD's bite comes from the earlier shocks and crisis choices.
         if (turn in GFC_TURNS) {
-            crisisShock += SimulationConstants.SHOCK_GFC_MONTHLY * exposure
-            tradeBalance -= SimulationConstants.SHOCK_GFC_GDP_FRACTION * exposure * openingMonthlyGdp
+            val gfcExposure = state.tradeExposure * min(1.15, difficulty.shockMul)
+            crisisShock += SimulationConstants.SHOCK_GFC_MONTHLY * gfcExposure
+            tradeBalance -= SimulationConstants.SHOCK_GFC_GDP_FRACTION * gfcExposure * openingMonthlyGdp
         }
         if (turn in 112..113) {
             crisisShock -= SimulationConstants.SHOCK_G20_RELIEF_MONTHLY * exposure

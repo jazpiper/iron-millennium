@@ -55,6 +55,21 @@ class BalanceMetricsTest {
     }
 
     @Test
+    fun difficultyTargetsMoveOnlyTheirOwnBounds() {
+        // A 2.0% recession year passes EASY's softer GFC bound but not NORMAL's; HARD keeps NORMAL's growth bounds.
+        val rows = (1..120).map { row(it, stability = if (it > 104) 33.0 else 57.0, g = if (it in 109..120) 0.00165 else 0.004) }
+        fun byName(d: Difficulty) = BalanceMetrics.evaluate(listOf(run(rows)), difficulty = d).associateBy { it.name }
+        assertEquals(false, byName(Difficulty.NORMAL).getValue("Nations with 2009 growth <= 0%").pass)
+        assertEquals(true, byName(Difficulty.EASY).getValue("Nations with 2009 growth <= 2%").pass)
+        assertEquals(false, byName(Difficulty.HARD).getValue("Nations with 2009 growth <= 0%").pass)
+        // Act 1 at 57 and Act 4 at 33 sit below NORMAL's floors but inside HARD's.
+        assertEquals(false, byName(Difficulty.NORMAL).getValue("Act 1 median stability").pass)
+        assertEquals(true, byName(Difficulty.HARD).getValue("Act 1 median stability").pass)
+        assertEquals(true, byName(Difficulty.HARD).getValue("Act 4 median stability").pass)
+        assertEquals("every run >= 15", byName(Difficulty.EASY).getValue("Per-run stability range (min / median)").target)
+    }
+
+    @Test
     fun chinaIsExemptFromTheSlowYearMetric() {
         val fast = (1..24).map { row(it, g = 0.008) }
         val slow = (1..24).map { row(it, g = 0.0) }

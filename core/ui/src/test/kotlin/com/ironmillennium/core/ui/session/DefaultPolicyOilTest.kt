@@ -27,6 +27,19 @@ class DefaultPolicyOilTest {
     }
 
     @Test
+    fun `domestic oil output is the 2000 self-sufficiency ratio of T1 demand, so exporters import nothing`() {
+        val ratios = mapOf("RUS" to 2.50, "GBR" to 1.55, "CHN" to 0.70, "USA" to 0.40, "KOR" to 0.0)
+        for ((iso, ratio) in ratios) {
+            val s = NationStateFactory.createSimulationState(iso)
+            assertEquals(ratio * DefaultPolicy.oilDemand(s), s.baseProduction.getValue("oil"), 1e-9, iso)
+        }
+        for (iso in listOf("RUS", "GBR")) {
+            val shortages = play(iso).count { (snap, _) -> snap.oilDeficitRatio > 0.0 }
+            assertEquals(0, shortages, "$iso is a net exporter")
+        }
+    }
+
+    @Test
     fun `oil import covers net demand plus a twelfth of the reserve gap`() {
         for (iso in listOf("KOR", "RUS", "USA")) {
             val s = NationStateFactory.createSimulationState(iso)

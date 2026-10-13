@@ -23,7 +23,8 @@
     "inflation": 4.0,
     "unemployment": 7.2,
     "trade_balance": -1100000000,
-    "trade_exposure": 0.94
+    "trade_exposure": 0.94,
+    "oil_self_sufficiency": 0.33
   },
   "military": {
     "army_divisions": 38,

@@ -25,6 +25,22 @@ object HistoricalBaselines {
         NationId.IND to NationId.PAK
     )
 
+    /** Major-power rivalries with a 2000s border, territorial or bloc dispute; only these can coerce or attack the player. */
+    val MAJOR_RIVALRIES: List<Pair<NationId, NationId>> = listOf(
+        NationId.USA to NationId.RUS,
+        NationId.USA to NationId.CHN,
+        NationId.CHN to NationId.JPN,
+        NationId.CHN to NationId.KOR,
+        NationId.CHN to NationId.IND,
+        NationId.RUS to NationId.JPN,
+        NationId.RUS to NationId.GBR,
+        NationId.RUS to NationId.DEU,
+        NationId.RUS to NationId.FRA
+    )
+
+    fun plausibleRivals(nation: NationId): Set<NationId> =
+        MAJOR_RIVALRIES.mapNotNullTo(mutableSetOf()) { (a, b) -> if (a == nation) b else if (b == nation) a else null }
+
     /** Baseline historical relations for the 11 core pairs at turn t */
     fun getHistoricalRelation(pair: Pair<NationId, NationId>, turn: Int): Double {
         val (a, b) = pair

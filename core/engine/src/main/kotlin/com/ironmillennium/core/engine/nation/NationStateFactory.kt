@@ -2,6 +2,7 @@ package com.ironmillennium.core.engine.nation
 
 import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.SimulationState
+import com.ironmillennium.core.engine.model.UnitRegistry
 import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.tech.TechModifierPipeline
 import java.io.File
@@ -151,6 +152,7 @@ object NationStateFactory {
             unemployment = economyObj?.getDouble("unemployment", 4.0) ?: 4.0,
             tradeBalance = economyObj?.getDouble("trade_balance", 0.0) ?: 0.0,
             tradeExposure = economyObj?.getDouble("trade_exposure", 1.0) ?: 1.0,
+            oilSelfSufficiency = economyObj?.getDouble("oil_self_sufficiency", 0.0) ?: 0.0,
             armyDivisions = militaryObj?.getInt("army_divisions", 20) ?: 20,
             navyFleets = militaryObj?.getInt("navy_fleets", 10) ?: 10,
             airWings = militaryObj?.getInt("air_wings", 15) ?: 15,
@@ -231,6 +233,10 @@ object NationStateFactory {
 
         val stockpiles: MutableMap<String, Double>
         val baseProduction: MutableMap<String, Double>
+        // Oil output is the 2000 production/consumption ratio of the engine's T1 demand (civilian + unit upkeep).
+        val t1OilDemand = 0.12 * gdp / 12.0 / 1e9 +
+            forcesMap.entries.sumOf { (code, count) -> (UnitRegistry.REGISTRY[code]?.oilUpkeep ?: 0.0) * count }
+        val oilProduction = def.oilSelfSufficiency * t1OilDemand
 
         if (iso == "KOR") {
             stockpiles = mutableMapOf(
@@ -240,7 +246,7 @@ object NationStateFactory {
                 "electronics" to 200.0
             )
             baseProduction = mutableMapOf(
-                "oil" to 0.5,
+                "oil" to oilProduction,
                 "steel" to 30.0,
                 "rare_earth" to 0.2,
                 "electronics" to 25.0
@@ -254,7 +260,7 @@ object NationStateFactory {
                 "electronics" to (200.0 * elecRatio * gdpRoot).coerceAtLeast(100.0)
             )
             baseProduction = mutableMapOf(
-                "oil" to (0.5 * oilRatio * gdpScale).coerceAtLeast(0.1),
+                "oil" to oilProduction,
                 "steel" to (30.0 * steelRatio * gdpScale).coerceAtLeast(5.0),
                 "rare_earth" to (0.2 * rareRatio * gdpScale).coerceAtLeast(0.1),
                 "electronics" to (25.0 * elecRatio * gdpScale).coerceAtLeast(5.0)

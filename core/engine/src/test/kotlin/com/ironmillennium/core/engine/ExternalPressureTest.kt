@@ -62,15 +62,15 @@ class ExternalPressureTest {
 
     @Test
     fun `rival declares war after three WAR_CRISIS turns on an undeterred non-nuclear player`() {
-        val engine = crisisEngine(NationId.KOR, NationId.RUS)
-        assertEquals(NationId.RUS, engine.worldState.rivalOf(NationId.KOR))
+        val engine = crisisEngine(NationId.KOR, NationId.CHN)
+        assertEquals(NationId.CHN, engine.worldState.rivalOf(NationId.KOR))
         assertTrue(engine.playerEngine.state.rivalRelation <= SimulationConstants.WAR_CRISIS_RELATION)
 
         val declared = (1..3).map { engine.step(policy).declaredWar }
         assertNull(declared[0])
         assertNull(declared[1])
         val war = requireNotNull(declared[2]) { "no war declared on turn 3" }
-        assertEquals("RUS", war.targetNationId)
+        assertEquals("CHN", war.targetNationId)
         assertTrue(war.enemyCp > 0.0)
         assertEquals(0, engine.worldState.playerWarCrisisTurns)
     }
@@ -84,10 +84,21 @@ class ExternalPressureTest {
 
     @Test
     fun `armistice lifts the former enemy out of WAR_CRISIS`() {
-        val engine = crisisEngine(NationId.KOR, NationId.RUS)
-        val result = engine.step(policy, activeWarTarget = WarTarget(forcePeace = true, targetNationId = "RUS"))
+        val engine = crisisEngine(NationId.KOR, NationId.CHN)
+        val result = engine.step(policy, activeWarTarget = WarTarget(forcePeace = true, targetNationId = "CHN"))
         assertTrue(!result.snapshot.isAtWar)
-        assertTrue(engine.worldState.getRelation(NationId.RUS, NationId.KOR) >= SimulationConstants.TRUCE_RIVAL_RELATION)
+        assertTrue(engine.worldState.getRelation(NationId.CHN, NationId.KOR) >= SimulationConstants.TRUCE_RIVAL_RELATION)
         assertNull(result.declaredWar)
+    }
+
+    @Test
+    fun `rivals are limited to historical rivalries`() {
+        val initial = WorldState.initial()
+        // BRA sits lowest with KOR, but only CHN has a rivalry with KOR; BRA has no plausible rival at all.
+        val world = initial.copy(relations = initial.relations + mapOf((NationId.BRA to NationId.KOR) to -90.0, (NationId.KOR to NationId.BRA) to -90.0))
+        assertEquals(NationId.CHN, world.rivalOf(NationId.KOR))
+        assertNull(world.rivalOf(NationId.BRA))
+        // DEU's only rivalry is RUS, so its NATO partners never count.
+        assertEquals(NationId.RUS, world.rivalOf(NationId.DEU))
     }
 }

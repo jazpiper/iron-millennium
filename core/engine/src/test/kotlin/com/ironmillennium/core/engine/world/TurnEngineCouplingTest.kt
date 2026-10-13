@@ -149,12 +149,12 @@ class TurnEngineCouplingTest {
     @Test
     fun coercionInTheArmisticeTurnSurvivesTheTruceLift() {
         val initial = WorldState.initial(coercionTurn)
-        // RUS is the rival and sits above the truce floor, so the truce lift must start from the coerced value.
-        val others = NationId.MAJOR_NATIONS.filter { it != NationId.KOR && it != NationId.RUS }
+        // CHN is the rival and sits above the truce floor, so the truce lift must start from the coerced value.
+        val others = NationId.MAJOR_NATIONS.filter { it != NationId.KOR && it != NationId.CHN }
         val world = initial.copy(
             relations = initial.relations +
                 others.flatMap { listOf((it to NationId.KOR) to 20.0, (NationId.KOR to it) to 20.0) } +
-                mapOf((NationId.RUS to NationId.KOR) to 15.0, (NationId.KOR to NationId.RUS) to 15.0)
+                mapOf((NationId.CHN to NationId.KOR) to 15.0, (NationId.KOR to NationId.CHN) to 15.0)
         )
         val phaseOutputs = mutableListOf<WorldState>()
         val engine = TurnEngine(
@@ -166,18 +166,18 @@ class TurnEngineCouplingTest {
             }
         )
 
-        val result = engine.step(policy, activeWarTarget = WarTarget(forcePeace = true, targetNationId = "RUS"))
+        val result = engine.step(policy, activeWarTarget = WarTarget(forcePeace = true, targetNationId = "CHN"))
         assertFalse(result.snapshot.isAtWar)
         assertTrue(result.snapshot.coercionEvent.isNotEmpty(), "coercion turn must fire")
         val phase = phaseOutputs.single()
-        assertEquals(NationId.RUS, phase.rivalOf(NationId.KOR))
+        assertEquals(NationId.CHN, phase.rivalOf(NationId.KOR))
         val expected = maxOf(
-            phase.getRelation(NationId.RUS, NationId.KOR) + SimulationConstants.COERCION_RIVAL_RELATION_DELTA,
+            phase.getRelation(NationId.CHN, NationId.KOR) + SimulationConstants.COERCION_RIVAL_RELATION_DELTA,
             SimulationConstants.TRUCE_RIVAL_RELATION
         )
-        assertTrue(expected < phase.getRelation(NationId.RUS, NationId.KOR), "fixture must leave room for the coercion hit")
-        assertEquals(expected, engine.worldState.getRelation(NationId.RUS, NationId.KOR), 1e-9)
-        assertEquals(expected, engine.worldState.getRelation(NationId.KOR, NationId.RUS), 1e-9)
+        assertTrue(expected < phase.getRelation(NationId.CHN, NationId.KOR), "fixture must leave room for the coercion hit")
+        assertEquals(expected, engine.worldState.getRelation(NationId.CHN, NationId.KOR), 1e-9)
+        assertEquals(expected, engine.worldState.getRelation(NationId.KOR, NationId.CHN), 1e-9)
     }
 
     @Test

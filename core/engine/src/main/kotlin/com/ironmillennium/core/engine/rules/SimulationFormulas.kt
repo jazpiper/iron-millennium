@@ -69,8 +69,8 @@ object SimulationConstants {
     const val COERCION_RIVAL_RELATION_DELTA = -65.0
     const val WAR_CRISIS_RELATION = -70.0
     const val WAR_CRISIS_TURNS = 3
-    // The rival declares at U_war >= this; Act 4 KOR/JPN (one US pact) sit just below 0.
-    const val PLAYER_WAR_UTILITY_THRESHOLD = -0.1
+    // The rival declares at U_war >= this; CHN on Act 4 KOR (one US pact, risk-averse leader) sits near −0.27.
+    const val PLAYER_WAR_UTILITY_THRESHOLD = -0.3
     // After a truce the next crisis again needs two coercions (0 → −65 → −100).
     const val TRUCE_RIVAL_RELATION = 0.0
     // A war ends at once below this stability: an Act 4 war on KOR's financial-crisis trough otherwise collapses the regime.

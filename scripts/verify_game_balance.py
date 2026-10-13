@@ -605,7 +605,7 @@ class SimulationState:
         "electronics": 200.0,
     })
     base_production: Dict[str, float] = field(default_factory=lambda: {
-        "oil": 0.5,         # Heavy import reliance
+        "oil": 0.0,         # KOR oil_self_sufficiency 0.0 (no crude output in 2000)
         "steel": 30.0,      # POSCO world-scale steel output
         "rare_earth": 0.2,  # Rare earth import reliance
         "electronics": 25.0,# Samsung/Hynix semiconductor dominance

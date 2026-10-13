@@ -46,12 +46,12 @@ data class WorldState(
     val npcWarCrisisTurns: Map<Pair<NationId, NationId>, Int> = emptyMap()
 ) {
     /**
-     * The player's rival: the major non-ally with the lowest relation to [player], then the strongest, then by name.
-     * Null when [player] holds a defense pact with every other major.
+     * The player's rival: among its historical rivals ([HistoricalBaselines.plausibleRivals]) that are not allies, the one
+     * with the lowest relation to [player], then the strongest, then by name. Null when no such rival exists (e.g. BRA).
      */
     fun rivalOf(player: NationId): NationId? {
         val allies = defensePactPartners(player)
-        return NationId.MAJOR_NATIONS.filter { it != player && it !in allies }
+        return HistoricalBaselines.plausibleRivals(player).filter { it !in allies }
             .minWithOrNull(compareBy<NationId>({ getRelation(it, player) }, { -(militaryStrengths[it] ?: 0.0) }, { it.name }))
     }
 
