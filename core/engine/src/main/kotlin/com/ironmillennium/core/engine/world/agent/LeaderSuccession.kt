@@ -58,13 +58,23 @@ object LeaderSuccession {
 
     private val SEARCH_PATHS = listOf("data/leaders", "../data/leaders", "../../data/leaders", "../../../data/leaders")
 
+    @Volatile
+    private var cachedRules: Map<NationId, SuccessionRule>? = null
+
+    fun resetCache() {
+        cachedRules = null
+    }
+
     /** Missing or broken data leaves incumbents in office (the pre-succession behavior) instead of failing the turn. */
-    val RULES: Map<NationId, SuccessionRule> by lazy { load() }
+    val RULES: Map<NationId, SuccessionRule>
+        get() = cachedRules ?: load().also { cachedRules = it }
 
     data class Outcome(val leaders: Map<NationId, String>, val terms: Map<NationId, LeaderTerm>, val changes: List<LeaderChange>)
 
     fun load(dir: File? = null): Map<NationId, SuccessionRule> {
-        val file = (listOfNotNull(dir) + SEARCH_PATHS.map(::File) + SEARCH_PATHS.map { File(System.getProperty("user.dir"), it) })
+        val overrideDir = com.ironmillennium.core.engine.GameData.root?.let { File(it, "leaders") }
+        val searchDirs = listOfNotNull(dir, overrideDir) + SEARCH_PATHS.map(::File) + SEARCH_PATHS.map { File(System.getProperty("user.dir"), it) }
+        val file = searchDirs
             .map { File(it, "succession.json") }
             .firstOrNull { it.isFile } ?: return emptyMap()
         return runCatching { parse(file.readText(Charsets.UTF_8)) }.getOrDefault(emptyMap())

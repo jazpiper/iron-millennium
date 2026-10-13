@@ -24,6 +24,10 @@ object NationStateFactory {
         if (customDir != null && customDir.exists() && customDir.isDirectory) {
             return customDir
         }
+        val overrideDir = com.ironmillennium.core.engine.GameData.root?.let { File(it, "nations") }
+        if (overrideDir != null && overrideDir.exists() && overrideDir.isDirectory && File(overrideDir, "index.json").exists()) {
+            return overrideDir
+        }
         for (path in SEARCH_PATHS) {
             val dir = File(path)
             if (dir.exists() && dir.isDirectory && File(dir, "index.json").exists()) {
