@@ -38,7 +38,7 @@ class CrisisDirectorModifiersTest {
         val repo = EventRepository().apply { loadEvents(listOf(event)) }
         val director = CrisisDirector(repo)
         val state = SimulationState(stability = 60.0, publicOpinion = 50.0, opposition = 4.0)
-        director.selectEvent(turn = 1, nationId = "KOR", triggerFlags = emptySet())
+        director.selectEvent(turn = 1, nationId = "KOR", triggerFlags = emptySet(), gameSeed = 42L)
 
         val result = director.resolve("hard", state)
 

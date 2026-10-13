@@ -79,6 +79,14 @@ object SimulationConstants {
     // Deliverable oil imports = target × (1 − cut·oilShockFactor); 0.5/0.3 shrank the reference militarist below A3's 1.0x.
     const val OIL_SHOCK_IMPORT_CUT = 0.2
     const val SHOCK_WORLD_MARKET_PURCHASE_SHARE = 0.7 // share of a rare earth / electronics shortfall buyable in shock months
+
+    // Seed variance (BALANCE_PLAN.md §7 T3): AR(1) business cycle on growth and per-campaign shock magnitudes.
+    const val BUSINESS_CYCLE_PERSISTENCE = 0.9 // monthly AR(1) coefficient (half-life ~6.6 months)
+    // 1.2pp gave worst-mode collapses 6/100 (target <= 5%); 1.0pp keeps the per-nation score sd ~30 (target 20-40).
+    const val BUSINESS_CYCLE_SD_ANNUAL = 0.010 // stationary sd of the cycle's annualized growth deviation
+    const val BUSINESS_CYCLE_WINDOW = 36 // AR(1) summed over this many past months (0.9^36 ≈ 0.02)
+    // Pre-GFC shocks scale by U(1 − j, 1 + j) per campaign; dates stay fixed and the GFC keeps its calibrated size.
+    const val SHOCK_MAGNITUDE_JITTER = 0.10
 }
 
 object SimulationFormulas {

@@ -192,8 +192,9 @@ class TurnDriverTest {
 
     @Test
     fun fullAutoPlaythroughGradesStayInTheirBalanceBands() {
-        // BALANCE_PLAN B5 auto-mode grades are identical across seeds; USA/GBR top the table, so no S anywhere follows.
-        val expected = mapOf("USA" to setOf("A", "B"), "GBR" to setOf("A", "B"), "RUS" to setOf("B", "C"), "IND" to setOf("B", "C"))
+        // Seed 42 is fixed; each set is the nation's grade spread over the harness's 10 seeds (BALANCE_PLAN §7 T3).
+        // USA/GBR top the table, so no S anywhere follows.
+        val expected = mapOf("USA" to setOf("A", "B"), "GBR" to setOf("A", "B"), "RUS" to setOf("B", "C", "D"), "IND" to setOf("B", "C"))
         for ((nation, allowed) in expected) {
             val controller = GameSessionController(aiGameMaster = AiGameMaster(UnavailableLlmEngine())).also { controllers += it }
             controller.startSession(nation, null, null, 42L)
