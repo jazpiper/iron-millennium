@@ -19,6 +19,7 @@
    - 5대 퍼스널리티 한줄 논평(`minister_quip`), 막후 외교 배신 경보(`betrayal_alert`), 임계 돌파 블랙스완 플래그(`is_black_swan`)가 명세에 반영되어 있습니다.
 3. **선택지 델타 손실 방지 (Lossless State Modifiers)**:
    - 역사적 시나리오 및 AI 위기에서 선택한 결과가 군사 준비태세(`military_readiness_delta`), 사상자(`casualty_count`), 후속 플래그(`event_flags`), 외교 관계도 증감(`diplomacy_relation_delta`), 전략 자원 증감(`resource_deltas`)에 누락 없이 전달됩니다.
+   - `data/events`의 선택지 수치(`stability_delta`, `opinion_delta`, `opposition_delta`)와 선택지 순서는 `scripts/events/build_all.py`로 만든 뒤 `scripts/rebalance_events.py`로 조정한 값입니다(BALANCE_PLAN B2). 이벤트를 다시 생성하면 이 스크립트를 다시 돌려야 합니다.
 
 ---
 
@@ -102,6 +103,7 @@
         "inflation": { "type": "number", "description": "물가상승률 (%)" },
         "unemployment": { "type": "number", "description": "실업률 (%)" },
         "trade_balance": { "type": "number", "description": "월간 무역 수지 (USD 단위)" },
+        "trade_exposure": { "type": "number", "minimum": 0.5, "maximum": 1.3, "description": "선택. 세계 경제 충격 배율 = clamp(√(2008 무역 개방도/0.6), 0.5, 1.3), 없으면 1.0 (SIMULATION_FORMULAS.md §2.1)" },
         "debt_to_gdp": { "type": "number", "description": "GDP 대비 국가 채무 비율 (%)" }
       }
     },
@@ -313,7 +315,9 @@
                   "type": "object",
                   "description": "결정론 엔진에 즉각 반영되는 수치 증감치",
                   "properties": {
-                    "stability_delta": { "type": "integer", "description": "안정도 변동치" },
+                    "stability_delta": { "type": "integer", "description": "안정도 일시 변동치 (매달 25%씩 여론 쪽으로 되돌아감)" },
+                    "opinion_delta": { "type": "integer", "description": "여론 변동치 (선택적, data/events 전용). 평균 회귀(k_O = 0.10) 때문에 효과가 약 10개월 남으므로 데이터 전체 평균은 약 0으로 둔다" },
+                    "opposition_delta": { "type": "integer", "description": "야당 압력 누적값 변동치 (선택적, data/events 전용). 어려운 선택의 비용으로 +5~+15. 매달 5%씩 줄고 안정도를 월 0.05×누적값만큼 끌어내린다" },
                     "money_delta": { "type": "number", "description": "국고 변동치 (USD)" },
                     "political_power_delta": { "type": "integer", "description": "정치력 변동치 (PP)" },
                     "military_readiness_delta": { "type": "integer", "description": "전비 준비태세 변동치 (%)" },

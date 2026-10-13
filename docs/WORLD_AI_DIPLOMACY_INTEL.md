@@ -229,6 +229,12 @@ $$\text{선전포고} \iff U_{war} \ge \theta_{war} = 1.5 + 1.0\,(1 - A) - 0.5\,
 - $R \le -70$ 진입 시 쌍방은 `WAR_CRISIS`. 위기 중 긴장 완화 행동(정상회담, 특사, 다자회담)의 효용 +0.8, 수락 임계값 −10.
 - 3턴 연속 $R \le -70$이면 $U_{war}$가 더 높은 쪽이 강제 선전포고. 양측 모두 $U_{war} < 0$이면 `ARMED_STANDOFF`로 전환 (국경 배치 사단 +30%, 무역 −50%, APS 미적용 냉전 대치).
 - 플레이어가 위기 당사자인 경우 매 턴 위기 모달로 "완화 / 대치 / 선전포고" 선택지를 제시하며, 3턴 경과 시 NPC 측 $U_{war}$ 판정만 수행한다.
+- **구현 (BALANCE_PLAN B4, `TurnEngine.resolveWarCrisis`)**: 위기 모달은 아직 없고 NPC 판정만 있다.
+  - 라이벌: 플레이어와 방위조약이 없는 주요국 중 관계가 가장 낮은 나라(동률이면 군사력, 이름순). 이 관계가 DEFCON 위협 단계의 "관계 ≤ −70" 입력이다.
+  - 강압 → 전쟁 사다리: 국내 모델의 강압 이벤트(§10, `SIMULATION_FORMULAS.md`) 1건마다 라이벌–플레이어 관계가 −10이다. −70 이하가 3턴 이어지면(`WorldState.playerWarCrisisTurns`, 저장됨) 라이벌의 $U_{war}$를 계산한다. 예측 이득은 $\text{clamp}((1/D - 1)/2, -1, 1)$($D$는 플레이어 억지 비율), 확전 위험은 플레이어 방위조약 수 × 0.4 + 0.2 × 0.6, 비용 0.1이다. $U_{war} \ge 0$이면 선전포고, 아니면 대치가 이어지고 다음 턴 다시 판정한다. 핵보유국 플레이어(USA·RUS·CHN·GBR·FRA·IND)는 NukePenalty 2.5 때문에 사실상 공격받지 않는다.
+  - 전쟁 대상: `WarTarget(enemyCp = 그 턴의 RTI, targetNationId = 라이벌)`. 세션의 `activeWarTarget`이 되어 저장되고, 브리핑에 선전포고 알림이 나온다. 동시에 한 전쟁만 연다.
+  - 종전: 기존 APS 100 휴전 또는 강제 정전으로 끝난다. 끝나면 `activeWarTarget`을 비우고, 옛 적국과의 관계를 최소 −40으로 올려 바로 다음 위기가 열리지 않게 한다.
+  - `ARMED_STANDOFF`의 국경 배치·무역 효과는 구현하지 않았다.
 - **예외**: 기존 정전체제 쌍(`ARMISTICE`, 예: KOR–PRK 초기 −75)은 `WAR_CRISIS` 자동 진입에서 제외되고 국지 도발 이벤트로만 반응한다 (§11.3).
 
 ---
@@ -794,7 +800,7 @@ $$Excess_i = PowerShare_i - PowerShare^{hist}_i(t), \qquad Threshold^{eff} = -0.
 
 ### 9.7 집단 공격 상한 (Anti-Dogpile)
 
-반패권 협의체가 아닌 한, 한 국가를 상대로 동시에 개전하는 NPC는 최대 2개국. 플레이어 안정도 < 30일 때 NPC $f_{opp}$ 보너스는 ×0.5 — "잔혹하되 회복 불가능하지는 않게"([GDD.md §1.2](GDD.md) 잔혹한 대가 원칙과의 균형).
+반패권 협의체가 아닌 한, 한 국가를 상대로 동시에 개전하는 NPC는 최대 2개국. 플레이어 안정도 < 30일 때 NPC $f_{opp}$ 보너스는 ×0.5 — "잔혹하되 회복 불가능하지는 않게"([GDD.md §1.2](GDD.md) 잔혹한 대가 원칙과의 균형). 국내 강압 모델에서는 안정도 30 미만일 때 강압 확률을 ×0.5로 구현했다([SIMULATION_FORMULAS.md §10.3](SIMULATION_FORMULAS.md), BALANCE_PLAN B4).
 
 ---
 

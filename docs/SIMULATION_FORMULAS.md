@@ -42,7 +42,7 @@
 | **국고 잔고 (`money`)** | `Double` | `[-100T, 1,000T]` | 마이너스 진입 시 국채 전환, $Debt/GDP > 1.6$ 시 부도 카운트다운 |
 | **월간 GDP 성장률 (`gdp_growth`)**| `Double` | `[-0.015, 0.008]` | **수용량 제한 로지스틱 감쇄, 월간 [-1.5%, +0.8%] 클램핑** |
 | **인플레이션율 (`inflation`)** | `Double` | `[-0.05, 0.30]` | 연간 -5.0% ~ 30.0% 한계치 방어 |
-| **실업률 (`unemployment`)** | `Double` | `[1.5, 35.0]` (퍼센트 단위) | 국가별 자연실업률 `naturalUnemployment`(기본 3.5) 기준 1.5% ~ 35.0% 클램핑 |
+| **실업률 (`unemployment`)** | `Double` | `[1.5, 35.0]` (퍼센트 단위) | 국가별 자연실업률 `naturalUnemployment`(= 초기 실업률) 기준 1.5% ~ 35.0% 클램핑 |
 | **휴전 압력 점수 (`APS`)** | `Double` | `[0.0, 100.0]` | Reaching 100.0 forces UN Armistice, 월간 축적 $\le 5.0$ 제한 |
 
 ### 1.3 월간 틱(Monthly Tick) 실행 파이프라인
@@ -75,13 +75,16 @@ $$g_{m, t} = \text{clamp}\left( g_{base\_monthly} + \Delta g_{R\&D} + \Delta g_{
    $$\text{Dampening}_t = \max\left(0.20, 1.0 - 0.50 \times \max(0.0, \text{CapacityRatio}_t - 0.80)\right)$$
    $$g_{base\_monthly} = \left(\frac{g_{base}}{12}\right) \times \text{Dampening}_t$$
    - $g_{base}$: 국가별 고유 기본 잠재성장률 ($0.015 \sim 0.080$).
-   - 경제 규모가 잠재 상한의 80%를 초과할수록 자본 수확 체감에 의해 기본 성장이 최대 80%까지 자동 둔화된다.
+   - 경제 규모가 잠재 상한의 80%를 초과할수록 자본 수확 체감에 의해 기본 성장이 둔화된다(CapacityRatio 상한 1.5에서 0.65배).
+   - **잠재 GDP**(BALANCE_PLAN B3): 시작값은 $\text{PotentialGDP}_0 = 1.0 \times \text{GDP}_0$(`POTENTIAL_GDP_START_MULTIPLIER`)이고, 매달 $\text{PotentialGDP} \leftarrow \text{PotentialGDP} \times (1 + g_{base}/12)$로 구조 성장률만큼만 자란다. 시작부터 Dampening이 0.9이고, 기술·프로젝트 보너스로 GDP가 잠재치를 앞지르면 기본 성장이 더 깎인다. 추세 성장 안의 효과라 여론의 성장 서프라이즈에는 잡히지 않는다(예전 2.5배 시작값에서는 감쇄가 사실상 걸리지 않았다).
 
 2. **기술 연구 기여도 ($\Delta g_{R\&D}$)**:
-   $$\Delta g_{R\&D} = 0.0003 \times \text{TechTier}$$
+   $$\Delta g_{R\&D} = 0.0003 \times (\text{TechTier} - \text{StartTechTier})$$
+   - 시작 티어는 $g_{base}$에 이미 들어 있으므로 시작 이후 올린 티어만 센다. `startTechTier`는 국가 데이터의 티어와 시작 기술의 최고 티어 중 큰 값이며 저장 파일에 함께 저장된다(없는 옛 저장은 국가 기본값).
 
 3. **사회 안정도 기여도 ($\Delta g_{Stability}$)**:
-   $$\Delta g_{Stability} = 0.0015 \times \left( \frac{\text{Stability}_t - 50.0}{50.0} \right) \quad (\text{범위: } [-0.0015, +0.0015])$$
+   $$\Delta g_{Stability} = 0.0015 \times \left( \frac{\text{Stability}_t - 69.0}{40.0} \right) \quad (\text{범위: } [-0.0026, +0.0012])$$
+   - 중심은 평시 평형점 `OPINION_NEUTRAL` = 69(§5.1)다. 평시 GDP에는 안정도 보너스가 붙지 않는다(BALANCE_PLAN B1).
 
 4. **무역수지 기여도 ($\Delta g_{Trade}$)**:
    $$\text{TradeRatio}_t = \frac{\text{TradeBalance}_t}{\max(1.0, \text{MonthlyGDP}_{t-1})}$$
@@ -91,8 +94,14 @@ $$g_{m, t} = \text{clamp}\left( g_{base\_monthly} + \Delta g_{R\&D} + \Delta g_{
    $$\Delta g_{manpower} = -0.00015 \times \left( \frac{\text{TotalActiveTroops}_t}{100,000} \right)$$
    - 현역 군인 10만 명 증원 시마다 민간 생산 인구 감소로 연간 $-0.15\%$p의 성장률 손실이 영구 부과된다.
 
-6. **돌발 경제 충격 ($\Delta g_{Shock}$)**:
-   - 닷컴 버블 붕괴 ($-0.002$), 2008 리먼 금융위기 ($-0.008$), 전시 경제 제재 ($-0.005$) 등.
+6. **돌발 경제 충격 ($\Delta g_{Shock}$)**: 세계 충격의 월간 성장 감소분과 무역수지 손실은 국가별 무역 의존도 $E$(`tradeExposure`)를 곱한다.
+   - 닷컴 붕괴(턴 6~14) $0.002E$, 9·11(턴 21) $0.003E$, 서브프라임(턴 85~95) $0.002E$, 리먼 금융위기(턴 105~113) $0.012E$(`SHOCK_GFC_MONTHLY`), G20 부양(턴 112~113) $-0.003E$. 경제 강압(§10.3)의 $0.002$는 세계 충격이 아니라서 곱하지 않는다.
+   - 같은 구간의 무역수지 손실(닷컴·원자재·서브프라임·금융위기의 월 GDP 대비 비율)도 $E$를 곱한다. 석유 충격은 $E$ 대신 수입 제한(§3.2)으로 작동한다.
+   - $E = \text{clamp}\left(\sqrt{\text{2008 무역 개방도}/0.6},\ 0.5,\ 1.3\right)$(개방도 = 수출입/GDP, 세계은행 근사치, 0.6은 10개국 중앙값 근처). 제곱근을 써서 개방도가 낮은 미국·일본도 금융 경로로 위기를 맞게 했다. 국가 파일 `economy.trade_exposure`에 둔다(없으면 1.0).
+
+     | KOR | DEU | GBR | CHN | FRA | RUS | IND | JPN | USA | BRA |
+     | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+     | 개방도 107% → **1.30** | 88% → **1.21** | 59% → **0.99** | 58% → **0.98** | 56% → **0.97** | 53% → **0.94** | 53% → **0.94** | 35% → **0.76** | 30% → **0.71** | 27% → **0.67** |
 
 #### (2) 명목 GDP 갱신
 $$\text{GDP}_t = \text{GDP}_{t-1} \times (1.0 + g_{m, t})$$
@@ -140,20 +149,25 @@ $$Expense_{interest, t} = \text{Debt}_{t-1} \times \frac{r_{debt, t}}{12}$$
 
 ### 2.3 오쿤의 법칙 및 수정 필립스 곡선 (Okun's Law & Phillips Curve)
 
-#### (1) 보정된 오쿤의 법칙 (Okun's Law with Corrected Mean-Reversion)
-기존 수식의 $+0.05$ 양의 부호 버그(실업률이 높을수록 자가 발산)를 **음의 부호($-0.05$)**로 바로잡아 자연실업률로 정상 수렴하도록 규정한다.
+#### (1) 성장 서프라이즈 오쿤의 법칙 (Okun's Law on the Growth Surprise)
+실업률은 실제 성장과 추세 성장의 차이(성장 서프라이즈)에만 반응하고, 연 0.30의 속도로 자연실업률에 돌아간다(BALANCE_PLAN B1). 예전 식은 격차를 $g_{base}$ 기준으로 재서 안정도·기술·프로젝트 보너스가 늘 격차로 잡혔고, 평균 회귀 0.05(반감기 약 14년)로는 실업률이 하한 1.5%까지 내려갔다.
 
-$$\Delta Unemployment_t = -0.35 \times (g_{annualized, t} - g_{base}) \mathbf{- 0.05} \times (\text{Unemployment}_{t-1} - U^*)$$
+$$\Delta Unemployment_t = -0.35 \times \text{Surprise}_t - 0.30 \times (\text{Unemployment}_{t-1} - U^*)$$
 
-- $g_{annualized, t} = g_{m, t} \times 12$
-- $U^*$ = 국가별 `naturalUnemployment` $= 3.5 + (\text{초기 실업률} - 4.1)$ (퍼센트 단위, 4.1은 한국의 초기 실업률이라 한국은 3.5%). 실업률은 코드에서 퍼센트 단위(예: 3.5)로 다루며 아래 식의 $0.015 \sim 0.35$는 $1.5 \sim 35.0$에 해당한다.
+$$\text{Surprise}_t = 12 \times (g_{m, t} - g^{trend}_{m, t}) \quad (\text{연율, \%p})$$
+
+- $g^{trend}_{m, t}$는 같은 달의 성장률 식(§2.1)을 충격 $\Delta g_{Shock}$·석유 결손 페널티 없이, 무역 항은 `baseTradeBalanceMonthly + bonusTradeMonthly`로 다시 계산한 값이다. 같은 클램프를 쓰므로 평시에는 서프라이즈가 0이고, 성장 상한에 붙은 중국도 평시에 음수가 되지 않는다. 안정도·기술·프로젝트 보너스는 추세 안에 있어 실업과 여론에 다시 잡히지 않는다(코드: `IronMillenniumEngine.step`의 `gTrendMonthly`, `UNEMPLOYMENT_MEAN_REVERSION`).
+- $U^*$ = 국가별 `naturalUnemployment` $=$ 초기 실업률 (퍼센트 단위, 한국 4.1%). 시작부터 실업 항이 여론을 끌어내리지 않게 한다(BALANCE_PLAN B2). 실업률은 코드에서 퍼센트 단위(예: 3.5)로 다루며 아래 식의 $0.015 \sim 0.35$는 $1.5 \sim 35.0$에 해당한다.
 - 월간 실업률 갱신:
   $$\text{Unemployment}_t = \text{clamp}\left( \text{Unemployment}_{t-1} + \frac{\Delta Unemployment_t}{12}, 0.015, 0.35 \right)$$
 
 #### (2) 수정 필립스 곡선 물가 동학 (Modified Phillips Curve)
-$$\pi_t = \text{clamp}\left( \pi_{expected} - 0.25 \times (\text{Unemployment}_t - U^*) + 0.15 \times \text{DeficitRatio}_t + 0.04 \times \max(\text{OilDeficitRatio}_t, \text{OilShockFactor}_t), -0.05, 0.30 \right)$$
+$$\pi_t = \text{clamp}\left( \pi_{expected} - 0.25 \times (\text{Unemployment}_t - U^*) + \text{FiscalPush}_t + 0.04 \times \max(\text{OilDeficitRatio}_t, \text{OilShockFactor}_t), -0.05, 0.30 \right)$$
+
+$$\text{FiscalPush}_t = \min(0.04,\ 0.15 \times \text{DeficitRatio}_t)$$
 
 - $U^*$는 국가별 `naturalUnemployment`다. $\pi_{expected} = 0.025$.
+- 재정 압력 상한 4%p(`FISCAL_PUSH_CAP`, BALANCE_PLAN B1). 상한이 없으면 국고가 바닥난 약한 재정 국가(RUS·BRA·IND)에서 물가가 15%p 오르고 여론이 월 −12까지 떨어져 정권이 무너졌다.
 - $\text{DeficitRatio}_t = \min\left(1.0, \frac{\text{국고로 못 메워 채무로 넘어간 적자}}{\text{MonthlyGDP}_t}\right)$ (국고 잔고로 메운 적자와 흑자 달은 0)
 - $\text{OilDeficitRatio}_t = \theta_{oil}$ (§3.3, 비축이 바닥나 생긴 석유 결손율). $\text{OilShockFactor}_t$는 시나리오 일정의 외부 충격 상수로, 턴 21은 0.25, 턴 38~55는 0.35, 턴 75~85는 0.50, 턴 104는 0.20이고 그 외는 0이다.
 - 인플레이션율은 연 $-5.0\% \sim 30.0\%$ 사이로 관리된다.
@@ -198,7 +212,8 @@ $$\text{Stockpile}_{r, t} = \text{clamp}\left( \text{Stockpile}_{r, t-1} \times 
 $$Expense_{storage, t} = \sum_{r} \left( 0.005 \times \text{Stockpile}_{r, t} \times \text{UnitCost}_r \right)$$
 - $\text{UnitCost}$: 석유 \$1,200, 철강 \$800, 희토류 \$5,000, 전자 \$3,500.
 - 정책 수입량(석유·철강)은 같은 $\text{UnitCost}$로 매달 국고에서 지출한다: $Expense_{import, t} = \sum_r \text{Imports}_{r, t} \times \text{UnitCost}_r$.
-- 희토류·전자부품은 수입 정책 슬라이더가 없다. 국내 생산이 수요보다 적으면 모자란 양($\max(0, \text{Demand} - \text{Production})$)을 매달 국제시장에서 자동 수입하고 같은 단가로 국고에서 낸다. 따라서 평시에는 $\theta_{rare\_earth} = \theta_{electronics} = 0$이고, 결손은 금수 조치처럼 수입이 막힐 때만 생긴다(금수 연동은 미구현이라 현재 희토류·전자부품 결손 디버프는 사실상 발동하지 않는다). 연구가 쓰는 전자부품·희토류·철강이 비축보다 모자랄 때도 같은 단가로 사 온다.
+- **석유 충격 수입 제한**(BALANCE_PLAN B3): 실제로 들어오는 석유 수입은 $\text{Imports}_{oil} = \text{OilImportTarget} \times (1 - 0.2 \times \text{OilShockFactor}_t)$(`OIL_SHOCK_IMPORT_CUT` 0.2)이고, 들어온 양만 지출한다. 계획의 0.5와 0.3에서는 검증 기준 군국주의 런(고정 수입 150)의 10년 GDP 배수가 0.96·0.99배로 A3(≥ 1.0배)을 깼다. 기본 정책은 수요의 1.1배를 수입해 비축이 수천 단위로 쌓이므로, 자동 플레이에서는 이 제한만으로 석유 결손이 생기지 않는다.
+- 희토류·전자부품은 수입 정책 슬라이더가 없다. 국내 생산이 수요보다 적으면 모자란 양($\max(0, \text{Demand} - \text{Production})$)을 매달 국제시장에서 자동 수입하고 같은 단가로 국고에서 낸다. **충격 달**(예정된 세계 충격 또는 석유 충격이 걸린 달)에는 그중 70%(`SHOCK_WORLD_MARKET_PURCHASE_SHARE`)만 살 수 있어서, 나머지는 비축에서 빠지고 비축이 바닥나면 $\theta$가 0.3 근처로 뜬다. 평시에는 사들인 양이 부족분과 같아 비축이 다시 차지 않으므로, 한 번 바닥난 국가는 이후 충격 달마다 결손 디버프를 받는다. 연구가 쓰는 전자부품·희토류·철강이 비축보다 모자랄 때도 같은 단가로 사 오며, 충격 달의 희토류·전자부품은 같은 70%만 사고 나머지는 들어오지 않는다.
 
 ### 3.3 자원 결손율 ($\theta_r$) 및 비대칭 디버프 매트릭스
 $\text{Stockpile}_{r, t} == 0$ 이고 $\text{NetResource}_{r, t} < 0$ 인 경우:
@@ -296,25 +311,38 @@ $$\Delta APS_t = \text{clamp}\left( 0.0004 \times (Casualties_{att} + Casualties
 
 ## 5. 국내 정치 및 사회 안정도 동학
 
-### 5.1 국정 지지율 변동 방정식 ($\Delta PublicOpinion_t$)
-$$\Delta PO_t = \Delta PO_{econ} + \Delta PO_{war} + \Delta PO_{scandal} - 0.05 \times (PO_{t-1} - 50.0)$$
+국내 모델(BALANCE_PLAN B1)의 수준을 정하는 상수는 `OPINION_NEUTRAL` = 69 하나다. 나머지 평시 항은 기본 정책(사회 예산 비중 20%)에서 모두 0이므로, 위기가 없는 달에는 여론과 안정도가 69로 수렴한다. 평형점에서 벗어나면 그 원인이 항상 이름 붙은 항으로 드러난다(밸런스 하네스 CSV의 `po_*`·`st_*` 열). 실제 플레이에서는 위기 선택 비용과 경제 충격이 안정도를 약 8 낮춰 중앙값이 60~62(DEFCON 4 구간)가 된다.
 
-1. **경제 성과 항**:
-   $$\Delta PO_{econ} = 1.2 \times (g_{annualized, t} - g_{anchor}) - 0.8 \times (\pi_t - 0.025) - 1.5 \times (\text{Unemployment}_t - (U^* + 0.005))$$
-   - $g_{anchor} = 0.03 + (g_{base} - 0.045)$(국가 고유 추세 대비 평가), $U^*$는 국가별 `naturalUnemployment`(한국 3.5%라 기준 4.0%).
-2. **전시 상황 항**:
-   $$\Delta PO_{war} = (\text{전선 돌파 시 } +4.0) + (\text{영토 상실 시 } -6.0) - 0.5 \times \text{WarMonths}$$
+### 5.1 국정 지지율 변동 방정식 ($\Delta PublicOpinion_t$)
+$$\Delta PO_t = \Delta PO_{econ} + \Delta PO_{social} + \Delta PO_{war} - 0.10 \times (PO_{t-1} - 69)$$
+
+1. **경제 성과 항**(모두 %p 단위):
+   $$\Delta PO_{econ} = 0.3 \times \text{Surprise}_t - 0.8 \times (100\pi_t - 2.5) - 1.0 \times (\text{Unemployment}_t - U^*)$$
+   - $\text{Surprise}_t$는 §2.3의 성장 서프라이즈(실제 − 추세, 연율 %p)다. 성장 수준이 아니라 충격만 여론에 들어가므로 안정도 → 성장 → 여론 고리의 이득이 0이다. 안정도가 낮으면 GDP와 세수는 줄지만 여론이 그것을 한 번 더 벌주지 않는다.
+   - 계수: 서프라이즈 0.3(`OPINION_GROWTH_SURPRISE_COEF`), 물가 0.8, 실업 격차 1.0. 예전 계수(1.2/pp, 1.5)로는 금융위기 한 번에 모든 나라의 여론이 0에 닿았다.
+   - $U^*$는 국가별 `naturalUnemployment`(시작 실업률)다. 예전 식의 `+0.5` 여유는 없앴다.
+2. **사회 결속 항**: $\Delta PO_{social} = 1.0 \times (\text{SocialShare} / 0.20 - 1)$. 기본 비중 20%에서 0이다.
+3. **평균 회귀**: 계수 0.10(`OPINION_MEAN_REVERSION`), 기준 `OPINION_NEUTRAL` = 69. 여론에 들어간 값은 평형점을 $1/0.10 = 10$배로 움직인다. 62에서 69로 올린 근거는 BALANCE_PLAN B2 결과다.
+4. **위기 선택지**: 이벤트의 `opinion_delta`는 여론에, `opposition_delta`는 야당 압력(§5.2)에 바로 더한다(`CrisisDirector.applyStateModifiers`).
+5. **전시 상황 항**:
+   $$\Delta PO_{war} = -\min(1.5,\ 0.5 \times \text{WarMonths})$$
+   - 전선 돌파 +4.0·영토 상실 −6.0 항은 **미구현**이다(엔진에 전선 개념이 없다).
+   - 전쟁 피로 상한 1.5(`WAR_WEARINESS_CAP`, BALANCE_PLAN B4). 여론 평균 회귀 0.10에서 피로 $w$는 여론 평형점을 $10w$ 낮추고, 전시 야당 유입 2.0은 안정도 평형점을 8 더 낮춘다. 상한 1.5면 전시 안정도 평형점이 $69 - 15 - 8 = 46$이다. 계획 초안의 상한 6.0은 $69 - 60 - 8 = 1$로, 긴 전쟁이 곧 정권 붕괴가 된다.
 
 $$PO_t = \text{clamp}(PO_{t-1} + \Delta PO_t, 0, 100)$$
 
 ---
 
 ### 5.2 국가 안정도 변동 방정식 ($\Delta Stability_t$)
-기존 문서 텍스트의 $-0.15 \times Opposition$ (매달 -6%p씩 안정도 증발) 버그를 **Kotlin 구현체와 동일한 스케일인 `/10.0`**으로 수식에 정식 반영한다.
-
-$$\Delta Stability_t = 0.25 \times (PO_t - Stability_{t-1}) \mathbf{- 0.15 \times \left( \frac{\text{OppositionStrength}_t}{10.0} \right)} + PolicyFactor_t - RiotPenalty_t$$
+$$\Delta Stability_t = 0.25 \times (PO_t - Stability_{t-1}) - 0.05 \times Opp_t + 0.35 \times (\text{SocialShare} / 0.20 - 1)$$
 
 $$Stability_t = \text{clamp}(Stability_{t-1} + \Delta Stability_t, 0, 100)$$
+
+- **야당 압력 누적값** $Opp_t$(`SimulationState.opposition`, 저장 파일에 들어간다): 0에서 시작해 매달 5% 줄고(`OPPOSITION_DECAY_MONTHLY`), 전쟁 중에는 매달 2.0이 들어온다(`OPPOSITION_WAR_INFLOW`). 긴 전쟁이면 $2.0 / 0.05 = 40$에 수렴해 예전 전시 상수 40과 같다. 예전의 평시 상수 20(안정도 월 −0.3)은 없앴다.
+  $$Opp_t = 0.95 \times (Opp_{t-1} + \text{유입}_t) + 2.0 \cdot [\text{전쟁 중}]$$
+- 유입은 위기 선택지의 `opposition_delta`(+5~+15, 어려운 선택의 비용)와 KOR 6·15 남북정상회담(턴 6, +15, `OPPOSITION_KOR_SUMMIT`)이다. 안정도 계수 0.05(`OPPOSITION_STABILITY_COEF`)에서 야당 +15는 안정도 평형점을 −3 낮추고 약 20개월에 걸쳐 사라진다.
+- 사회 결속 항 0.35(`STABILITY_SOCIAL_COEF`)는 기본 비중 20%에서 0이다.
+- 안정도 25 미만인 턴은 폭동 1회로 센다(`riotsCount`). 안정도가 0에 닿으면 정권 붕괴로 게임이 끝난다.
 
 ---
 
@@ -418,7 +446,7 @@ object SimulationMathEngine {
     // --- (1) Bounded Logistic GDP Growth Calculator ---
     fun calculateMonthlyGdpGrowth(
         basePotentialAnnual: Double,
-        techTier: Int,
+        techTiersGained: Int,
         stability: Int,
         tradeBalance: Double,
         currentGdp: Double,
@@ -431,8 +459,8 @@ object SimulationMathEngine {
         val dampening = max(0.20, 1.0 - 0.50 * max(0.0, capacityRatio - 0.80))
         val baseMonthly = (basePotentialAnnual / 12.0) * dampening
 
-        val techContrib = 0.0003 * techTier
-        val stabilityContrib = 0.0015 * ((stability - 50.0) / 50.0)
+        val techContrib = 0.0003 * techTiersGained
+        val stabilityContrib = 0.0015 * ((stability - 69.0) / 40.0)
         val tradeRatio = (tradeBalance / monthlyGdp).coerceIn(-0.50, 0.50)
         val tradeContrib = 0.0008 * tradeRatio
         val manpowerDrain = -0.00015 * (totalActiveTroops / 100_000.0)
@@ -441,17 +469,14 @@ object SimulationMathEngine {
         return netGrowth.coerceIn(-0.015, 0.008) // Strict Clamping: [-1.5%/mo, +0.8%/mo]
     }
 
-    // --- (2) Okun's Law Unemployment (Corrected Mean-Reversion) ---
+    // --- (2) Okun's Law on the Growth Surprise (§2.3) ---
     fun calculateUnemployment(
         currentUnemployment: Double,
-        annualizedGrowth: Double,
-        baseGrowth: Double,
+        growthSurpriseAnnual: Double,       // (g_m − g_trend_m) × 12
         naturalUnemployment: Double = 3.5   // 퍼센트 단위, 국가별 state.naturalUnemployment
     ): Double {
-        val growthGap = annualizedGrowth - baseGrowth
-        // Corrected Sign: Negative pulls back to naturalUnemployment!
-        val meanReversion = -0.05 * (currentUnemployment - naturalUnemployment)
-        val deltaU = -0.35 * (growthGap * 100.0) + meanReversion
+        val meanReversion = -0.30 * (currentUnemployment - naturalUnemployment)
+        val deltaU = -0.35 * (growthSurpriseAnnual * 100.0) + meanReversion
         val newU = currentUnemployment + (deltaU / 12.0)
         return newU.coerceIn(1.5, 35.0)
     }
@@ -466,8 +491,8 @@ object SimulationMathEngine {
         expectedInflation: Double = 0.025
     ): Double {
         val uGap = (currentUnemployment - naturalUnemployment) / 100.0
-        val pi = expectedInflation - 0.25 * uGap +
-                 0.15 * deficitRatio.coerceIn(0.0, 1.0) + 0.04 * max(oilDeficitRatio, oilShockFactor)
+        val fiscalPush = min(0.04, 0.15 * deficitRatio.coerceIn(0.0, 1.0))
+        val pi = expectedInflation - 0.25 * uGap + fiscalPush + 0.04 * max(oilDeficitRatio, oilShockFactor)
         return pi.coerceIn(-0.05, 0.30)
     }
 
@@ -552,24 +577,26 @@ object SimulationMathEngine {
         return Pair(casDef, casAtt)
     }
 
-    // --- (8) Domestic Stability & Public Opinion (Reconciled /10.0) ---
+    // --- (8) Domestic Stability & Public Opinion (§5, IronMillenniumEngine.step Step G) ---
     fun updateStabilityAndOpinion(
-        currentStability: Int,
-        currentOpinion: Int,
-        gdpAnnualGrowth: Double,
-        inflation: Double,
-        unemployment: Double,
-        opposition: Int,
+        currentStability: Double,
+        currentOpinion: Double,
+        growthSurpriseAnnual: Double,       // (g_m − g_trend_m) × 12
+        inflation: Double,                  // 소수 (0.025 = 2.5%)
+        unemployment: Double,               // 퍼센트 단위
+        naturalUnemployment: Double,
+        socialShare: Double,
+        opposition: Double,                 // 이번 달 감쇠·전시 유입을 반영한 누적값
         warMonths: Int = 0
-    ): Pair<Int, Int> {
-        val econDelta = 1.2 * (gdpAnnualGrowth - 0.03) - 0.8 * (inflation - 0.025) - 1.5 * (unemployment - 0.04)
-        val warPenalty = if (warMonths > 0) -0.5 * warMonths else 0.0
-        val meanReversion = 0.05 * (currentOpinion - 50.0)
-        val newOpinion = (currentOpinion + (econDelta * 100.0) + warPenalty - meanReversion).roundToInt().coerceIn(0, 100)
+    ): Pair<Double, Double> {
+        val econDelta = 0.3 * (growthSurpriseAnnual * 100.0) - 0.8 * (inflation * 100.0 - 2.5) - 1.0 * (unemployment - naturalUnemployment)
+        val social = socialShare / 0.20 - 1.0
+        val warWeariness = if (warMonths > 0) min(1.5, 0.5 * warMonths) else 0.0
+        val meanReversion = 0.10 * (currentOpinion - 69.0)   // OPINION_NEUTRAL
+        val newOpinion = (currentOpinion + econDelta + 1.0 * social - warWeariness - meanReversion).coerceIn(0.0, 100.0)
 
-        // Reconciled: - 0.15 * (opposition / 10.0)
-        val stabDelta = 0.25 * (newOpinion - currentStability) - 0.15 * (opposition / 10.0)
-        val newStability = (currentStability + stabDelta).roundToInt().coerceIn(0, 100)
+        val stabDelta = 0.25 * (newOpinion - currentStability) - 0.05 * opposition + 0.35 * social
+        val newStability = (currentStability + stabDelta).coerceIn(0.0, 100.0)
 
         return Pair(newStability, newOpinion)
     }
@@ -600,7 +627,7 @@ object SimulationMathEngine {
 | - 러시아-조지아 전쟁 (Turn 104, 2008.08): 신냉전 무력 충돌, 동유럽 전구 긴장 최고조                |
 +----------------------------------------------------------------------------------------------------+
 | [제4막: 105~120턴 (2008.09 ~ 2009.12)] 패권의 용광로 & 10년 총결산 (Crucible of Hegemony)          |
-| - 리먼 브라더스 파산 (Turn 105~113): 전세계 무역 -40%, 글로벌 GDP 충격 -4.5%p 폭락                |
+| - 리먼 브라더스 파산 (Turn 105~113): 월 성장 -1.2%p × 무역 의존도(§2.1), 2009년 6개국 이상 역성장  |
 | - G20 긴급 체제 개막 (Turn 112~113): 통화 스와프 외교, 대규모 구제금융 및 양적완화 인플레이션 압력   |
 | - 패권 억지력 시험 (Turn 108~115): 경쟁국 위협지수(RTI) ×1.20 급등 → §10 강압 이벤트 판정          |
 | - 120턴 만기 도달: 5대 영역 종합 성적표(S~F) 및 불멸의 역사적 칭호 산출                           |
@@ -627,8 +654,8 @@ object SimulationMathEngine {
 ## 9. 결론 및 엔진 구현 체크리스트
 
 1. **로지스틱 성장 불변식**: `calculateMonthlyGdpGrowth` 반환값은 항상 `[-0.015, 0.008]` 범위로 클램핑되어 120턴 후 GDP 폭주가 수학적으로 차단됨을 보장할 것.
-2. **부호 역전 검증**: 오쿤의 법칙 실업률 갱신 함수에서 평균 회귀 항은 항상 **음수($-0.05$)**로 작동함을 단위 테스트로 검증할 것.
-3. **스케일 일치 확인**: 사회 안정도 연산 시 야당 계수는 수식과 코드 모두 `- 0.15 * (opposition / 10.0)`으로 100% 일치함을 보장할 것.
+2. **실업률 평균 회귀**: 오쿤의 법칙 실업률 갱신 함수의 평균 회귀 항은 음수($-0.30$)로 자연실업률에 돌아가야 하고, 하한 1.5%에 연속 6턴을 넘겨 머물지 않음을 검증할 것(`BalanceCalibrationTest`, `[A15]`).
+3. **평형점 확인**: 기본 정책의 평시 달에는 여론·안정도 식의 항이 모두 0이라 69(`OPINION_NEUTRAL`)로 수렴해야 하고, 안정도 99.5 이상인 턴이 5%를 넘지 않음을 검증할 것(`BalanceCalibrationTest`, `[A12]`).
 4. **사상자 정규화 확인**: 란체스터 화력 교환 결과가 월간 $2,000 \sim 8,000$명 단위로 연산되어 1달 만에 전군이 소멸하지 않음을 보장할 것.
 5. **억지력 공백 확인**: 군비 축소는 반드시 §10 외부 강압 비용을 동반해야 하며, 단일 축(순수 군사/순수 평화) 전략이 무위험 S등급을 받지 못함을 `[A10]` 어설션으로 검증할 것.
 
@@ -640,7 +667,9 @@ object SimulationMathEngine {
 
 ### 10.1 경쟁국 위협지수 (Rival Threat Index, RTI)
 
-$$RTI_t = 7{,}500 \times (1 + 0.004 \times (t - 1)) \times M_{crisis}(t)$$
+$$RTI_t = RTI_0 \times (1 + 0.008 \times (t - 1)) \times M_{crisis}(t), \quad RTI_0 = 0.9 \times CP_{T1}$$
+
+$RTI_0$은 국가마다 다르다(BALANCE_PLAN B4). 엔진을 만들 때 그 나라의 시작 전투력에 0.9를 곱해 `rivalThreatBase`로 저장하고, 저장 파일에 들어간다(`RIVAL_THREAT_START_RATIO`). 이전에는 모든 국가가 7,500이라 억지 비율이 늘 1을 넘었다. 성장률 0.004로는 기술 티어로 늘어나는 전투력이 위협을 따라잡아 자동 플레이 억지 비율 평균이 1.1에 머물렀고 강압 이벤트가 1개국에서만 나왔다. 0.008(T120에 1.95배)에서 평균 약 0.93, 7개국에서 강압 이벤트가 나온다. 2막 북핵 위기(턴 36~48)의 안정도 −0.5/월 조건도 고정값 `CP < 1500` 대신 `CP < RTI_t`다.
 
 | 구간 | $M_{crisis}$ | 근거 |
 | :--- | :---: | :--- |
@@ -648,7 +677,7 @@ $$RTI_t = 7{,}500 \times (1 + 0.004 \times (t - 1)) \times M_{crisis}(t)$$
 | Turn 108~115 | ×1.20 | 제4막 패권 억지력 시험 (리먼 이후 권력 공백) |
 | 그 외 | ×1.00 | — |
 
-단위는 §4.2 $CP$와 동일하다 (T1 기준 KOR 초기 편제 $CP \approx 9{,}300$ → $D \approx 1.24$).
+단위는 §4.2 $CP$와 동일하다 (T1 기준 모든 국가 $D \approx 1/0.9 \approx 1.11$, 동맹 우산 제외).
 
 ### 10.2 억지 비율 (Deterrence Ratio)
 
@@ -660,9 +689,11 @@ $$D_t = \frac{CP_t + Allies_t \times 900 \times \max(0, R_t)/100}{RTI_t}$$
 
 ### 10.3 강압 이벤트 확률 및 판정
 
-$$p_t = \min\left(0.35,\ 0.5 \times \max(0, 1 - D_t)^{1.5}\right)$$
+$$p_t = \min\left(0.35,\ 0.5 \times \max(0, 1 - D_t)^{1.5}\right) \times (0.5 \text{ if } Stability_{t-1} < 30 \text{ else } 1)$$
 
-매 턴 `(20000101, turn)`으로 시드한 결정론적 난수열에서 **정확히 2회** 추첨한다 ($u_1$: 발생 여부, $u_2$: 유형). 턴마다 새 스트림이라 저장·불러오기 뒤에도 같은 결과가 나오고, 분기 여부와 무관하게 추첨 횟수가 고정되므로 아키타입이 달라도 같은 턴에는 같은 난수를 쓴다 (공정한 A/B 비교, 완전 재현 가능). `scripts/verify_game_balance.py` 하니스는 단일 `random.Random(20000101)` 스트림과 고정 무역수지 −\$1.5B를 쓴다(엔진과 구현이 다르다).
+안정도 30 미만에서 확률을 절반으로 줄이는 항은 [WORLD_AI_DIPLOMACY_INTEL.md §9.7](WORLD_AI_DIPLOMACY_INTEL.md)의 집단 공격 상한이다(`COERCION_DAMPING_STABILITY`).
+
+세션에서는 매 턴 `(gameSeed, turn, 0x50524553)`, 엔진 단독 실행에서는 `(20000101, turn, 0x50524553)`으로 시드한 결정론적 난수열에서 **정확히 2회** 추첨한다. 시드가 다르면 강압 이벤트가 다른 턴에 나오고, 같은 시드는 같은 결과를 낸다. 세 번째 키는 같은 `(gameSeed, turn)` 스트림을 쓰는 월드 AI의 솔트(1~3)와 겹치지 않게 한다 ($u_1$: 발생 여부, $u_2$: 유형). 턴마다 새 스트림이라 저장·불러오기 뒤에도 같은 결과가 나오고, 분기 여부와 무관하게 추첨 횟수가 고정되므로 아키타입이 달라도 같은 턴에는 같은 난수를 쓴다 (공정한 A/B 비교, 완전 재현 가능). `scripts/verify_game_balance.py` 하니스는 단일 `random.Random(20000101)` 스트림과 고정 무역수지 −\$1.5B를 쓴다(엔진과 구현이 다르다).
 
 $u_1 < p_t$이면 강압 이벤트 1건 발생:
 
@@ -678,12 +709,32 @@ $$\Delta R_t = -\min\left(0.5,\ 0.25 \times (D_t - 1.5)\right) \quad \text{if } 
 
 압도적 과잉 무장은 주변국의 경계를 유발해 양자 관계도를 월 최대 −0.5씩 잠식한다 (외교 점수 및 동맹 우산 축소로 연결). 순수 군사 런의 기존 비용(전쟁 피로, Guns-vs-Butter 인력 유출, 지지율 붕괴)에 더해지는 완만한 추가 비용이다.
 
-### 10.5 성적표 군사 점수의 억지 신뢰도 보정
+### 10.5 성적표 (BALANCE_PLAN B5)
 
-$$Credibility = \text{clamp}(\overline{D}_{1..120}, 0, 1)$$
-$$S_{mil} = \text{clamp}\left(50 V - 100 L + Credibility \times \left(50 \times \frac{\overline{Supply}}{100} + 50 \times (Tier_{tech} - 1)\right),\ 0,\ 200\right)$$
+다섯 영역 모두 국가의 출발점 대비로 잰다. 살아남기만 해도 상한에 닿던 이전 공식(경제 $100 \cdot gdpMult + 50 \cdot \min(2, reserveMult)$, 기술 $30 \cdot Tier + 10 \cdot unlocks$, 안정도 $1.5\bar S + \bar{PO} - 30 \cdot riots$)을 대체한다. 코드: `SimulationFormulas.economyScore`·`militaryScore`·`stabilityScore`·`diplomacyScore`·`techScore`.
 
-군대가 없는 국가가 보급률·기술 티어만으로 군사 점수 만점(200)을 받던 결함을 제거한다. $\overline{D} \ge 1$인 아키타입(군사·균형)은 기존 공식과 동일하다.
+$$S_{econ} = \text{clamp}\left(\text{clamp}(150 + 200 \ln \tfrac{GDP_T}{Y^{pot}_T},\ 0,\ 200) + 50 \cdot \text{clamp}\left(\tfrac{Money_T / GDP_T}{0.5}, 0, 1\right) - 50 \cdot \max\left(0, \tfrac{\Delta(Debt/GDP)}{0.5}\right),\ 0,\ 250\right)$$
+
+- $Y^{pot}$는 시작 GDP에서 출발해 `baseGrowth`로 자라는 잠재 GDP(§2.1)다. 그래서 $GDP_T / Y^{pot}_T = gdpMult / trendMult$이고, 고성장국(CHN 7.8%)과 저성장국(JPN 1.4%)이 같은 잣대로 평가된다. 저장 파일의 `potentialGdp`만 쓰므로 불러온 게임에서도 값이 같다.
+- 기울기 200은 추세 대비 −10%가 약 −21점이다. 계획 초안의 400은 RUS처럼 금융위기 저점에서 끝나는 나라의 경제 점수를 10점대로 떨어뜨려 마지막 몇 달이 점수를 좌우했다.
+- 국고는 절대액이 아니라 GDP 대비 비율로 본다. GDP의 50%면 만점이다.
+
+$$S_{mil} = \text{clamp}\left(125 \cdot share(D_t \ge 1) + 50 \cdot \tfrac{\overline{Supply}}{100} + 50 V - 100 L,\ 0,\ 200\right)$$
+
+- 라이벌 위협이 국가별 전투력에 맞춰 자라므로(§10.1, B4) 평균 억지 비율의 신뢰도 상한 $\min(1, \bar D)$는 거의 모든 국가에서 같은 값이 된다(국가 간 표준편차 5.1). 억지 비율 1 이상을 유지한 턴의 비율은 위협 성장(턴당 0.8%)을 전력 증강으로 따라잡았는지를 그대로 보여준다(자동 플레이 DEU·RUS 0.92~0.93, GBR 0.65, KOR·USA·JPN 0.23~0.27). 기술 티어 항은 기술 점수와 중복이라 뺐다.
+
+$$S_{stab} = \text{clamp}\left(\tfrac{250}{N} \sum_{t=1}^{N} w(S_t),\ 0,\ 250\right),\quad w(S) = \begin{cases} 1 & 50 \le S \le 85 \\ 0.5 & S > 85 \\ 0.25 & 35 \le S < 50 \\ -0.5 & 25 \le S < 35 \\ -1 & S < 25\ (\text{폭동}) \end{cases}$$
+
+- 평균 대신 구간 체류 시간을 쓰므로 상한 100에 붙는 것이 이득이 아니다(100 고정이면 125점).
+- 폭동 턴당 −30점은 폭동 턴의 가중치 −1로 바뀌었다. 폭동 1턴은 안정 구간 1턴보다 약 4.2점 낮다. 9턴 폭동으로 끝나는 판은 270점이 아니라 37.5점을 잃고, 120턴 중 60턴이 폭동이면 0점이다. 폭동이 언제 났는지는 점수에 영향이 없다.
+
+$$S_{diplo} = \text{clamp}(30 \cdot Allies + 0.5 \max(0, Relations),\ 0,\ 150)\quad(\text{변경 없음})$$
+
+$$S_{tech} = \text{clamp}(50 \cdot (Tier_T - Tier_{start}) + 1 \cdot researched,\ 0,\ 150)$$
+
+- $Tier_{start}$는 저장 파일의 `startTechTier`(DEU·RUS 2, 나머지 1)이고, $researched$는 시작 기술 묶음 밖에서 완료한 연구 수다. 자동 플레이는 모든 국가가 티어 3, 연구 14~15건으로 끝나므로 차이는 시작 티어에서 나온다(티어 1 국가 114점, DEU·RUS 64점).
+
+등급 기준(900/750/600/450)은 그대로다. 10개국 × 시드 5개 자동 플레이 결과는 S 0%, A 20%(USA·GBR), B 60%, C 20%(RUS·IND)다(`BALANCE_PLAN.md` B5).
 
 ### 10.6 심각 취약성(Severe Vulnerability) 판정 기준
 
@@ -701,13 +752,22 @@ $$S_{mil} = \text{clamp}\left(50 V - 100 L + Credibility \times \left(50 \times 
 - **[A10] No Risk-Free Pure Strategy**: 순수 Militarist·순수 Pacifist 런은 각각 Grade S 미만이거나 §10.6 트리거를 1개 이상 보유해야 한다. (Balanced 런은 혼합 전략이므로 A11로 제약.)
 - **[A11] Balanced Best-or-Tied**: Balanced 런 총점 ≥ max(Militarist, Pacifist).
 
-### 10.7 검증 결과 (2026-10-08 실측, `python3 scripts/verify_game_balance.py`, Exit 0)
+밸런스 형태 어설션(BALANCE_PLAN B6):
+- **[A12] 고착 없음**: 세 런 모두 안정도 99.5 이상인 턴이 5% 이하.
+- **[A13] 2009년 침체**: Balanced 런의 2009년 성장률(월 성장 복리) ≤ 0%.
+- **[A14] 엄격한 등급**: Balanced 런은 A 또는 B(S 아님).
+- **[A15] 실업률 하한 체류**: 세 런 모두 실업률 1.5%에 연속 6턴 이하로 머문다.
+
+### 10.7 검증 결과 (2026-10-13 실측, `python3 scripts/verify_game_balance.py`, Exit 0)
 
 | 지표 | Militarist | Capitalist/Pacifist | Balanced |
 | :--- | :---: | :---: | :---: |
-| 억지 비율 $D$ (최저/평균) | 1.03 / 1.35 | 0.05 / 0.10 | 1.09 / 1.34 |
-| 강압 이벤트 (도발/제재) | 0 (0/0) | 45 (30/13) | 0 (0/0) |
-| 동맹 이탈 / 조공 | 0 / \$0.0 B | 2 / \$41.2 B | 0 / \$0.0 B |
-| 점수 (경제/군사/안정/외교/기술) | 247/147/0/92/50 | 250/19/216/18/150 | 250/200/240/92/150 |
-| 총점 · 등급 | 536.9 · **C** | 652.5 · **B** | 932.8 · **S** |
-| 심각 취약성 | RIOTS x7 | COERCED x45, ALLIES_LOST x2, D<0.5 120mo | NONE |
+| 억지 비율 $D$ (최저/평균) | 0.70 / 1.03 | 0.04 / 0.08 | 0.74 / 1.02 |
+| 강압 이벤트 (도발/제재) | 1 (0/1) | 41 (27/12) | 1 (0/1) |
+| 동맹 이탈 / 조공 | 0 / \$2.4 B | 2 / \$31.5 B | 0 / \$2.8 B |
+| 안정도 (최저/최고/종료) | 15.1 / 73.2 / 17.7 | 13.9 / 68.2 / 20.1 | 33.9 / 73.6 / 35.2 |
+| 점수 (경제/군사/안정/외교/기술, B5 채점) | 121/200/118/92/0 | 117/50/34/18/150 | 147/178/227/92/104 |
+| 총점 · 등급 (B5 채점) | 531.4 · **C** | 368.0 · **D** | 748.4 · **B** |
+| 심각 취약성 | RIOTS x10 | COERCED x41, ALLIES_LOST x2, D<0.5 120mo, RIOTS x11 | NONE |
+
+A12~A15: 고착 턴 0/0/0, Balanced 2009년 성장률 −2.3%, Balanced 등급 B(748.4), 하한 체류 0/0/0턴. A1~A15 모두 통과.
