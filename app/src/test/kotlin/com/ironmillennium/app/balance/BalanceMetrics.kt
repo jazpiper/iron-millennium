@@ -327,6 +327,10 @@ object BalanceMetrics {
     const val CATCH_UP_DECADES = 2
     /** Runaway guard: every nation's median growth in every decade stays inside this band (CHN may start near 8%). */
     val EXT_NATION_GROWTH_BAND = 0.0..0.080
+    /** Extended tension (rival threat follows the rival's economy): coercion and AI-war targets over T121-360. */
+    const val EXT_TENSION_LAST_TURN = 360
+    const val EXT_COERCED_NATIONS_MIN = 3
+    val EXT_WAR_RUN_SHARE = 5.0..15.0
 
     fun isCatchUp(nation: String): Boolean = NationMacroeconomicTable.getBaseline(nation).baseGrowth >= CATCH_UP_TREND
 
@@ -411,6 +415,20 @@ object BalanceMetrics {
             "every nation-decade ${f1(EXT_NATION_GROWTH_BAND.start * 100)}-${f1(EXT_NATION_GROWTH_BAND.endInclusive * 100)}%", outside.isEmpty()
         )
 
+        // Tension targets read T121-360 only, so a longer balance.to does not dilute or inflate them.
+        val tension = ext.map { r -> r.copy(rows = r.rows.filter { it.turn <= EXT_TENSION_LAST_TURN }) }
+        val coerced = nations.count { n -> tension.any { r -> r.nation == n && r.rows.any { it.coercion.isNotEmpty() } } }
+        out += MetricResult(
+            "Ext: nations with a coercion event (T121-$EXT_TENSION_LAST_TURN)", "$coerced of ${nations.size}",
+            ">= $EXT_COERCED_NATIONS_MIN", coerced >= EXT_COERCED_NATIONS_MIN
+        )
+        val tensionWarRuns = tension.filter { aiWars(it).isNotEmpty() }
+        val tensionWarShare = 100.0 * tensionWarRuns.size / tension.size
+        out += MetricResult(
+            "Ext: runs with an AI war against the player (T121-$EXT_TENSION_LAST_TURN)",
+            "${f1(tensionWarShare)}% (${tensionWarRuns.size} of ${tension.size}${tensionWarRuns.joinToString("") { " ${it.nation}/${it.seed}" }})",
+            "${EXT_WAR_RUN_SHARE.start.toInt()}-${EXT_WAR_RUN_SHARE.endInclusive.toInt()}%", tensionWarShare in EXT_WAR_RUN_SHARE
+        )
         out += MetricResult(
             "Ext: DEFCON distribution (share of turns, 1..5)",
             (1..5).joinToString(" / ") { level -> "${f1(100.0 * extRows.count { it.defcon == level } / extRows.size)}%" }, "-", null, info = true

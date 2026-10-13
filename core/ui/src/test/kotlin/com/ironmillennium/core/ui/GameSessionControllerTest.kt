@@ -251,6 +251,28 @@ class GameSessionControllerTest {
     }
 
     @Test
+    fun treasuryTargetingSteersOnlyTheDefaultBudgetAndOnlyPastTheCampaign() {
+        val s = controller.engine.state
+        s.money = 0.35 * s.gdp
+        val rich = DefaultPolicy.withFiscalTarget(DefaultPolicy.BASE, s)
+        assertEquals(DefaultPolicy.BASE.infraShare + DefaultPolicy.FISCAL_TARGET_GAIN * 0.05, rich.infraShare, 1e-9)
+        s.money = 0.0
+        assertEquals(DefaultPolicy.INFRA_SHARE_RANGE.start, DefaultPolicy.withFiscalTarget(DefaultPolicy.BASE, s).infraShare)
+
+        s.money = 0.90 * s.gdp
+        controller.advanceTurn()
+        assertEquals(DefaultPolicy.BASE.infraShare, controller.activePolicy.infraShare, "the campaign budget is untouched")
+
+        controller.updatePolicy(infraShare = 0.30)
+        assertFalse(controller.budgetFollowsTarget, "a player-set share opts out")
+        assertTrue(controller.saveSession(3, "budget"))
+        controller.startSession("KOR", "대한민국", "김대중")
+        assertTrue(controller.budgetFollowsTarget)
+        assertTrue(controller.loadSession(3))
+        assertFalse(controller.budgetFollowsTarget, "the opt-out survives save/load")
+    }
+
+    @Test
     fun testActiveProjectMonthlyUpkeepAndCompletion() {
         val initialMoney = 50_000_000_000.0
         controller.engine.state.money = initialMoney

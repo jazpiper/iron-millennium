@@ -40,8 +40,19 @@ class CrisisRecurrenceTest {
     fun `the campaign never shows extended-only templates`() {
         val d = director(template)
         assertNull(d.selectEvent(5, "KOR", setOf(CrisisDirector.PHASE_EXTENDED_FLAG), 42L))
-        val seed = firingSeed(d, 125)
-        assertEquals("template", d.selectEvent(125, "KOR", emptySet(), seed, extended = true)?.id)
+        val seed = firingSeed(d, 127)
+        assertEquals("template", d.selectEvent(127, "KOR", emptySet(), seed, extended = true)?.id)
+    }
+
+    @Test
+    fun `procedural templates wait out the T121-126 honeymoon while recurring generics may fire`() {
+        val d = director(template, generic)
+        val last = 120 + CrisisDirector.EXTENDED_GRACE_TURNS
+        for (turn in 121..last) {
+            assertTrue((1L..200L).none { d.selectEvent(turn, "KOR", setOf("flag_x"), it, extended = true)?.id == "template" }, "T$turn")
+        }
+        assertEquals("generic", d.selectEvent(last, "KOR", setOf("flag_x"), firingSeed(d, last), extended = true)?.id)
+        assertTrue((1L..200L).any { d.selectEvent(last + 1, "KOR", setOf("flag_x"), it, extended = true)?.id == "template" })
     }
 
     @Test

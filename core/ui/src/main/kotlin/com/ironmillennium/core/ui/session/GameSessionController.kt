@@ -24,6 +24,7 @@ import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.engine.world.PlayerOrders
 import com.ironmillennium.core.engine.world.TurnEngine
 import com.ironmillennium.core.engine.world.TurnEngineResult
+import com.ironmillennium.core.engine.world.WorldAiEngine
 import com.ironmillennium.core.engine.world.WorldPhaseResult
 import com.ironmillennium.core.engine.world.diplomacy.DiplomaticActionCatalog
 import com.ironmillennium.core.engine.world.state.WorldState
@@ -89,6 +90,10 @@ class GameSessionController(
 
     /** True until the player sets an import target: each step then re-plans imports from current demand. */
     var importsFollowDemand: Boolean = true
+        private set
+
+    /** True until the player sets a budget share: extended-reign steps then steer the treasury ([DefaultPolicy.withFiscalTarget]). */
+    var budgetFollowsTarget: Boolean = true
         private set
 
     /** Active war target (if wartime combat is ongoing). */
@@ -201,6 +206,7 @@ class GameSessionController(
 
         activePolicy = DefaultPolicy.forEngine(newEngine)
         importsFollowDemand = true
+        budgetFollowsTarget = true
         activeWarTarget = null
         reignRecords = ReignRecords()
         research.restore(crashProgram = false)
@@ -243,6 +249,8 @@ class GameSessionController(
     fun continueCampaign(): Boolean {
         if (_sessionState.value.phase != SessionPhase.CAMPAIGN_COMPLETE) return false
         _sessionState.value = _sessionState.value.copy(phase = SessionPhase.EXTENDED, activeView = WarRoomScreenView.BRIEFING)
+        // Successors take office before the T121 briefing, so no 2009 leader is allowed past the deny-list for a turn.
+        turnEngine.worldState = WorldAiEngine.installSuccessors(worldState, turnEngine.playerNation, gameSeed)
         audio.startAmbient()
         prepareTurn()
         _commandState.value = _commandState.value.copy(lastFeedback = null)
@@ -406,6 +414,10 @@ class GameSessionController(
         doctrine: TacticalDoctrine = activePolicy.targetDoctrine
     ) {
         if (oilImport != activePolicy.oilImportTarget || steelImport != activePolicy.steelImportTarget) importsFollowDemand = false
+        val p = activePolicy
+        if (defenseShare != p.defenseShare || infraShare != p.infraShare || rdShare != p.rdShare || socialShare != p.socialShare) {
+            budgetFollowsTarget = false
+        }
         activePolicy = activePolicy.copy(
             defenseShare = defenseShare,
             infraShare = infraShare,
@@ -492,6 +504,9 @@ class GameSessionController(
 
         research.sync(engine)
         if (importsFollowDemand) activePolicy = DefaultPolicy.withDemandImports(activePolicy, state)
+        if (budgetFollowsTarget && _sessionState.value.phase == SessionPhase.EXTENDED) {
+            activePolicy = DefaultPolicy.withFiscalTarget(activePolicy, state)
+        }
         val result = turnEngine.step(activePolicy, pendingOrders, activeWarTarget)
         pendingOrders = PlayerOrders()
         lastWorldPhase = result.worldPhaseResult
@@ -777,6 +792,7 @@ class GameSessionController(
         crisis.restore(loaded.save.eventFlags, loaded.resolvedEventIds, current, extras?.eventLastResolved.orEmpty())
         activePolicy = extras?.policy ?: DefaultPolicy.BASE
         importsFollowDemand = extras?.importsFollowDemand ?: true
+        budgetFollowsTarget = extras?.budgetFollowsTarget ?: true
         activeWarTarget = extras?.warTarget
         reignRecords = extras?.reignRecords ?: ReignRecords.fromHistory(restored.history)
         research.restore(extras?.crashProgramActive ?: false)
@@ -824,6 +840,7 @@ class GameSessionController(
                 gameSeed = gameSeed,
                 policy = activePolicy,
                 importsFollowDemand = importsFollowDemand,
+                budgetFollowsTarget = budgetFollowsTarget,
                 warTarget = activeWarTarget,
                 stats = SessionStats(
                     directivesIssued = session.totalDirectivesIssued,

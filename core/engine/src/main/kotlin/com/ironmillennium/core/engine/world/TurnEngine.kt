@@ -193,7 +193,9 @@ class TurnEngine(
         }
         domestic.alliesCount = worldState.defensePactPartners(playerNation).size
         // No rival (allied with every major) reads as a neutral relation for the threat band.
-        domestic.rivalRelation = worldState.rivalOf(playerNation)?.let { worldState.getRelation(it, playerNation) } ?: 0.0
+        val rival = worldState.rivalOf(playerNation)
+        domestic.rivalRelation = rival?.let { worldState.getRelation(it, playerNation) } ?: 0.0
+        domestic.rivalNationIso = rival?.name
         domestic.regionalWar = worldState.hasRegionalWorldWar(playerNation.region)
         coupledAlly = mainAlly
         coupledRelation = domestic.bilateralRelations
