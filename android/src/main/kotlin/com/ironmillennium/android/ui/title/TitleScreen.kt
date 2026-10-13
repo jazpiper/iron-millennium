@@ -22,6 +22,7 @@ import com.ironmillennium.android.ui.theme.*
 fun TitleScreen(
     viewModel: TitleViewModel,
     onStartNewGame: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -114,6 +115,28 @@ fun TitleScreen(
                 Text(
                     text = "새 게임",
                     fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Button(
+                onClick = onOpenSettings,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PanelSurface,
+                    contentColor = TextPrimary
+                ),
+                shape = androidx.compose.ui.graphics.RectangleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .border(1.dp, BorderTactical)
+            ) {
+                Text(
+                    text = "설정",
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace
                 )

@@ -3,6 +3,7 @@ package com.ironmillennium.android.ui.dashboard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.ironmillennium.android.data.SettingsRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.SimulationState
@@ -33,16 +34,20 @@ data class DashboardUiState(
     val defcon: Int = 5,
     val isProcessing: Boolean = false,
     val errorMessage: String? = null,
-    val lastTurnSummary: String? = null
+    val lastTurnSummary: String? = null,
+    val showFirstSessionHint: Boolean = false
 )
 
 class DashboardViewModel(
     nationId: String,
-    gameSeed: Long = 42L
+    gameSeed: Long = 42L,
+    private val settingsRepository: SettingsRepository? = null
 ) : ViewModel() {
 
     private val turnEngine: TurnEngine
     private val nationIso: String = nationId.uppercase()
+    private val nationName: String = NationStateFactory.listPlayableNations()
+        .firstOrNull { it.id.equals(nationIso, ignoreCase = true) }?.name ?: nationIso
 
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
@@ -58,6 +63,14 @@ class DashboardViewModel(
             playerNation = playerNationId
         )
         updateStateFromEngine(null)
+
+        settingsRepository?.let { repo ->
+            viewModelScope.launch {
+                repo.isFirstSessionHintDismissed.collect { dismissed ->
+                    _uiState.value = _uiState.value.copy(showFirstSessionHint = !dismissed)
+                }
+            }
+        }
     }
 
     fun advanceTurn() {
@@ -82,6 +95,13 @@ class DashboardViewModel(
         }
     }
 
+    fun dismissFirstSessionHint() {
+        _uiState.value = _uiState.value.copy(showFirstSessionHint = false)
+        viewModelScope.launch {
+            settingsRepository?.dismissFirstSessionHint()
+        }
+    }
+
     private fun updateStateFromEngine(turnSummary: String?) {
         val s = turnEngine.playerEngine.state
         val turn = s.turn
@@ -90,10 +110,7 @@ class DashboardViewModel(
         val dateDisplay = "%04d.%02d".format(Locale.US, year, month)
         val defconLevel = calculateDefcon(s)
 
-        val nationName = NationStateFactory.listPlayableNations()
-            .firstOrNull { it.id.equals(nationIso, ignoreCase = true) }?.name ?: nationIso
-
-        _uiState.value = DashboardUiState(
+        _uiState.value = _uiState.value.copy(
             nationId = nationIso,
             nationName = nationName,
             turn = turn,
@@ -111,10 +128,13 @@ class DashboardViewModel(
         )
     }
 
-    class Factory(private val nationId: String) : ViewModelProvider.Factory {
+    class Factory(
+        private val nationId: String,
+        private val settingsRepository: SettingsRepository? = null
+    ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(DashboardViewModel::class.java)) {
-                val casted = modelClass.cast(DashboardViewModel(nationId))
+                val casted = modelClass.cast(DashboardViewModel(nationId, settingsRepository = settingsRepository))
                 if (casted != null) {
                     return casted
                 }

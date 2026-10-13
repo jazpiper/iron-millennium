@@ -8,23 +8,23 @@ class DataBootstrapTest {
 
     @Test
     fun testBootstrapNeededOnFirstInstall() {
-        assertTrue(DataBootstrap.shouldCopyData(installedVersion = -1L, currentVersion = 1L))
+        assertTrue(DataBootstrap.shouldCopyData(installedLastUpdateTime = -1L, currentLastUpdateTime = 1000L))
     }
 
     @Test
-    fun testBootstrapSkippedWhenVersionsMatch() {
-        assertFalse(DataBootstrap.shouldCopyData(installedVersion = 1L, currentVersion = 1L))
-        assertFalse(DataBootstrap.shouldCopyData(installedVersion = 42L, currentVersion = 42L))
+    fun testBootstrapSkippedWhenTimestampsMatch() {
+        assertFalse(DataBootstrap.shouldCopyData(installedLastUpdateTime = 1000L, currentLastUpdateTime = 1000L))
+        assertFalse(DataBootstrap.shouldCopyData(installedLastUpdateTime = 42L, currentLastUpdateTime = 42L))
     }
 
     @Test
-    fun testBootstrapNeededOnAppUpgrade() {
-        assertTrue(DataBootstrap.shouldCopyData(installedVersion = 1L, currentVersion = 2L))
-        assertTrue(DataBootstrap.shouldCopyData(installedVersion = 2L, currentVersion = 3L))
+    fun testBootstrapNeededOnUpdateOrReinstall() {
+        assertTrue(DataBootstrap.shouldCopyData(installedLastUpdateTime = 1000L, currentLastUpdateTime = 2000L))
+        assertTrue(DataBootstrap.shouldCopyData(installedLastUpdateTime = 2000L, currentLastUpdateTime = 3000L))
     }
 
     @Test
-    fun testBootstrapSkippedOnDowngrade() {
-        assertFalse(DataBootstrap.shouldCopyData(installedVersion = 2L, currentVersion = 1L))
+    fun testBootstrapNeededWhenTimestampDiffers() {
+        assertTrue(DataBootstrap.shouldCopyData(installedLastUpdateTime = 2000L, currentLastUpdateTime = 1000L))
     }
 }

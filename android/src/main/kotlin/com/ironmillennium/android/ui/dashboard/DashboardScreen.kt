@@ -2,6 +2,7 @@ package com.ironmillennium.android.ui.dashboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,6 +28,7 @@ import java.util.Locale
 fun DashboardScreen(
     viewModel: DashboardViewModel,
     onExitGame: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -134,6 +136,55 @@ fun DashboardScreen(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
+
+        // First Session Hint (non-modal)
+        if (state.showFirstSessionHint) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, TerminalAmber)
+                    .background(PanelSurface)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "AI 서술은 설정에서 켤 수 있습니다",
+                        color = TerminalAmber,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(onClick = onOpenSettings)
+                    )
+                    Row {
+                        Text(
+                            text = "[설정]",
+                            color = RadarGreen,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier
+                                .clickable(onClick = onOpenSettings)
+                                .padding(horizontal = 6.dp)
+                        )
+                        Text(
+                            text = "[닫기]",
+                            color = TextDim,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier
+                                .clickable { viewModel.dismissFirstSessionHint() }
+                                .padding(horizontal = 6.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+        }
 
         // Last Turn Log or Error line
         if (state.errorMessage != null) {
