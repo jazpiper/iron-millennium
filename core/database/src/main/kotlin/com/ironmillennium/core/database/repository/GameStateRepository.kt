@@ -71,14 +71,17 @@ class GameStateRepository(
         db.inTransaction {
             writeSnapshot(save, nations, cabinet, tech, 0L)
             histories.deleteBySlot(save.slotId)
-            if (historiesFromSlot != null) histories.copy(historiesFromSlot, save.slotId)
+            if (historiesFromSlot != null) {
+                histories.copy(historiesFromSlot, save.slotId)
+                histories.pruneToRecent(save.slotId, MAX_TURN_HISTORIES)
+            }
         }
     }
 
     /**
      * Atomically stores the post-turn snapshot and its history entry; returns the history id.
      * Replaying a turn truncates history at `history.turnNumber` and beyond, so a reloaded earlier
-     * state never leaves a stale future behind.
+     * state never leaves a stale future behind. Only the newest [MAX_TURN_HISTORIES] entries are kept.
      */
     fun commitTurn(
         save: SaveGameRecord,
@@ -93,7 +96,9 @@ class GameStateRepository(
         return db.inTransaction {
             writeSnapshot(save, nations, cabinet, tech, additionalPlayTimeSeconds)
             histories.deleteFromTurn(save.slotId, history.turnNumber)
-            histories.insert(history)
+            val id = histories.append(history)
+            histories.pruneToRecent(save.slotId, MAX_TURN_HISTORIES)
+            id
         }
     }
 
@@ -124,8 +129,9 @@ class GameStateRepository(
 
     /** Records a history entry, replacing any existing entry for the same (slot, turn). */
     fun recordTurnHistory(history: TurnHistoryRecord): Long = db.inTransaction {
-        histories.deleteTurn(history.slotId, history.turnNumber)
-        histories.insert(history)
+        val id = histories.replace(history)
+        histories.pruneToRecent(history.slotId, MAX_TURN_HISTORIES)
+        id
     }
 
     fun getTurnHistories(slotId: Int): List<TurnHistoryRecord> = histories.selectBySlot(slotId)
@@ -138,6 +144,7 @@ class GameStateRepository(
         db.inTransaction {
             histories.deleteBySlot(toSlot)
             histories.copy(fromSlot, toSlot)
+            histories.pruneToRecent(toSlot, MAX_TURN_HISTORIES)
         }
     }
 
@@ -196,6 +203,9 @@ class GameStateRepository(
     companion object {
         const val IN_MEMORY_URL = "jdbc:sqlite::memory:"
         const val SCHEMA_VERSION = Schema.SCHEMA_VERSION
+
+        /** Turn history rows kept per slot (20 years); older rows are pruned on every write. */
+        const val MAX_TURN_HISTORIES = 240
 
         /** `ironmillennium.db.path` property, else `IRON_MILLENNIUM_DB` env, else `~/.iron-millennium/iron_millennium.db`. */
         fun defaultDbPath(): Path {

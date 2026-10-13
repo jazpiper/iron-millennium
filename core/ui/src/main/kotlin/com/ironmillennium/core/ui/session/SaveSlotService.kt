@@ -149,7 +149,8 @@ class SaveSlotService(private val repository: GameStateRepository) {
             loaded.save.currentTurn
         }
         loaded.techTier?.let { engine.state.techTier = it }
-        engine.history.addAll(loaded.extras?.engineHistory.orEmpty())
+        // Pre-A2 saves past T120 carry the full history; keep only the window.
+        engine.history.addAll(loaded.extras?.engineHistory.orEmpty().takeLast(IronMillenniumEngine.HISTORY_WINDOW))
         engine
     }.getOrNull()
 

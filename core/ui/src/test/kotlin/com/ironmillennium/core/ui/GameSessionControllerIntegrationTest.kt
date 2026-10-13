@@ -8,6 +8,7 @@ import com.ironmillennium.core.database.model.EventTrigger
 import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
+import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.tech.TechCatalog
 import com.ironmillennium.core.ui.model.SessionPhase
@@ -208,6 +209,52 @@ class GameSessionControllerIntegrationTest {
         assertTrue(second.loadSession(0))
         assertEquals(SessionPhase.ENDED, second.sessionState.value.phase, "retire is persisted")
         assertEquals(official, second.sessionState.value.finalScorecard)
+    }
+
+    @Test
+    fun extendedSavesAtTurn121And300ReplayIdenticallyWithCappedRecords() {
+        val dbPath = tempDir.resolve("extended300.db")
+        val controller = newController(repo = GameStateRepository.openFile(dbPath))
+        controller.startSession("KOR", gameSeed = 23L)
+        repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
+        val official = controller.sessionState.value.finalScorecard
+        assertEquals(GameSessionController.CAMPAIGN_TURNS, controller.engine.history.size)
+        assertTrue(controller.continueCampaign())
+
+        for ((slot, turn) in listOf(1 to 121, 2 to 300)) {
+            while (controller.engine.state.turn < turn) controller.advanceTurn()
+            assertTrue(controller.saveSession(slot, "T$turn"))
+            val history = controller.engine.history.toList()
+            val firstRun = (1..3).map { controller.advanceTurn() }
+
+            assertTrue(controller.loadSession(slot))
+            assertEquals(turn, controller.engine.state.turn)
+            assertEquals(history, controller.engine.history, "T$turn: the history window survives save and load")
+            assertEquals(firstRun, (1..3).map { controller.advanceTurn() }, "T$turn replay")
+        }
+
+        val history = controller.engine.history
+        assertEquals(IronMillenniumEngine.HISTORY_WINDOW, history.size)
+        assertEquals((183..302).toList(), history.map { it.turn }, "only the newest snapshots are kept")
+        val rows = controller.gameStateRepository.getTurnHistories(0)
+        assertEquals((63..302).toList(), rows.map { it.turnNumber }, "autosave keeps the newest 240 turn histories")
+        assertEquals(controller.activeEventFlags.sorted(), rows.last().eventFlags, "cumulative flags rebuilt from per-turn deltas")
+        assertEquals(GameStateRepository.MAX_TURN_HISTORIES, controller.gameStateRepository.getTurnHistories(2).size)
+        assertEquals(official, controller.sessionState.value.finalScorecard, "the official score stays frozen")
+    }
+
+    @Test
+    fun preWindowSavesWithLongerEngineHistoryLoadTheNewestWindow() {
+        val controller = newController()
+        controller.startSession("KOR")
+        repeat(2) { controller.advanceTurn() }
+        val long = (1..130).map { controller.engine.history.last().copy(turn = it) }
+        controller.engine.history.clear()
+        controller.engine.history.addAll(long)
+        assertTrue(controller.saveSession(1, "legacy-length history"))
+
+        assertTrue(controller.loadSession(1))
+        assertEquals(long.takeLast(IronMillenniumEngine.HISTORY_WINDOW), controller.engine.history)
     }
 
     @Test

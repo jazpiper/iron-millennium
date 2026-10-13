@@ -122,7 +122,8 @@ object WorldAiEngine {
         val ciAdaptation = worldState.ciAdaptation.toMutableMap()
         val minorActors = worldState.minorActors.toMutableMap()
         val flags = worldState.flags.toMutableSet()
-        val treaties = worldState.activeTreaties.toMutableList()
+        // Expired treaties are dropped here so the list stays bounded over long (extended) games.
+        val treaties = worldState.activeTreaties.filterNot { it.isExpired(turn) }.toMutableList()
 
         fun rel(a: NationId, b: NationId): Double = relations[a to b] ?: relations[b to a] ?: 0.0
 
