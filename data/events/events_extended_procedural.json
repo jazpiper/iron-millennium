@@ -1,0 +1,1900 @@
+[
+  {
+    "id": "event_proc_eco_recession",
+    "title": "경기 침체 경보와 성장률 급락",
+    "description": "두 분기 연속 마이너스 성장이 확인되면서 경기 침체가 공식화됐습니다. 소비와 설비투자가 함께 얼어붙고 실업 수당 신청이 급증하고 있습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_unemployment_high"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "recession_austerity",
+        "label": "긴축 기조 유지와 구조 개혁 선언",
+        "expected_impact": "재정은 지키지만 실업자들의 반발이 거셉니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "recession_rate_cut_coordination",
+        "label": "중앙은행과 금리 인하 공조",
+        "expected_impact": "적은 재정으로 시간을 벌지만 효과가 늦게 나타납니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": -5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "recession_stimulus_package",
+        "label": "대규모 경기부양 추경 편성",
+        "expected_impact": "재정을 풀어 수요를 받치지만 국가 부채가 늘어납니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.004,
+          "political_power_delta": -5,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_eco_recession.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_eco_commodity_shock",
+    "title": "국제 원자재 가격 폭등",
+    "description": "주요 산지의 생산 차질로 원유·곡물·비철금속 가격이 한 달 만에 40% 넘게 뛰었습니다. 수입 물가가 소비자 물가로 번지고 있습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_inflation_high"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "commodity_price_controls",
+        "label": "생필품 가격 상한제 도입",
+        "expected_impact": "당장 물가는 잡히지만 공급 부족과 암시장 우려가 커집니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 5
+        }
+      },
+      {
+        "choice_id": "commodity_market_pass_through",
+        "label": "시장 가격 반영 후 취약계층 바우처 지급",
+        "expected_impact": "가격 신호를 살리되 저소득층만 지원합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.001,
+          "political_power_delta": -5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "commodity_strategic_release",
+        "label": "전략 비축분 방출과 유류세 한시 인하",
+        "expected_impact": "물가 충격을 누그러뜨리지만 세수와 비축분이 줄어듭니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.002,
+          "political_power_delta": 5,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_eco_commodity_shock.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_eco_bank_run",
+    "title": "대형 시중은행 유동성 위기",
+    "description": "부실 대출이 드러난 대형 시중은행에서 예금 인출 행렬이 이어지고 있습니다. 은행 간 단기 자금 시장이 사실상 멈췄습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_debt_ratio_high"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "bank_full_bailout",
+        "label": "공적자금 투입과 예금 전액 보장",
+        "expected_impact": "금융 시스템은 지키지만 막대한 재정이 들고 도덕적 해이 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.006,
+          "political_power_delta": -10,
+          "opinion_delta": 3,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "bank_orderly_resolution",
+        "label": "정리 절차 개시와 우량 자산 분리 매각",
+        "expected_impact": "부실을 정리하되 단기 충격을 감수합니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.002,
+          "political_power_delta": 5,
+          "opinion_delta": -1,
+          "opposition_delta": 5
+        }
+      },
+      {
+        "choice_id": "bank_bail_in",
+        "label": "대주주·채권자 손실 분담 강제",
+        "expected_impact": "재정 부담은 적지만 금융 시장이 크게 흔들립니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 6
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_eco_bank_run.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_proc_eco_currency_slide",
+    "title": "자국 통화 급락과 외화 유출",
+    "description": "국고 여력이 바닥났다는 관측이 퍼지며 외국인 자금이 빠져나가고 환율이 연일 최고치를 경신하고 있습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_treasury_low"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "currency_reserve_defense",
+        "label": "외환보유액 투입으로 환율 방어",
+        "expected_impact": "시장을 진정시키지만 보유액이 빠르게 줄어듭니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.003,
+          "political_power_delta": 0,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "currency_capital_controls",
+        "label": "한시적 자본 유출입 규제",
+        "expected_impact": "유출은 막지만 국제 신인도가 떨어집니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 5,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "currency_swap_negotiation",
+        "label": "우방국과 통화스와프 긴급 협상",
+        "expected_impact": "안전판을 마련하는 대가로 외교적 양보가 필요합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": -10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_eco_currency_slide.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_proc_eco_property_bubble",
+    "title": "부동산 거품 붕괴 조짐",
+    "description": "수도권 집값이 석 달 연속 떨어지고 분양 미달이 속출하고 있습니다. 건설사와 제2금융권의 연쇄 부실 우려가 커졌습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "phase_extended"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 36,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "property_let_correct",
+        "label": "시장 조정 용인과 세입자 보호 강화",
+        "expected_impact": "장기적으로 건전하지만 자산가 계층이 반발합니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": 5,
+          "opinion_delta": -2,
+          "opposition_delta": 5
+        }
+      },
+      {
+        "choice_id": "property_soft_landing",
+        "label": "대출 규제 단계적 완화와 미분양 매입",
+        "expected_impact": "급락을 막지만 거품을 다시 키운다는 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.002,
+          "political_power_delta": 0,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "property_builder_rescue",
+        "label": "건설사 회사채 보증 프로그램",
+        "expected_impact": "연쇄 부도를 막지만 특혜 논란이 일어납니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.003,
+          "political_power_delta": -5,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_eco_property_bubble.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_eco_supply_chain",
+    "title": "핵심 부품 공급망 차질",
+    "description": "해외 생산 거점의 화재와 물류 대란이 겹치며 반도체·배터리 핵심 부품 공급이 끊겼습니다. 자동차와 전자 공장이 감산에 들어갔습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "phase_extended"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 36,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "supply_ration_priority",
+        "label": "방산·의료 우선 배분 행정명령",
+        "expected_impact": "핵심 분야를 지키지만 민간 산업이 타격을 입습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 5
+        }
+      },
+      {
+        "choice_id": "supply_allied_sourcing",
+        "label": "우방국 공동 조달 협정 추진",
+        "expected_impact": "대체 공급처를 확보하되 협상력이 필요합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": -5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "supply_domestic_reshoring",
+        "label": "국내 생산 이전 보조금 지급",
+        "expected_impact": "공급망을 다지지만 비용이 큽니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.003,
+          "political_power_delta": 0,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_eco_supply_chain.webp",
+    "image_fallback_key": "fallback_tech",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_eco_credit_downgrade",
+    "title": "국가 신용등급 하향 경고",
+    "description": "국제 신용평가사들이 재정 건전성 악화를 이유로 국가 신용등급 전망을 '부정적'으로 낮췄습니다. 국채 금리가 급등하고 있습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_treasury_low"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "downgrade_fiscal_rule",
+        "label": "재정 준칙 법제화와 지출 동결",
+        "expected_impact": "신인도를 회복하지만 복지 축소 반발이 큽니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.001,
+          "political_power_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "downgrade_tax_reform",
+        "label": "고소득·법인 증세 패키지",
+        "expected_impact": "세수를 늘리되 기업계가 반발합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": 0.002,
+          "political_power_delta": -10,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "downgrade_investor_roadshow",
+        "label": "해외 투자자 설명회와 국채 만기 연장",
+        "expected_impact": "시간을 벌지만 근본 해결은 아닙니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": 0,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_eco_credit_downgrade.webp",
+    "image_fallback_key": "fallback_economy",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_eco_youth_jobs",
+    "title": "청년 실업률 사상 최고치",
+    "description": "청년층 체감 실업률이 사상 최고치를 기록했습니다. 대학가와 온라인에서 '잃어버린 세대' 담론이 확산되고 있습니다.",
+    "category": "경제",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_unemployment_high"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "youth_hiring_tax_credit",
+        "label": "청년 고용 기업 세액공제 확대",
+        "expected_impact": "민간 고용을 유도하되 효과가 더딥니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.001,
+          "political_power_delta": 5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "youth_public_jobs",
+        "label": "공공부문 청년 일자리 대량 창출",
+        "expected_impact": "단기 고용은 늘지만 재정 부담과 일자리 질 논란이 따릅니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.002,
+          "political_power_delta": 0,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "youth_labor_reform",
+        "label": "노동시장 유연화 법안 추진",
+        "expected_impact": "구조를 바꾸지만 노동계가 거세게 반발합니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_eco_youth_jobs.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_soc_earthquake",
+    "title": "규모 6.8 대지진 발생",
+    "description": "남부 공업 도시 인근에서 규모 6.8의 강진이 발생해 건물 수백 동이 무너지고 이재민 수만 명이 생겼습니다. 여진이 계속되고 있습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "phase_extended"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 36,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "quake_local_led_relief",
+        "label": "지방정부 주도 복구와 국비 매칭 지원",
+        "expected_impact": "재정을 아끼지만 복구가 늦다는 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.001,
+          "political_power_delta": -5,
+          "opinion_delta": -3,
+          "opposition_delta": 5
+        }
+      },
+      {
+        "choice_id": "quake_reconstruction_bond",
+        "label": "재건 국채 발행과 내진 설계 의무화",
+        "expected_impact": "장기 복구 기반을 마련하되 부채가 늘어납니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.002,
+          "political_power_delta": 0,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "quake_national_disaster",
+        "label": "특별재난지역 선포와 군 구조대 총동원",
+        "expected_impact": "신속한 구조로 민심을 얻지만 비용이 큽니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_gdp_share": -0.003,
+          "political_power_delta": 5,
+          "military_readiness_delta": 5,
+          "opinion_delta": 3,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_soc_earthquake.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_proc_soc_flood",
+    "title": "초대형 태풍과 하천 범람",
+    "description": "기록적인 폭우를 동반한 초대형 태풍이 상륙해 주요 하천 제방이 무너졌습니다. 농경지와 도심 저지대가 잠겼습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "phase_extended"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 36,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "flood_emergency_evacuation",
+        "label": "대규모 대피령과 임시 주거 시설 확충",
+        "expected_impact": "인명 피해를 줄이지만 비용이 듭니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.002,
+          "political_power_delta": 5,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "flood_insurance_payout",
+        "label": "재해보험 조기 지급과 농가 융자",
+        "expected_impact": "피해 복구를 돕지만 사각지대가 남습니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.001,
+          "political_power_delta": 0,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "flood_blame_inquiry",
+        "label": "지자체 관리 책임 감사 착수",
+        "expected_impact": "책임을 묻지만 정쟁으로 번집니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": -5,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_soc_flood.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_proc_soc_epidemic",
+    "title": "신종 호흡기 감염병 확산 경보",
+    "description": "원인 불명의 호흡기 감염병 환자가 수도권 병원 세 곳에서 잇따라 확인됐습니다. 공포가 번지며 마스크와 해열제 사재기가 시작됐습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "phase_extended"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 36,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "epidemic_downplay",
+        "label": "과잉 대응 자제와 일상 유지 권고",
+        "expected_impact": "단기 비용은 없지만 사태가 커지면 책임을 집니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": -10,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "epidemic_test_trace",
+        "label": "대규모 검사와 접촉자 추적 체계 가동",
+        "expected_impact": "경제를 덜 멈추며 확산을 관리합니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_gdp_share": -0.0015,
+          "political_power_delta": 0,
+          "opinion_delta": 4,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "epidemic_strict_quarantine",
+        "label": "강력한 격리·이동 제한 조치",
+        "expected_impact": "확산은 막지만 경제 활동이 위축됩니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.002,
+          "political_power_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 5
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_soc_epidemic.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_proc_soc_refugee_wave",
+    "title": "국경 지대 대규모 난민 유입",
+    "description": "인접 지역 무력 충돌을 피해 수만 명의 난민이 국경 검문소로 몰려들고 있습니다. 국경 마을의 수용 능력이 한계에 다다랐습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_border_tension_high"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "refugee_third_country",
+        "label": "제3국 재정착 분담 협상",
+        "expected_impact": "부담을 나누지만 시간이 걸립니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.001,
+          "political_power_delta": -5,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "refugee_border_closure",
+        "label": "국경 봉쇄와 송환 원칙 선언",
+        "expected_impact": "국내 여론 일부는 지지하지만 인권 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": 0,
+          "military_readiness_delta": 5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "refugee_humanitarian_camps",
+        "label": "인도적 수용소 설치와 국제기구 공조",
+        "expected_impact": "국제 평판을 얻지만 국내 반발과 비용이 따릅니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.0015,
+          "political_power_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 5
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_soc_refugee_wave.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_soc_general_strike",
+    "title": "전국 단위 총파업",
+    "description": "주요 산별 노조가 임금 체불과 구조조정에 항의해 무기한 총파업에 들어갔습니다. 항만과 철도 물류가 멈췄습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_opposition_high"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "strike_emergency_arbitration",
+        "label": "긴급조정권 발동",
+        "expected_impact": "물류를 되살리지만 노동계와 척을 집니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "strike_wait_out",
+        "label": "불개입 원칙 유지와 대체 물류 투입",
+        "expected_impact": "정부 부담은 적지만 사태가 길어집니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": 0,
+          "opinion_delta": -2,
+          "opposition_delta": 5
+        }
+      },
+      {
+        "choice_id": "strike_grand_bargain",
+        "label": "노사정 대타협 협상 주재",
+        "expected_impact": "파업을 끝내지만 임금 인상 부담이 큽니다.",
+        "state_modifiers": {
+          "stability_delta": 1,
+          "money_gdp_share": -0.0015,
+          "political_power_delta": -5,
+          "opinion_delta": 4,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_soc_general_strike.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_soc_industrial_blast",
+    "title": "석유화학 단지 대형 폭발 사고",
+    "description": "해안 석유화학 단지에서 연쇄 폭발이 일어나 유독 가스가 인근 주거지로 퍼졌습니다. 안전 점검 부실 의혹이 제기되고 있습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "phase_extended"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 36,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "blast_resume_operations",
+        "label": "조속한 가동 재개로 공급 차질 최소화",
+        "expected_impact": "경제 손실은 줄이지만 안전 경시 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 5,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "blast_full_investigation",
+        "label": "특별조사위원회 구성과 기업 처벌 강화",
+        "expected_impact": "책임을 분명히 하지만 산업계가 반발합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": -5,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "blast_compensation_fund",
+        "label": "피해 주민 보상 기금 선지급",
+        "expected_impact": "주민을 달래지만 국고가 듭니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.002,
+          "political_power_delta": 0,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_soc_industrial_blast.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_proc_soc_drought",
+    "title": "100년 만의 가뭄과 폭염",
+    "description": "석 달째 비가 내리지 않아 저수율이 사상 최저로 떨어졌습니다. 폭염 사망자가 늘고 농작물 피해가 번지고 있습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "phase_extended"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 36,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "drought_water_rationing",
+        "label": "제한 급수와 산업용수 감축",
+        "expected_impact": "식수를 지키지만 공장 가동이 줄어듭니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": 5,
+          "opinion_delta": -2,
+          "opposition_delta": 5
+        }
+      },
+      {
+        "choice_id": "drought_emergency_irrigation",
+        "label": "긴급 관정 개발과 농가 직불금",
+        "expected_impact": "농촌을 지원하지만 비용이 큽니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.002,
+          "political_power_delta": 0,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "drought_cooling_shelters",
+        "label": "무더위 쉼터 확대와 취약계층 전력 요금 감면",
+        "expected_impact": "인명 피해를 줄입니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.001,
+          "political_power_delta": 0,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_soc_drought.webp",
+    "image_fallback_key": "fallback_disaster",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_soc_mass_protest",
+    "title": "수도 광장 대규모 반정부 시위",
+    "description": "생활고와 정부 실정을 규탄하는 시위대 수십만 명이 수도 중심 광장을 메웠습니다. 일부 과격 시위대와 경찰의 충돌이 이어지고 있습니다.",
+    "category": "사회",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_unrest_high"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "protest_dialogue_table",
+        "label": "시민 대표와 공개 대화 제안",
+        "expected_impact": "긴장을 낮추지만 지도력이 약하다는 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": 0.0,
+          "political_power_delta": -10,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "protest_relief_measures",
+        "label": "생활물가 대책과 공공요금 동결 발표",
+        "expected_impact": "요구 일부를 수용해 민심을 달랩니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.002,
+          "political_power_delta": 0,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "protest_police_crackdown",
+        "label": "경찰력 증원과 강제 해산",
+        "expected_impact": "질서는 회복하지만 거센 역풍이 붑니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": 10,
+          "opinion_delta": -4,
+          "opposition_delta": 7
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_soc_mass_protest.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_proc_pol_bribery_scandal",
+    "title": "정권 실세 뇌물 스캔들",
+    "description": "대통령 측근인 정권 실세가 대형 건설 사업 인허가 대가로 거액을 받았다는 녹취록이 공개됐습니다. 검찰 수사 요구가 빗발치고 있습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "phase_extended"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 36,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "scandal_deny_and_counter",
+        "label": "의혹 전면 부인과 언론 고소",
+        "expected_impact": "지지층은 결집하지만 의혹이 커집니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "scandal_independent_counsel",
+        "label": "특별검사 임명 수용",
+        "expected_impact": "투명성을 보여 주지만 정권 내부가 흔들립니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.0002,
+          "political_power_delta": -10,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "scandal_dismiss_aide",
+        "label": "측근 경질과 대국민 사과",
+        "expected_impact": "꼬리 자르기라는 비판 속에 사태를 수습합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": 0.0,
+          "political_power_delta": -5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_pol_bribery_scandal.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_pol_party_revolt",
+    "title": "집권당 내분과 탈당 사태",
+    "description": "집권당 비주류 의원 수십 명이 지도부 퇴진을 요구하며 집단 탈당을 예고했습니다. 과반 의석이 위태롭습니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_opposition_high"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "revolt_cabinet_reshuffle",
+        "label": "비주류 인사 입각을 통한 개각",
+        "expected_impact": "당을 봉합하지만 국정 기조가 흔들립니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": 0.0,
+          "political_power_delta": -10,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "revolt_snap_confidence",
+        "label": "신임 투표 정면 돌파",
+        "expected_impact": "이기면 장악력이 커지지만 정국이 얼어붙습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 15,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "revolt_coalition_deal",
+        "label": "군소 정당과 정책 연대 협약",
+        "expected_impact": "의석을 확보하되 정책 양보가 필요합니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": -5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_pol_party_revolt.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_pol_budget_deadlock",
+    "title": "예산안 국회 처리 교착",
+    "description": "법정 시한을 넘기도록 예산안이 국회를 통과하지 못해 준예산 편성이 불가피해졌습니다. 신규 사업이 줄줄이 멈출 위기입니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_treasury_low"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "deadlock_public_campaign",
+        "label": "대국민 담화로 야당 압박",
+        "expected_impact": "여론전을 벌이지만 정국이 더 경색됩니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": -1,
+          "opposition_delta": 5
+        }
+      },
+      {
+        "choice_id": "deadlock_opposition_compromise",
+        "label": "야당 핵심 사업 반영으로 타협",
+        "expected_impact": "예산을 통과시키지만 지출이 늘어납니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0015,
+          "political_power_delta": -5,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "deadlock_provisional_budget",
+        "label": "준예산 집행과 장기전 대비",
+        "expected_impact": "원칙을 지키지만 행정이 마비됩니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 5,
+          "opinion_delta": -2,
+          "opposition_delta": 6
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_pol_budget_deadlock.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_pol_election_dispute",
+    "title": "지방선거 부정 의혹 확산",
+    "description": "접전 지역 개표 과정에서 투표지 분류기 오작동 의혹이 제기됐습니다. 낙선 후보 지지자들이 선관위 앞에서 연일 농성 중입니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_stability_low"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "dispute_court_ruling",
+        "label": "선거 소송 절차에 맡기기",
+        "expected_impact": "법적 절차를 존중하되 갈등이 길어집니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 0,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "dispute_dismiss_claims",
+        "label": "부정 의혹을 가짜뉴스로 규정",
+        "expected_impact": "논란을 차단하려 하지만 반발이 커집니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 5,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "dispute_full_recount",
+        "label": "전면 수작업 재검표 실시",
+        "expected_impact": "신뢰를 회복하지만 시간과 비용이 듭니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.0003,
+          "political_power_delta": -5,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_pol_election_dispute.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_pol_leader_health",
+    "title": "최고 지도자 건강 이상설",
+    "description": "최고 지도자가 공식 일정을 잇따라 취소하자 중병설이 퍼지고 있습니다. 권력 공백을 노린 정치권의 움직임이 감지됩니다.",
+    "category": "정치",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "phase_extended"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 36,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "health_public_appearance",
+        "label": "강행군 현장 행보로 건재 과시",
+        "expected_impact": "불안을 누르되 실제 건강이 걱정입니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0002,
+          "political_power_delta": 5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "health_transparent_briefing",
+        "label": "주치의 공개 브리핑",
+        "expected_impact": "의혹을 잠재우지만 약점이 드러납니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": 0.0,
+          "political_power_delta": -5,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "health_rumor_crackdown",
+        "label": "유포자 수사 지시",
+        "expected_impact": "소문은 줄지만 언론 탄압 논란이 일어납니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_pol_leader_health.webp",
+    "image_fallback_key": "fallback_domestic",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_int_cyber_attack",
+    "title": "국가 기반시설 사이버 공격",
+    "description": "정체불명의 해커 집단이 전력망 관제 시스템과 주요 은행 전산망을 동시에 공격했습니다. 일부 지역이 정전되고 금융 거래가 멈췄습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "phase_extended"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 36,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "cyber_hardening_program",
+        "label": "국가 사이버 방어 체계 전면 강화",
+        "expected_impact": "재발을 막지만 비용이 큽니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.0015,
+          "political_power_delta": 5,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "cyber_quiet_recovery",
+        "label": "조용한 복구와 정보 비공개",
+        "expected_impact": "혼란은 줄이지만 은폐 비판을 받을 수 있습니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": -5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "cyber_attribution_retaliation",
+        "label": "배후 지목과 보복 사이버 작전",
+        "expected_impact": "억지력을 보이지만 확전 위험이 있습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": 10,
+          "military_readiness_delta": 5,
+          "opinion_delta": -2,
+          "opposition_delta": 5
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_int_cyber_attack.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_proc_int_spy_ring",
+    "title": "첨단기술 산업 스파이 조직 적발",
+    "description": "방첩 당국이 첨단 반도체 설계 자료를 해외로 빼돌리던 산업 스파이 조직을 적발했습니다. 배후에 외국 정보기관이 있다는 정황이 나왔습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_covert_active"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "spy_double_agent",
+        "label": "이중 첩자로 역이용",
+        "expected_impact": "정보 우위를 노리지만 위험이 큽니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.0003,
+          "political_power_delta": 5,
+          "opinion_delta": -2,
+          "opposition_delta": 5
+        }
+      },
+      {
+        "choice_id": "spy_tech_security_law",
+        "label": "산업기술 보호법 강화",
+        "expected_impact": "재발을 막되 기업 부담이 늘어납니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": 0,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "spy_public_expulsion",
+        "label": "외교관 신분 공작원 공개 추방",
+        "expected_impact": "단호함을 보이지만 외교 마찰을 부릅니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_int_spy_ring.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "radar_ping"
+  },
+  {
+    "id": "event_proc_int_disinformation",
+    "title": "대규모 허위정보 공작 포착",
+    "description": "해외 서버에서 조직적으로 퍼뜨린 조작 영상과 가짜 계정 수만 개가 정부 불신을 부추기고 있습니다. 출처를 둘러싼 공방이 뜨겁습니다.",
+    "category": "첩보",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "phase_extended"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 36,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "disinfo_emergency_law",
+        "label": "허위정보 처벌 긴급 입법",
+        "expected_impact": "강하게 대응하지만 표현의 자유 침해 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "disinfo_platform_cooperation",
+        "label": "플랫폼 기업과 계정 삭제 공조",
+        "expected_impact": "확산을 막지만 검열 논란이 따릅니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0002,
+          "political_power_delta": 0,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "disinfo_media_literacy",
+        "label": "팩트체크 기구 지원과 공개 반박",
+        "expected_impact": "신뢰를 쌓되 효과가 느립니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": -5,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_int_disinformation.webp",
+    "image_fallback_key": "fallback_intel",
+    "sfx_cue": "radar_ping"
+  },
+  {
+    "id": "event_proc_mil_border_clash",
+    "title": "국경 초소 무력 충돌",
+    "description": "국경 분쟁 지역 초소에서 총격전이 벌어져 아군 병사 여러 명이 사상했습니다. 상대국은 아군이 먼저 발포했다고 주장합니다.",
+    "category": "군사",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_border_tension_high"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "clash_buffer_zone",
+        "label": "완충 지대 설정과 감시 장비 증설",
+        "expected_impact": "재발을 막되 비용이 듭니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.0015,
+          "political_power_delta": 5,
+          "military_readiness_delta": 5,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "clash_proportional_response",
+        "label": "비례 대응 사격과 전방 증강",
+        "expected_impact": "억지력을 보이지만 확전 위험이 커집니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.001,
+          "political_power_delta": 15,
+          "military_readiness_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 5
+        }
+      },
+      {
+        "choice_id": "clash_joint_investigation",
+        "label": "제3국 참관 공동 조사 제안",
+        "expected_impact": "긴장을 낮추지만 유약하다는 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": 0.0,
+          "political_power_delta": -10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_mil_border_clash.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_proc_mil_naval_incident",
+    "title": "분쟁 해역 함정 충돌 사고",
+    "description": "분쟁 해역에서 아군 경비함과 상대국 해경선이 충돌해 양측 승조원이 다쳤습니다. 상대국이 함대를 증파하고 있습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_defcon_le_3"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "naval_fleet_escort",
+        "label": "기동함대 호위 전개",
+        "expected_impact": "해양 주권을 지키지만 대치가 길어집니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0015,
+          "political_power_delta": 10,
+          "military_readiness_delta": 10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "naval_hotline_talks",
+        "label": "해상 핫라인 가동과 사고 조사 협의",
+        "expected_impact": "충돌을 관리하지만 강경파가 반발합니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": 0.0,
+          "political_power_delta": -10,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "naval_international_court",
+        "label": "국제 해양재판소 제소",
+        "expected_impact": "명분을 얻지만 실효는 늦습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.0003,
+          "political_power_delta": 0,
+          "opinion_delta": -2,
+          "opposition_delta": 5
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_mil_naval_incident.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "radar_ping"
+  },
+  {
+    "id": "event_proc_mil_arms_buildup",
+    "title": "주변국 군비 급증",
+    "description": "관계가 틀어진 주변국이 국방비를 30% 늘리고 장거리 미사일 전력을 전진 배치했습니다. 군 수뇌부가 전력 공백을 경고합니다.",
+    "category": "군사",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_relation_crisis"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "buildup_matching_spend",
+        "label": "맞대응 국방비 증액",
+        "expected_impact": "균형을 맞추지만 재정과 군비 경쟁 부담이 큽니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.003,
+          "political_power_delta": 10,
+          "military_readiness_delta": 10,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "buildup_alliance_deterrence",
+        "label": "동맹 확장억제 공약 재확인",
+        "expected_impact": "비용을 아끼지만 동맹 의존이 커집니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": -5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "buildup_arms_talks",
+        "label": "군비 통제 회담 제안",
+        "expected_impact": "긴장을 줄이려 하지만 거절될 수 있습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": -10,
+          "opinion_delta": -2,
+          "opposition_delta": 5
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_mil_arms_buildup.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "radar_ping"
+  },
+  {
+    "id": "event_proc_mil_depot_explosion",
+    "title": "탄약고 연쇄 폭발 사고",
+    "description": "후방 탄약고에서 원인 미상의 연쇄 폭발이 일어나 주변 마을 주민이 대피했습니다. 노후 탄약 관리 부실이 도마에 올랐습니다.",
+    "category": "군사",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "phase_extended"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 36,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "depot_modernize_storage",
+        "label": "탄약고 전면 현대화 사업",
+        "expected_impact": "안전을 확보하지만 비용이 큽니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.002,
+          "political_power_delta": 0,
+          "military_readiness_delta": 5,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "depot_sabotage_probe",
+        "label": "적 공작 가능성 수사 지시",
+        "expected_impact": "의혹을 키워 책임을 돌리지만 신뢰를 잃을 수 있습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.0002,
+          "political_power_delta": 10,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "depot_command_accountability",
+        "label": "지휘 책임자 문책과 감찰",
+        "expected_impact": "기강을 세우되 군 사기가 떨어집니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 5,
+          "military_readiness_delta": -5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_mil_depot_explosion.webp",
+    "image_fallback_key": "fallback_military",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_proc_dip_trade_war",
+    "title": "보복 관세 전쟁",
+    "description": "관계가 악화된 주요 교역국이 아군 주력 수출품에 25% 보복 관세를 매겼습니다. 수출 기업 주가가 폭락했습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_relation_crisis"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "trade_exporter_support",
+        "label": "수출 기업 긴급 유동성 지원",
+        "expected_impact": "피해를 줄이지만 재정이 듭니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.002,
+          "political_power_delta": 0,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "trade_counter_tariff",
+        "label": "맞보복 관세 부과",
+        "expected_impact": "강경함을 보이지만 물가와 수출이 함께 타격을 입습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "trade_wto_negotiation",
+        "label": "국제 분쟁 해결 절차와 물밑 협상",
+        "expected_impact": "확전을 피하되 시간이 걸립니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0003,
+          "political_power_delta": -5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_dip_trade_war.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_dip_embassy_siege",
+    "title": "해외 공관 피습과 외교관 억류",
+    "description": "정정이 불안한 국가의 무장 세력이 아군 대사관을 습격해 외교관 여러 명을 억류했습니다. 몸값과 정치적 요구가 전달됐습니다.",
+    "category": "외교",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "state_defcon_le_3"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 24,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "embassy_rescue_operation",
+        "label": "특수부대 구출 작전",
+        "expected_impact": "성공하면 위상이 오르지만 실패 위험이 큽니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.001,
+          "political_power_delta": 15,
+          "military_readiness_delta": 5,
+          "opinion_delta": -2,
+          "opposition_delta": 5
+        }
+      },
+      {
+        "choice_id": "embassy_quiet_ransom",
+        "label": "비공개 몸값 지불",
+        "expected_impact": "인질을 빨리 데려오지만 드러나면 역풍이 큽니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.001,
+          "political_power_delta": -10,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "embassy_mediated_talks",
+        "label": "제3국 중재 협상",
+        "expected_impact": "안전을 우선하되 오래 걸립니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": -5,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_dip_embassy_siege.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "alert_klaxon"
+  },
+  {
+    "id": "event_proc_dip_sanctions_pressure",
+    "title": "국제 제재 동참 압박",
+    "description": "주요 동맹국들이 인권 문제를 일으킨 제3국에 대한 경제 제재에 동참하라고 요구하고 있습니다. 해당국은 아군의 주요 수출 시장입니다.",
+    "category": "외교",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "phase_extended"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 36,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "sanctions_full_join",
+        "label": "제재 전면 동참",
+        "expected_impact": "동맹 신뢰를 얻지만 수출 손실이 큽니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.0015,
+          "political_power_delta": 5,
+          "opinion_delta": 0,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "sanctions_partial_join",
+        "label": "전략물자에 한정한 부분 동참",
+        "expected_impact": "절충하되 양쪽 모두에게 불만을 삽니다.",
+        "state_modifiers": {
+          "stability_delta": 0,
+          "money_gdp_share": -0.0005,
+          "political_power_delta": -5,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "sanctions_abstain",
+        "label": "제재 불참과 독자 외교 노선",
+        "expected_impact": "시장을 지키지만 동맹과 마찰을 빚습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 10,
+          "opinion_delta": -3,
+          "opposition_delta": 6
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_dip_sanctions_pressure.webp",
+    "image_fallback_key": "fallback_diplomacy",
+    "sfx_cue": "radio_chirp"
+  },
+  {
+    "id": "event_proc_tech_network_outage",
+    "title": "전국 통신망 대규모 장애",
+    "description": "통신사 핵심 데이터센터 화재로 휴대전화·인터넷·카드 결제가 이틀째 전국적으로 마비됐습니다. 응급 신고까지 끊기며 피해가 커지고 있습니다.",
+    "category": "기술",
+    "trigger": {
+      "year": null,
+      "month": null,
+      "target_country": null,
+      "required_flags": [
+        "phase_extended"
+      ]
+    },
+    "recurrence": {
+      "cooldown_turns": 36,
+      "extended_only": true
+    },
+    "choices": [
+      {
+        "choice_id": "outage_state_takeover",
+        "label": "핵심 데이터센터 국가 관리 전환",
+        "expected_impact": "통제력을 높이지만 과잉 개입 비판을 받습니다.",
+        "state_modifiers": {
+          "stability_delta": -2,
+          "money_gdp_share": -0.002,
+          "political_power_delta": 10,
+          "opinion_delta": -2,
+          "opposition_delta": 6
+        }
+      },
+      {
+        "choice_id": "outage_compensation_order",
+        "label": "통신사 피해 보상 명령",
+        "expected_impact": "이용자를 달래지만 기업과 갈등을 빚습니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": 0.0,
+          "political_power_delta": 5,
+          "opinion_delta": 1,
+          "opposition_delta": 0
+        }
+      },
+      {
+        "choice_id": "outage_redundancy_mandate",
+        "label": "기반 통신망 이중화 의무화",
+        "expected_impact": "재발을 막지만 업계 비용이 큽니다.",
+        "state_modifiers": {
+          "stability_delta": -1,
+          "money_gdp_share": -0.001,
+          "political_power_delta": 0,
+          "opinion_delta": 2,
+          "opposition_delta": 0
+        }
+      }
+    ],
+    "image_asset_path": "assets/events/proc_tech_network_outage.webp",
+    "image_fallback_key": "fallback_tech",
+    "sfx_cue": "radio_chirp"
+  }
+]

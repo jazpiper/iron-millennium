@@ -27,19 +27,20 @@ class DatabaseModuleTest {
     }
 
     // --------------------------------------------------------------------------
-    // 1. Master Event Dataset Loading & Uniqueness Verification (180 Events)
+    // 1. Master Event Dataset Loading & Uniqueness Verification (180 campaign events + 32 extended templates)
     // --------------------------------------------------------------------------
 
     @Test
-    @DisplayName("EventJsonLoader successfully loads all 180 canonical events from data/events")
+    @DisplayName("EventJsonLoader successfully loads all 212 canonical events from data/events")
     fun testLoadAll180Events() {
         assertTrue(eventsDir.exists(), "Events directory must exist: ${eventsDir.absolutePath}")
 
         val events = EventJsonLoader.loadAllFromDirectory(eventsDir)
-        assertEquals(180, events.size, "Must load exactly 180 canonical events")
+        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, events.size, "Must load exactly 212 canonical events")
 
         val uniqueIds = events.map { it.id }.toSet()
-        assertEquals(180, uniqueIds.size, "All 180 event IDs must be strictly unique")
+        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, uniqueIds.size, "All 212 event IDs must be strictly unique")
+        assertEquals(180, events.count { it.recurrence?.extendedOnly != true }, "The campaign keeps exactly 180 events")
 
         // Validate each event structure
         for (event in events) {
@@ -56,9 +57,11 @@ class DatabaseModuleTest {
     }
 
     @Test
-    @DisplayName("Verify event distribution: 60 historical, 60 nation unique, 60 conditional generic")
+    @DisplayName("Verify event distribution: 60 historical, 60 nation unique, 60 conditional generic, 32 extended-only")
     fun testEventDistribution() {
-        val events = EventJsonLoader.loadAllFromDirectory(eventsDir)
+        val (procedural, events) = EventJsonLoader.loadAllFromDirectory(eventsDir).partition { it.recurrence?.extendedOnly == true }
+        assertEquals(32, procedural.size, "Expected exactly 32 extended-only procedural templates")
+        assertTrue(procedural.all { it.trigger.year == null && it.trigger.targetCountry == null && it.trigger.requiredFlags.isNotEmpty() })
 
         val historical = events.filter { it.trigger.year != null && it.trigger.month != null && it.trigger.targetCountry == null }
         val nationUnique = events.filter { it.trigger.targetCountry != null }
@@ -85,7 +88,7 @@ class DatabaseModuleTest {
     fun testEventRepositoryQueries() {
         val repo = EventRepository()
         val count = repo.loadFromDirectory(eventsDir)
-        assertEquals(180, count)
+        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, count)
 
         // 1. Query for Turn 1 (2000-01) for KOR
         val turn1Events = repo.getEventsForTurn(year = 2000, month = 1, nationId = "KOR")
@@ -254,15 +257,15 @@ class DatabaseModuleTest {
     }
 
     @Test
-    @DisplayName("GameStateRepository seeds all 180 events into SQLite and executes DB queries")
+    @DisplayName("GameStateRepository seeds all 212 events into SQLite and executes DB queries")
     fun testSeedAndQueryHistoricalEventsInDb() {
         val events = EventJsonLoader.loadAllFromDirectory(eventsDir)
-        assertEquals(180, events.size)
+        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, events.size)
 
         gameStateRepo.seedHistoricalEvents(events)
 
         val countInDb = gameStateRepo.getEventCountInDb()
-        assertEquals(180, countInDb, "All 180 events must be persisted in SQLite table")
+        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, countInDb, "All 212 events must be persisted in SQLite table")
 
         // Query events from SQLite table
         val events200001 = gameStateRepo.queryHistoricalEventsFromDb(year = 2000, month = 1)
@@ -289,14 +292,17 @@ class DatabaseModuleTest {
     }
 
     @Test
-    @DisplayName("GameStateRepository preserves requiredFlags and isBlackSwan across SQLite roundtrip")
+    @DisplayName("GameStateRepository preserves requiredFlags, isBlackSwan and recurrence across SQLite roundtrip")
     fun testDatabasePreservesRequiredFlagsAndBlackSwan() {
         val events = EventJsonLoader.loadAllFromDirectory(eventsDir)
         gameStateRepo.seedHistoricalEvents(events)
 
-        // Query conditional generic events from DB
+        // Query conditional generic events from DB (60 campaign + 32 extended-only templates)
         val genericEventsFromDb = gameStateRepo.queryConditionalGenericEventsFromDb()
-        assertEquals(60, genericEventsFromDb.size, "Must retrieve exactly 60 conditional generic events from DB")
+        assertEquals(92, genericEventsFromDb.size, "Must retrieve exactly 92 conditional generic events from DB")
+        val recession = genericEventsFromDb.single { it.id == "event_proc_eco_recession" }
+        assertEquals(events.single { it.id == recession.id }.recurrence, recession.recurrence)
+        assertEquals(EventRecurrence(cooldownTurns = 24, extendedOnly = true), recession.recurrence)
 
         val borderSkirmish = genericEventsFromDb.find { it.id == "event_gen_mil_border_skirmish" }
         assertNotNull(borderSkirmish)

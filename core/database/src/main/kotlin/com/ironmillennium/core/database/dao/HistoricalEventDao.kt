@@ -97,7 +97,8 @@ internal class HistoricalEventDao(private val conn: Connection) {
             imageFallbackKey = rs.getString("image_fallback_key"),
             sfxCue = rs.getString("sfx_cue"),
             isDeterministic = rs.getInt("is_deterministic") == 1,
-            isBlackSwan = precondition.isBlackSwan
+            isBlackSwan = precondition.isBlackSwan,
+            recurrence = precondition.recurrence
         )
     }
 }

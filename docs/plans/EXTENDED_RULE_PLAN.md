@@ -1,6 +1,6 @@
 # 연장 통치 모드 계획 (A안: 120턴 이후 계속 플레이)
 
-작성 2026-10-13 · 상태: A1 완료(§5.1), A2 완료(§5.2), A3 지도자 승계·막 구조 완료(§5.3, 라이벌 위협 상한은 별도), A4~A8 계획 · 선행 조건: [BALANCE_PLAN.md](BALANCE_PLAN.md) B0~B5 완료
+작성 2026-10-13 · 상태: A1 완료(§5.1), A2 완료(§5.2), A3 지도자 승계·막 구조 완료(§5.3, 라이벌 위협 상한은 별도), A4 완료(§5.4), A5~A8 계획 · 선행 조건: [BALANCE_PLAN.md](BALANCE_PLAN.md) B0~B5 완료
 
 ## 1. 목표와 범위
 
@@ -98,7 +98,7 @@ CAMPAIGN (T1~120) ──120턴 완료──▶ CAMPAIGN_COMPLETE ──"계속 �
 | A1 (완료, §5.1) | 세션 단계, `continue`/`retire`, 클램프·하드코딩 제거, 스키마 v4 | `GameSessionController`, `SaveSlotService`, `DatabaseModels`, `Schema`, `CliArgs`, `Main`, 화면 3종 | T121 저장·로드·재개 왕복 테스트 통과, 기존 v3 저장이 그대로 열림 |
 | A2 (완료, §5.2) | 기록 상한(§3.4), 만료 조약 정리 | `IronMillenniumEngine`, `TurnStateCodec`, `TurnHistoryDao`, `WorldAiEngine` | T600 헤드리스 진행에서 저장 크기·턴 시간 목표 충족 |
 | A3 (지도자·막 완료, §5.3) | 지도자 승계, 라이벌 위협 상한, `Act.EXTENDED` | `LeaderProfile`, `WorldAiEngine`, `SimulationFormulas`, `DomainModels`, 데이터 파일 | 같은 시드면 승계 결과 동일, 실존 인물 이름이 연장 구간에 나오지 않음 |
-| A4 | 이벤트 재등장, 절차형 위기 30종 | `CrisisDirector`, `data/events/*`, `DATA_SCHEMA.md` | T121~240 동안 위기 없는 턴 비율 ≤ 50% |
+| A4 (완료, §5.4) | 이벤트 재등장, 절차형 위기 30종 | `CrisisDirector`, `data/events/*`, `DATA_SCHEMA.md` | T121~240 동안 위기 없는 턴 비율 ≤ 50% |
 | A5 | 반복 연구 | `ResearchManager`, `TechCatalog` | 반복 연구 효과가 상한 안에 머묾 |
 | A6 | 점수 창, 연장 기록 화면 | `IronMillenniumEngine.getEndingScorecard`, `ScorecardRenderer` | 120턴 공식 등급이 연장 후에도 그대로 |
 | A7 | LLM 연장 프롬프트 | `SystemPromptBuilder`, `AiBriefingCoordinator` | `PromptBudgetTest` 통과, 선행 생성이 T121 이후에도 동작 |
@@ -170,6 +170,25 @@ KOR 헤드리스 승계 기록 일부(시드 무작위):
 ```
 
 - **남은 문제:** NPC 안정도(`WorldState.stability`)는 지금 75로 고정이라 승계 판정에서는 관계 항과 연임 피로만 실제로 움직인다. NPC 안정도를 움직이는 일은 이 단계 범위 밖이다. 가상 이름 풀은 알려진 정치인 이름을 피해 골랐지만 출시 전 사람이 한 번 더 검수해야 한다(§7).
+
+### 5.4 A4 결과 (2026-10-13 완료)
+
+- **재등장:** 이벤트 데이터에 선택 필드 `recurrence`(`cooldown_turns`, `extended_only`)를 더했다. JSON 키는 기존 데이터처럼 snake_case다. 연장 구간에서는 날짜·국가 조건이 없는 조건부 이벤트가 마지막 해결 턴부터 쿨다운(필드가 없으면 24턴)이 지나면 다시 나온다. 날짜 이벤트와 국가 고유 이벤트는 다시 나오지 않는다. 다시 뽑힌 이벤트는 해결 목록에서 빠지므로 `resolve()`가 또 받아 준다. 마지막 해결 턴은 extras `eventLastResolved`에 저장하고, 이 키가 없는 옛 저장은 기록이 없는 것으로 본다. 캠페인에서도 해결 턴을 기록하므로 T110에 해결한 이벤트는 T134부터 다시 나올 수 있다.
+- **절차형 위기 32종:** `data/events/events_extended_procedural.json`, 모두 `extended_only: true`다. 경제 8(경기 침체, 원자재 폭등, 은행 유동성 위기, 통화 급락, 부동산 거품, 공급망 차질, 신용등급 하향, 청년 실업), 사회 8(대지진, 태풍·범람, 감염병, 난민, 총파업, 화학단지 폭발, 가뭄·폭염, 반정부 시위), 정치 5(뇌물 스캔들, 집권당 내분, 예산 교착, 선거 부정 의혹, 지도자 건강 이상설), 첩보 3(사이버 공격, 산업 스파이, 허위정보 공작), 군사 4(국경 충돌, 함정 충돌, 주변국 군비 증강, 탄약고 폭발), 외교 3(보복 관세, 공관 피습, 제재 동참 압박), 기술 1(통신망 장애)이다. 모두 가상 상황이며 2010년 이후 실제 사건이나 실존 인물은 나오지 않는다. 14종은 `phase_extended`만 요구하고(쿨다운 36턴) 나머지 18종은 상황 플래그를 요구한다(24턴).
+- **규모 계수:** 선택지의 돈은 `money_gdp_share`(연 GDP 대비 비율, −0.006~+0.002)로 적는다. `CrisisDirector`가 위기를 고를 때 그 나라 GDP를 곱해 `money_delta`로 바꾸고, 난이도 배율은 그 다음에 건다. 모달, 지불 가능 판정, 적용값이 같은 숫자를 본다.
+- **수치 규칙:** `scripts/events/extended_procedural_builder.py`가 원래 안정도 값으로 파일을 만들고 `rebalance_events.py`가 B2 규칙을 적용한다. 스크립트는 `index.json`의 `balance_files`에 변환한 파일을 기록하므로 새 파일만 변환하고 다시 돌려도 바뀌는 것이 없다. 32종 통계: 안정도 평균 −1.09, 여론 평균 −0.16, 야당 압력 평균 2.09(선택지의 38%), 첫 선택지 편향 −0.14(종합 효과 −0.28sd). 전체 212건은 안정도 −0.84, 종합 편향 +0.07sd다. `EventChoiceBalanceTest`가 연장 전용 여부, GDP 계수, 평균 범위를 함께 검사한다.
+- **선택:** 연장 구간에서는 `phase_extended` 플래그가 켜지고, 후보마다 가중치 `1 + 2 × (상황 플래그 수)`로 뽑는다. 상황에 맞는 위기가 기본 위기보다 세 배 자주 나온다. 같은 게임 시드·턴이면 결과가 같다. 새 상황 플래그는 `state_unemployment_high`, `state_treasury_low`, `state_opposition_high`다.
+- **월간 위기 확률 0.65(계획에 없던 추가):** 처음 구현에서는 후보가 늘 있어서 T121~240 동안 매달 위기가 나왔다(위기 없는 턴 0%). 그 결과 KOR 시드 42의 야당 압력이 48까지 쌓였다. 캠페인 하네스(10개국 × 시드 10)에서는 위기 없는 턴이 평균 36%(24~50%)였다. 그래서 연장 구간에서 위기가 나올 확률을 그 값에 맞춘 0.65로 두었다(`CrisisDirector.EXTENDED_CRISIS_CHANCE`, 같은 시드 RNG).
+- **측정 (T121~240 위기 없는 턴 비율, 목표 ≤ 50%):**
+
+| 측정 | KOR | USA | BRA | JPN | IND | DEU |
+|---|---|---|---|---|---|---|
+| `ExtendedCrisisFrequencyTest`(시드 42) | 34.2% | 34.2% | 34.2% | – | – | – |
+| `--playthrough --turns=240`(시드 무작위, 슬롯 0 `turn_histories`) | 39.2% | – | – | 40.8% | 40.0% | 31.7% |
+
+  절차형 위기는 연장 구간 위기의 약 40%다(시드 42: KOR 31/79, USA 35/79, BRA 33/79). 시드 42의 T121 이후 최저 안정도는 KOR 20.2(T120에 이미 21), USA 45.3, BRA 28.8이고 붕괴는 없었다. 헤드리스 4개국 모두 T240까지 갔다.
+- **검증:** 전체 테스트 652개 통과(새 테스트: `CrisisRecurrenceTest` 7건, `ExtendedCrisisFrequencyTest`, `EventChoiceBalanceTest`·`DatabaseModuleTest` 확장). `:app:balanceReport` 요약과 CSV 100개가 변경 전과 바이트 단위로 같다(T1~120 불변).
+- **남은 것:** 연장 구간 안정도는 BRA가 30대에 머무는 등 캠페인 후반보다 조금 낮다. 연장 구간 밸런스 하네스가 생기면 확률 0.65와 쿨다운을 다시 본다. 이벤트 일러스트(`assets/events/proc_*.webp`)는 아직 없고 폴백 키로 표시된다.
 
 ## 6. 테스트
 

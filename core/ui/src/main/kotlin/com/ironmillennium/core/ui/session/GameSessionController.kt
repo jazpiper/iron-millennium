@@ -106,7 +106,7 @@ class GameSessionController(
         private set
 
     internal val projects = NationalProjectManager()
-    internal val crisis = CrisisDirector(eventRepository) { this.engine.difficulty }
+    internal val crisis = CrisisDirector(eventRepository, { this.engine.state.gdp }) { this.engine.difficulty }
     private val covert = CovertOpsManager()
     private val research = ResearchCoordinator()
     private val briefings = AiBriefingCoordinator(aiGameMaster, ENGINE_MODE)
@@ -279,7 +279,7 @@ class GameSessionController(
             crisis.restoreCurrent(if (resolvedChoiceId == null) event else null)
         } else {
             val triggerFlags = crisis.eventFlags + crisis.deriveDynamicStateFlags(state, defcon) + worldState.flags
-            event = crisis.selectEvent(turn, nationId, triggerFlags, gameSeed)
+            event = crisis.selectEvent(turn, nationId, triggerFlags, gameSeed, _sessionState.value.phase == SessionPhase.EXTENDED)
             resolvedChoiceId = null
         }
         crisisTurn = turn
@@ -763,7 +763,7 @@ class GameSessionController(
         engine = restored
         turnEngine = newTurnEngine(restored, world, extras?.gameSeed ?: Random.nextLong())
         projects.restore(loaded.activeProjects, loaded.completedProjectIds, extras?.commandProjectSequence ?: 0)
-        crisis.restore(loaded.save.eventFlags, loaded.resolvedEventIds, current)
+        crisis.restore(loaded.save.eventFlags, loaded.resolvedEventIds, current, extras?.eventLastResolved.orEmpty())
         activePolicy = extras?.policy ?: DefaultPolicy.BASE
         importsFollowDemand = extras?.importsFollowDemand ?: true
         activeWarTarget = extras?.warTarget
@@ -831,7 +831,8 @@ class GameSessionController(
                 worldFeedback = lastWorldPhase?.playerFeedbackMessages,
                 unOutcomes = lastWorldPhase?.unResolutionOutcomes.orEmpty(),
                 warNotice = warNotice,
-                difficulty = engine.difficulty
+                difficulty = engine.difficulty,
+                eventLastResolved = crisis.lastResolvedTurns
             ),
             cabinet = if (identity.persistCabinet) identity.ministers.values else null
         )
