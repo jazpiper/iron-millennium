@@ -29,8 +29,11 @@ sealed interface Briefing {
     data class Fallback(override val report: TurnNarrativeReport, val reason: MissReason) : Briefing
 }
 
-/** [OVER_BUDGET]: the prompt exceeded [SystemPromptBuilder.INPUT_TOKEN_CEILING] and was never sent to the model. */
-enum class MissReason { NOT_REQUESTED, QUEUED, IN_FLIGHT, FAILED, STALE, PAUSED, CLOSED, OVER_BUDGET }
+/**
+ * [OVER_BUDGET]: the prompt exceeded [SystemPromptBuilder.INPUT_TOKEN_CEILING] and was never sent to the model.
+ * [DENIED_NAME]: generated, but the text named a denied real person (set by AiGameMaster, never by the queue).
+ */
+enum class MissReason { NOT_REQUESTED, QUEUED, IN_FLIGHT, FAILED, STALE, PAUSED, CLOSED, OVER_BUDGET, DENIED_NAME }
 
 data class Candidate(val choiceId: String, val prompt: PromptParts, val priority: Int = 0)
 

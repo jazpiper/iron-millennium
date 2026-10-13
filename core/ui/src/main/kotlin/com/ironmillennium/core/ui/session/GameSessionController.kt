@@ -283,6 +283,7 @@ class GameSessionController(
             resolvedChoiceId = null
         }
         crisisTurn = turn
+        briefings.syncEra(_sessionState.value, worldState)
         val persona = briefings.adaptPersona(engine, defcon, event, crashProgramActive)
 
         audio.turnPrepared(event, defcon)

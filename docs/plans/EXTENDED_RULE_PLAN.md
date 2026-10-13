@@ -1,6 +1,6 @@
 # 연장 통치 모드 계획 (A안: 120턴 이후 계속 플레이)
 
-작성 2026-10-13 · 상태: A1 완료(§5.1), A2 완료(§5.2), A3~A8 계획 · 선행 조건: [BALANCE_PLAN.md](BALANCE_PLAN.md) B0~B5 완료
+작성 2026-10-13 · 상태: A1 완료(§5.1), A2 완료(§5.2), A7 완료(§5.7), A3~A6·A8 계획 · 선행 조건: [BALANCE_PLAN.md](BALANCE_PLAN.md) B0~B5 완료
 
 ## 1. 목표와 범위
 
@@ -101,7 +101,7 @@ CAMPAIGN (T1~120) ──120턴 완료──▶ CAMPAIGN_COMPLETE ──"계속 �
 | A4 | 이벤트 재등장, 절차형 위기 30종 | `CrisisDirector`, `data/events/*`, `DATA_SCHEMA.md` | T121~240 동안 위기 없는 턴 비율 ≤ 50% |
 | A5 | 반복 연구 | `ResearchManager`, `TechCatalog` | 반복 연구 효과가 상한 안에 머묾 |
 | A6 | 점수 창, 연장 기록 화면 | `IronMillenniumEngine.getEndingScorecard`, `ScorecardRenderer` | 120턴 공식 등급이 연장 후에도 그대로 |
-| A7 | LLM 연장 프롬프트 | `SystemPromptBuilder`, `AiBriefingCoordinator` | `PromptBudgetTest` 통과, 선행 생성이 T121 이후에도 동작 |
+| A7 (완료, §5.7) | LLM 연장 프롬프트 | `SystemPromptBuilder`, `AiBriefingCoordinator` | `PromptBudgetTest` 통과, 선행 생성이 T121 이후에도 동작 |
 | A8 | 문서·테스트 정리 | 아래 §6 | 전체 테스트 통과 |
 
 A1과 A2를 먼저 하고, A3~A7은 서로 독립이라 병렬로 진행할 수 있다.
@@ -143,6 +143,18 @@ extras는 턴당 약 0.9KB(`engineHistory`), 히스토리 행은 누적 플래�
 - **저장 크기 목표 충족:** T600 DB는 T120의 1.08배다(목표 2배 이하). T240 이후로는 extras·히스토리가 거의 늘지 않는다. world 상태는 두 버전 모두 약 40KB로 일정하다.
 - **턴 시간 목표 충족:** 턴당 한계 시간은 T1~120 약 6~7ms, T120~600 약 5~6ms, T360~600 약 5ms다. A1은 T120~600이 약 11ms였다(저장마다 커지는 extras 직렬화와 누적 플래그 행 때문).
 - **USA:** T120 1.16초·1.37MB, T240 1.90초·1.45MB(extras 112KB, 240행), T360 2.52초·1.46MB. `--turns=600`은 세 번 모두 T389~419에서 정권 붕괴로 끝났고 DB는 1.46MB였다. A1도 T417에서 붕괴했다(2.22MB). 붕괴 자체는 연장 구간 밸런스 문제로 A2 범위 밖이다. KOR도 A1 측정 중 한 번 T571에서 붕괴했다.
+
+### 5.7 A7 결과 (2026-10-13 완료)
+
+- **연장 구간 프롬프트:** `SystemPromptBuilder.EXTENDED_SYSTEM_PROMPT`를 새로 두고 `PromptEra`(`CAMPAIGN`·`EXTENDED`)로 고른다. 첫 줄은 `Iron Millennium GM (2010+, alternate history). Write in Korean.`이고 나머지 규칙은 캠페인 프롬프트와 같다. 계획대로 "2010년 이후 실제 사건·인물 금지"를 별도 줄로 더하면 130토큰이 되어 고정 프리픽스 상한 120을 넘는다. 그래서 기존 실존 인물 줄과 합쳐 `Never name real persons or reference real post-2010 events.` 한 줄로 만들었다(119토큰). 실존 인물 규칙은 "살아 있는 인물"에서 "모든 실존 인물"로 넓어졌다.
+- **토큰 예산(HEURISTIC):** 캠페인 / 연장 순으로 고정 프롬프트 110 / 119, 기본 턴 프롬프트 279~285 / 288~294, 최악 조합 339 / 348이다. 턴 번호가 세 자리인 T599로 재도 350이라 400 상한 안이다. `PromptBudgetTest`는 두 프롬프트 모두를 매개변수로 돌리고 두 고정 프롬프트의 토큰 수도 고정값으로 검사한다.
+- **프리픽스 전환과 캐시:** 세션은 `prepareTurn`마다 `AiBriefingCoordinator.syncEra`로 단계를 넘기고, `AiGameMaster.promptEra`는 값이 실제로 바뀔 때만 선행 생성 큐를 무효화한다. 그래서 다시 채우는 일은 "계속 통치" 직후 한 번만 일어난다. 선행 생성 키의 `promptHash`가 고정 프리픽스까지 해시하므로 옛 프리픽스로 만든 결과는 히트하지 않는다(`STALE`). 엔진 쪽 KV 프리픽스 재사용은 공통 프리픽스 길이 비교(ONDEVICE_RUNTIME_SPEC §3)라 내용이 바뀌면 자연히 다시 프리필한다. 지금 코드에는 이를 쓰는 실제 엔진이 없다.
+- **명령 해석기:** `INTERPRETER_SYSTEM_PROMPT`에는 연대 표기가 없어 연장 변형을 만들지 않았다.
+- **실존 지도자 차단:** 연장 구간에서 세션이 `LeaderProfileCatalog.PROFILES`의 이름(한글·로마자 두 형태)에서 현재 `WorldState.leaders`에 있는 지도자와 플레이어 지도자를 뺀 목록을 `AiGameMaster.deniedNames`로 넘긴다. 선행 생성 브리핑 본문(뉴스·평가·배신 경보·위기·선택지·장관 논평·권고 행동)에 이 이름이 나오면 템플릿 브리핑으로 바꾸고(`MissReason.DENIED_NAME`), 모델이 쓴 자유 명령 응답이면 보류 결과로 바꾼다. 비교는 공백·대소문자를 무시한 부분 문자열 일치다.
+- **A3 연동 지점:** `[STATE]`의 지도자는 플레이어 지도자(`SessionState.playerLeaderName`)이고, `[WORLD]`의 `LEADER_CHANGE` 레코드 이름은 `WorldState.leaders`에서 온다. `[DOSSIER]`에는 이름이 없다. A3가 가상 후임자를 `WorldState.leaders`에 넣으면 그 이름이 그대로 프롬프트로 흐르고, 물러난 실존 지도자는 재임 목록에서 빠지므로 자동으로 차단 목록에 들어간다. 이 브랜치(A3 이전)에서는 2009년 지도자가 재임 중이라 허용되고, 그 이전 지도자(부시·노무현 등)만 차단된다.
+- **선행 생성:** A1이 바꾼 중단 조건(`CAMPAIGN` 단계의 T120만)을 확인했다. T121에서 T122 브리핑을 연장 프리픽스로 만들어 내보내는 것을 세션 통합 테스트로 확인했다.
+- **검증:** 전체 테스트 656개 통과. 새 테스트는 다음과 같다. `PromptBudgetTest`(두 단계 매개변수화, 고정 프롬프트 토큰 수), `ExtendedEraPromptTest`(프리픽스·캐시 키 분리, 단계 전환 1회 무효화, T122 선행 생성, 차단 이름 폴백·명령 보류, 전 필드 검사), `ExtendedEraBriefingTest`(T121 선행 생성 히트, 전임 실존 지도자 이름이 든 브리핑의 템플릿 대체, 차단 목록 구성).
+- **남은 한계:** 성만 쓴 표기("부시")나 다른 음역은 잡지 못한다. 가상 이름이 실존 인물과 우연히 같은지는 A3의 이름 풀 검수 몫이다(§7).
 
 ## 6. 테스트
 

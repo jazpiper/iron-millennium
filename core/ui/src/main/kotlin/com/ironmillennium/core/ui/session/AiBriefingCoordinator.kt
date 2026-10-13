@@ -4,6 +4,7 @@ import com.ironmillennium.core.ai.model.AiPersona
 import com.ironmillennium.core.ai.persona.PersonaMetrics
 import com.ironmillennium.core.ai.pregen.Briefing
 import com.ironmillennium.core.ai.pregen.Candidate
+import com.ironmillennium.core.ai.prompt.PromptEra
 import com.ironmillennium.core.ai.prompt.PromptStateSnapshot
 import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.database.model.AiContentKind
@@ -17,6 +18,7 @@ import com.ironmillennium.core.engine.model.UnitRegistry
 import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.engine.world.Visibility
 import com.ironmillennium.core.engine.world.WorldPhaseResult
+import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
 import com.ironmillennium.core.engine.world.state.WorldState
 import com.ironmillennium.core.ui.model.BriefingReportState
 import com.ironmillennium.core.ui.model.SessionPhase
@@ -42,6 +44,17 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         speculatedCandidates = emptyMap()
         resolvedChoiceId = null
         lastAiContent = null
+    }
+
+    /**
+     * Picks the stable prompt prefix for the session phase (the AI side only re-primes on an actual change) and,
+     * in the extended reign, denies catalog leader names no longer in office so a fictional successor is never
+     * narrated as the real person.
+     */
+    fun syncEra(session: SessionState, world: WorldState) {
+        val extended = session.phase == SessionPhase.EXTENDED
+        aiGameMaster.promptEra = if (extended) PromptEra.EXTENDED else PromptEra.CAMPAIGN
+        aiGameMaster.deniedNames = if (extended) deniedLeaderNames(world.leaders.values.toSet(), session.playerLeaderName) else emptySet()
     }
 
     fun adaptPersona(engine: IronMillenniumEngine, defcon: Int, event: HistoricalEvent?, techFocusActive: Boolean): AiPersona {
@@ -222,5 +235,31 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         if (engine.state.isAtWar) return 100.0
         val coercion = engine.history.lastOrNull()?.coercionProbability ?: 0.3
         return (coercion * 100.0).coerceIn(0.0, 100.0)
+    }
+
+    companion object {
+        /**
+         * Both halves of every "한글 (Latin)" catalog leader name, except leaders still in office ([inOffice] holds
+         * world-state leader names) and the player's own leader.
+         */
+        fun deniedLeaderNames(inOffice: Set<String>, playerLeaderName: String): Set<String> {
+            val player = nameForms(playerLeaderName).map(::squash).toSet()
+            return LeaderProfileCatalog.PROFILES.asSequence()
+                .filter { it.name !in inOffice }
+                .map { nameForms(it.name) }
+                .filter { forms -> forms.none { squash(it) in player } }
+                .flatten()
+                .toSet()
+        }
+
+        private fun nameForms(name: String): List<String> {
+            val open = name.indexOf('(')
+            if (open < 0) return listOf(name.trim()).filter { it.isNotEmpty() }
+            return listOf(name.substring(0, open), name.substring(open + 1).substringBefore(')'))
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+        }
+
+        private fun squash(text: String): String = text.filterNot(Char::isWhitespace).lowercase()
     }
 }
