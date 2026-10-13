@@ -38,12 +38,12 @@ class AiWarDeclarationTest {
         replayDbFile.delete()
     }
 
-    /** KOR on seed 42 with RUS in WAR_CRISIS and no deterrent: RUS declares war on the third turn. */
+    /** KOR on seed 42 with CHN in WAR_CRISIS and no deterrent: CHN declares war on the third turn. */
     private fun startRivalCrisis(session: GameSessionController) {
         session.startSession("KOR", gameSeed = 42L)
         val world = session.turnEngine.worldState
         session.turnEngine.worldState = world.copy(
-            relations = world.relations + mapOf((NationId.RUS to NationId.KOR) to -95.0, (NationId.KOR to NationId.RUS) to -95.0)
+            relations = world.relations + mapOf((NationId.CHN to NationId.KOR) to -95.0, (NationId.KOR to NationId.CHN) to -95.0)
         )
         session.engine.state.bonusDeterrence = -100.0
     }
@@ -76,7 +76,7 @@ class AiWarDeclarationTest {
 
         repeat(3) { controller.advanceTurn() }
         val war = requireNotNull(controller.activeWarTarget) { "rival declared no war" }
-        assertEquals("RUS", war.targetNationId)
+        assertEquals("CHN", war.targetNationId)
         assertTrue(controller.warNotice!!.contains("선전포고"))
         assertTrue(controller.briefingState.value.previousTurnAudit.contains("선전포고"))
         // The declaration turn itself is already wartime: DEFCON 1 matches the briefing.
@@ -104,6 +104,6 @@ class AiWarDeclarationTest {
         controller.advanceTurn()
         assertNull(controller.activeWarTarget)
         assertTrue(controller.warNotice!!.contains("휴전"))
-        assertTrue(controller.worldState.getRelation(NationId.RUS, NationId.KOR) >= SimulationConstants.TRUCE_RIVAL_RELATION)
+        assertTrue(controller.worldState.getRelation(NationId.CHN, NationId.KOR) >= SimulationConstants.TRUCE_RIVAL_RELATION)
     }
 }

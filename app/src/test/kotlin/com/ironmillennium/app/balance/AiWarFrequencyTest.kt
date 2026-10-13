@@ -9,14 +9,22 @@ class AiWarFrequencyTest {
 
     @Test
     fun sameSeedGivesTheSameAiWarAndAnotherSeedMayGiveNone() {
-        val first = BalanceRunner.run("BRA", 7L, 1, 120, AutoPlayerMode.AUTO)
-        val again = BalanceRunner.run("BRA", 7L, 1, 120, AutoPlayerMode.AUTO)
+        val first = BalanceRunner.run("KOR", 1L, 1, 120, AutoPlayerMode.AUTO)
+        val again = BalanceRunner.run("KOR", 1L, 1, 120, AutoPlayerMode.AUTO)
         val wars = BalanceMetrics.aiWars(first)
         assertEquals(wars, BalanceMetrics.aiWars(again))
-        assertTrue(wars.isNotEmpty(), "BRA seed 7 is one of the tuned AI-war runs")
+        assertTrue(wars.isNotEmpty(), "KOR seed 1 is one of the tuned AI-war runs")
+        assertTrue(first.rows.filter { it.warEnemy.isNotEmpty() }.all { it.warEnemy == "CHN" }, "KOR's only rival is CHN")
         assertTrue(first.rows.none { it.stability <= 0.0 })
 
-        val calm = BalanceRunner.run("BRA", 42L, 1, 120, AutoPlayerMode.AUTO)
-        assertTrue(BalanceMetrics.aiWars(calm).isEmpty(), "BRA seed 42 sees no coercion, so no war crisis")
+        val calm = BalanceRunner.run("KOR", 42L, 1, 120, AutoPlayerMode.AUTO)
+        assertTrue(BalanceMetrics.aiWars(calm).isEmpty(), "KOR seed 42 sees no coercion, so no war crisis")
+    }
+
+    @Test
+    fun nationWithoutAHistoricalRivalIsNeverAttacked() {
+        // BRA seed 7 went to war with KOR before rivals were limited to historical rivalries.
+        val run = BalanceRunner.run("BRA", 7L, 1, 120, AutoPlayerMode.AUTO)
+        assertTrue(BalanceMetrics.aiWars(run).isEmpty())
     }
 }

@@ -104,6 +104,7 @@
         "unemployment": { "type": "number", "description": "실업률 (%)" },
         "trade_balance": { "type": "number", "description": "월간 무역 수지 (USD 단위)" },
         "trade_exposure": { "type": "number", "minimum": 0.5, "maximum": 1.3, "description": "선택. 세계 경제 충격 배율 = clamp(√(2008 무역 개방도/0.6), 0.5, 1.3), 없으면 1.0 (SIMULATION_FORMULAS.md §2.1)" },
+        "oil_self_sufficiency": { "type": "number", "minimum": 0, "description": "선택. 2000년 원유 생산/소비 비율. 국내 석유 생산 = 이 값 × T1 석유 수요(1 초과면 순수출국), 없으면 0 (SIMULATION_FORMULAS.md §3.1)" },
         "debt_to_gdp": { "type": "number", "description": "GDP 대비 국가 채무 비율 (%)" }
       }
     },

@@ -48,6 +48,8 @@ data class NationDefinition(
     val tradeBalance: Double,
     /** `economy.trade_exposure`: global-shock multiplier from 2008 trade openness (1.0 when absent). */
     val tradeExposure: Double,
+    /** `economy.oil_self_sufficiency`: 2000 crude production / consumption; domestic output = this × T1 oil demand (0 when absent). */
+    val oilSelfSufficiency: Double,
     val armyDivisions: Int,
     val navyFleets: Int,
     val airWings: Int,
