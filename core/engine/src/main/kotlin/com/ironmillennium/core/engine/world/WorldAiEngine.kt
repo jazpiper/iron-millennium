@@ -720,19 +720,24 @@ object WorldAiEngine {
 
     /**
      * The T121 handover applied ahead of the world phase ("continue"), so the first extended briefing already has the
-     * fictional successors. Same terms the world phase would install; [worldState] is returned as is outside the
-     * extended reign or when terms already exist.
+     * fictional successors (the player's included). Same terms the world phase would install; [worldState] is returned
+     * as is outside the extended reign or when terms already exist.
      */
     fun installSuccessors(worldState: WorldState, playerNation: NationId, gameSeed: Long): WorldState {
         if (worldState.turn <= LeaderSuccession.CAMPAIGN_TURNS || worldState.leaderTerms.isNotEmpty()) return worldState
         val outcome = advanceLeaders(worldState, worldState.turn, playerNation, gameSeed)
-        return worldState.copy(leaders = outcome.leaders, leaderTerms = outcome.terms)
+        // The saved T120 digest must not keep the replaced real leaders' names (POLITICS_PLAN §6).
+        val inOffice = outcome.leaders.values.toSet()
+        val digest = worldState.lastDigest?.let { d ->
+            d.copy(records = d.records.map { if (it.leader.isEmpty() || it.leader in inOffice) it else it.copy(leader = "") })
+        }
+        return worldState.copy(leaders = outcome.leaders, leaderTerms = outcome.terms, lastDigest = digest)
     }
 
     /**
      * Carries ruling leaders forward. In the campaign, scheduled successions apply for authoritarian regimes and for
-     * democracies while G_r >= 0.5 (§3.5); below that the incumbent stays. From T121 [LeaderSuccession] rolls
-     * seeded elections with fictional successors.
+     * democracies while G_r >= 0.5 (§3.5); below that the incumbent stays. The player's nation follows the schedule
+     * unconditionally. From T121 [LeaderSuccession] rolls seeded elections with fictional successors.
      */
     private fun advanceLeaders(worldState: WorldState, turn: Int, playerNation: NationId, gameSeed: Long): LeaderSuccession.Outcome {
         if (turn > LeaderSuccession.CAMPAIGN_TURNS) {
@@ -749,7 +754,9 @@ object WorldAiEngine {
         val leaders = NationId.MAJOR_NATIONS.associateWith { nation ->
             val historical = LeaderProfileCatalog.getProfile(nation, turn)
             val incumbent = worldState.leaders[nation] ?: return@associateWith historical.name
-            if (incumbent == historical.name || nation == playerNation) return@associateWith historical.name
+            // The player's leader only changes on the schedule (no election), so a custom starting name holds until then.
+            if (nation == playerNation) return@associateWith LeaderSuccession.scheduledChange(nation, turn)?.successor ?: incumbent
+            if (incumbent == historical.name) return@associateWith historical.name
             val regGravity = worldState.regionalGravity[nation.region] ?: worldState.globalGravity
             if (!historical.isDemocracy || regGravity >= 0.5) historical.name else incumbent
         }

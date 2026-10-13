@@ -9,6 +9,8 @@ import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.world.NationId
+import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
+import com.ironmillennium.core.engine.world.agent.LeaderSuccession
 import com.ironmillennium.core.ui.model.SessionPhase
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -103,23 +105,23 @@ class ExtendedEraBriefingTest {
     }
 
     @Test
-    fun deniedLeaderNamesSkipLeadersInOfficeAndThePlayer() {
+    fun deniedLeaderNamesSkipOnlyLeadersInOffice() {
         val inOffice = setOf("버락 오바마 (Barack Obama)", "후진타오 (Hu Jintao)")
-        val denied = AiBriefingCoordinator.deniedLeaderNames(inOffice, playerLeaderName = "김대중")
+        val denied = AiBriefingCoordinator.deniedLeaderNames(inOffice)
 
         assertTrue("조지 W. 부시" in denied && "George W. Bush" in denied, "both halves of a former leader")
         assertFalse("버락 오바마" in denied || "Barack Obama" in denied, "still in office")
         assertFalse("후진타오" in denied)
-        assertFalse("김대중" in denied || "Kim Dae-jung" in denied, "the player's own leader")
-        assertTrue("노무현" in denied)
+        // POLITICS_PLAN P2: the player's nation is no longer exempt.
+        assertTrue("김대중" in denied && "Kim Dae-jung" in denied && "이명박" in denied)
 
         // A fictional successor (A3) leaves the office holder's real name off the allow-list.
-        val afterSuccession = AiBriefingCoordinator.deniedLeaderNames(setOf("가상 후임자"), playerLeaderName = "김대중")
+        val afterSuccession = AiBriefingCoordinator.deniedLeaderNames(setOf("가상 후임자"))
         assertTrue("버락 오바마" in afterSuccession && "Barack Obama" in afterSuccession)
     }
 
     @Test
-    fun turn121BriefingAlreadyHasFictionalSuccessorsAndDeniesEvery2009NpcLeader() {
+    fun turn121HasFictionalLeadersForEveryNationAndNoHistoricalNameOnScreenOrInTheSave() {
         val ai = AiGameMaster(MockLlmEngine())
         val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
         val controller = GameSessionController(eventRepository = EventRepository(), gameStateRepository = repo, aiGameMaster = ai)
@@ -127,18 +129,38 @@ class ExtendedEraBriefingTest {
         opened += repo
         controller.startSession("KOR", gameSeed = 7L)
         repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
-        val npcAt120 = controller.worldState.leaders.filterKeys { it != NationId.KOR }
+        val at120 = controller.worldState.leaders
+        assertEquals("이명박 (Lee Myung-bak)", at120[NationId.KOR])
         assertTrue(controller.continueCampaign())
         assertEquals(121, controller.engine.state.turn)
 
-        val terms = controller.worldState.leaderTerms
-        assertEquals(npcAt120.keys, terms.keys, "every NPC major is handed over before the T121 briefing")
-        val briefing = controller.briefingState.value.toString()
-        for ((nation, historical) in npcAt120) {
-            assertNotEquals(historical, controller.worldState.leaders.getValue(nation), "$nation")
-            val forms = listOf(historical.substringBefore('(').trim(), historical.substringAfter('(').substringBefore(')').trim())
-            assertTrue(forms.all { it in ai.deniedNames }, "both forms of $historical denied at T121: ${ai.deniedNames}")
-            assertFalse(forms.any { briefing.contains(it) }, "$historical appears in the T121 briefing")
+        val world = controller.worldState
+        assertEquals(NationId.MAJOR_NATIONS.toSet(), world.leaderTerms.keys, "every major, the player's included, is handed over")
+        val playerLeader = world.leaders.getValue(NationId.KOR)
+        assertTrue(playerLeader in LeaderSuccession.RULES.getValue(NationId.KOR).names, playerLeader)
+        assertEquals(playerLeader, controller.sessionState.value.playerLeaderName)
+        assertEquals(playerLeader, controller.dashboardState.value.header.leaderName)
+        assertTrue(world.leaderTerms.getValue(NationId.KOR).nextElectionTurn > 121, "stored for P3's elections")
+
+        val briefing = controller.briefingState.value
+        for (nation in NationId.MAJOR_NATIONS) {
+            assertNotEquals(at120[nation], world.leaders.getValue(nation), "$nation")
+            assertTrue(briefing.worldNews.contains("• ${nation.name} 지도자 교체: ${world.leaders.getValue(nation)}"), briefing.worldNews)
+        }
+        val forms = LeaderProfileCatalog.PROFILES.flatMap { p ->
+            listOf(p.name.substringBefore('(').trim(), p.name.substringAfter('(', "").substringBefore(')').trim()).filter { it.isNotEmpty() }
+        }.toSet()
+        assertTrue(forms.all { it in ai.deniedNames }, "every catalog name is denied at T121: ${forms - ai.deniedNames}")
+
+        val save = requireNotNull(repo.loadSaveGame(0)).saveGame
+        val visible = mapOf(
+            "briefing" to briefing.toString(),
+            "dashboard" to controller.dashboardState.value.toString(),
+            "save" to "${save.playerLeader}\n${save.worldStateJson}"
+        )
+        for ((where, text) in visible) {
+            val leaked = forms.filter { text.contains(it) }
+            assertTrue(leaked.isEmpty(), "historical names $leaked in the T121 $where")
         }
     }
 

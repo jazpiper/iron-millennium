@@ -10,6 +10,8 @@ import com.ironmillennium.core.engine.tech.InitialTechMatrix
 import com.ironmillennium.core.engine.tech.ResearchManager
 import com.ironmillennium.core.engine.tech.TechModifierPipeline
 import com.ironmillennium.core.engine.tech.TechTier
+import com.ironmillennium.core.engine.world.NationId
+import com.ironmillennium.core.engine.world.agent.LeaderSuccession
 import com.ironmillennium.core.engine.world.math.DeterministicRng
 import java.util.Random
 import kotlin.math.*
@@ -569,6 +571,10 @@ class IronMillenniumEngine(
 
         state.opposition = state.opposition * (1.0 - SimulationConstants.OPPOSITION_DECAY_MONTHLY) +
             (if (state.isAtWar) SimulationConstants.OPPOSITION_WAR_INFLOW else 0.0)
+        // POLITICS_PLAN §3.2: a scheduled campaign change of government opens with a one-time honeymoon.
+        val honeymoon = NationId.fromString(state.nationIso)?.let { LeaderSuccession.scheduledChange(it, turn) }
+            ?.let { -min(state.opposition, SimulationConstants.OPPOSITION_HONEYMOON) } ?: 0.0
+        state.opposition += honeymoon
         val oppositionDrag = SimulationConstants.OPPOSITION_STABILITY_COEF * state.opposition
         val stabilitySocial = SimulationConstants.STABILITY_SOCIAL_COEF * socialRatio
         lastStepBreakdown = StepBreakdown(
@@ -586,6 +592,7 @@ class IronMillenniumEngine(
                 "rareShortage" to rareDeficitRatio,
                 "oilStock" to state.stockpiles.getOrDefault("oil", 0.0),
                 "opposition" to state.opposition,
+                "op_honeymoon" to honeymoon,
                 "st_opposition" to -oppositionDrag,
                 "st_social" to stabilitySocial
             ),

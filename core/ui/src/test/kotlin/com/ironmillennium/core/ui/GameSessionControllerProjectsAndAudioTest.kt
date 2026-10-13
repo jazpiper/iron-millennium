@@ -66,7 +66,8 @@ class GameSessionControllerProjectsAndAudioTest {
         val korState = controller.sessionState.value
         assertEquals("KOR", korState.playerNationId)
         assertEquals("대한민국", korState.playerNationName)
-        assertEquals("김대중", korState.playerLeaderName)
+        // The ruling leader comes from WorldState.leaders (POLITICS_PLAN P2), in the catalog's "한글 (Latin)" form.
+        assertEquals("김대중 (Kim Dae-jung)", korState.playerLeaderName)
         assertEquals(570_000_000_000.0, controller.engine.state.gdp)
         assertEquals(105_450_000_000.0, controller.engine.state.debt)
         // BALANCE_PLAN B3: potential starts at the start GDP (was 2.5x, which left capacity damping inert).
@@ -78,7 +79,7 @@ class GameSessionControllerProjectsAndAudioTest {
         val usaState = controller.sessionState.value
         assertEquals("USA", usaState.playerNationId)
         assertEquals("미국", usaState.playerNationName)
-        assertEquals("빌 클린턴", usaState.playerLeaderName)
+        assertEquals("빌 클린턴 (Bill Clinton)", usaState.playerLeaderName)
         assertEquals(10_250_000_000_000.0, controller.engine.state.gdp)
         assertEquals(5_637_500_000_000.0, controller.engine.state.debt)
         assertTrue(controller.engine.state.techTier >= 1)
@@ -89,7 +90,7 @@ class GameSessionControllerProjectsAndAudioTest {
         val jpnState = controller.sessionState.value
         assertEquals("JPN", jpnState.playerNationId)
         assertEquals("일본", jpnState.playerNationName)
-        assertEquals("오부치 게이조", jpnState.playerLeaderName)
+        assertEquals("오부치 게이조 / 모리 요시로 (Obuchi / Mori)", jpnState.playerLeaderName)
         assertEquals(4_880_000_000_000.0, controller.engine.state.gdp)
         assertEquals(6_588_000_000_000.0, controller.engine.state.debt)
 

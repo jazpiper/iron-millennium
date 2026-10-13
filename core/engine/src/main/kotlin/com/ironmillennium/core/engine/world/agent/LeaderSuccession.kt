@@ -44,14 +44,15 @@ data class LeaderTerm(
 data class LeaderChange(val nation: NationId, val previous: String, val successor: String, val cause: String)
 
 /**
- * Leader succession after the 2009 timeline (EXTENDED_RULE_PLAN §3.2): at T121 each NPC major's government is handed to a
- * fictional leader of the same leaning, then elections/successions roll at term end from (gameSeed, nation, turn),
- * stability and mean relations. The player's nation never holds an election (the player stays in office).
+ * Leader succession after the 2009 timeline (EXTENDED_RULE_PLAN §3.2): at T121 each major's government (the player's
+ * included, POLITICS_PLAN §3.2) is handed to a fictional leader of the same leaning, then NPC elections/successions roll at
+ * term end from (gameSeed, nation, turn), stability and mean relations. The player's nation holds no election yet.
  */
 object LeaderSuccession {
 
     const val CAMPAIGN_TURNS = 120
     const val HANDOVER_CAUSE = "대체 역사 개시: 정부 인계"
+    const val SCHEDULED_CAUSE = "역사 일정에 따른 정권 교체"
     private const val SALT_LEADER = 4L
     private const val DEFAULT_STABILITY = 75.0
 
@@ -114,13 +115,13 @@ object LeaderSuccession {
         val nextTerms = terms.toMutableMap()
         val changes = mutableListOf<LeaderChange>()
         for (nation in NationId.MAJOR_NATIONS) {
-            if (nation == playerNation) continue
             val rule = rules[nation] ?: continue
             val incumbent = leaders[nation] ?: LeaderProfileCatalog.getProfile(nation, CAMPAIGN_TURNS).name
             var term = terms[nation] ?: handover(rule, incumbent, turn, gameSeed).also {
                 if (it.name != incumbent) changes += LeaderChange(nation, incumbent, it.name, HANDOVER_CAUSE)
             }
-            if (turn >= term.nextElectionTurn) {
+            // The player's term is stored (nextElectionTurn included) but its elections are POLITICS_PLAN P3.
+            if (nation != playerNation && turn >= term.nextElectionTurn) {
                 val rng = DeterministicRng.fromSeed(gameSeed, SALT_LEADER, turn.toLong(), nation.ordinal.toLong())
                 val (next, cause) = hold(rule, term, turn, rng, stability(nation) ?: DEFAULT_STABILITY, meanRelation(nation), gameSeed)
                 if (cause != null) changes += LeaderChange(nation, term.name, next.name, cause)
@@ -130,6 +131,14 @@ object LeaderSuccession {
             nextLeaders[nation] = term.name
         }
         return Outcome(nextLeaders, nextTerms, changes)
+    }
+
+    /** The campaign leader taking office at [turn] on the historical schedule (KOR: T38, T98); null when nobody does. */
+    fun scheduledChange(nation: NationId, turn: Int): LeaderChange? {
+        if (turn !in 2..CAMPAIGN_TURNS) return null
+        val previous = LeaderProfileCatalog.historicalProfile(nation, turn - 1) ?: return null
+        val next = LeaderProfileCatalog.historicalProfile(nation, turn) ?: return null
+        return if (previous.name == next.name) null else LeaderChange(nation, previous.name, next.name, SCHEDULED_CAUSE)
     }
 
     /** Fictional profile of an extended-reign leader: personality from ideology, goals and regime from the nation's rule. */

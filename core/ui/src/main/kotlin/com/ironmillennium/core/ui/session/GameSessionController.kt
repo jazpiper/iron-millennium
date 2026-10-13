@@ -17,6 +17,7 @@ import com.ironmillennium.core.engine.model.TurnSnapshot
 import com.ironmillennium.core.engine.model.WarTarget
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.project.CanonicalNationalProject
+import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.world.ActionKey
 import com.ironmillennium.core.engine.world.CandidateAction
 import com.ironmillennium.core.engine.world.DecisionSlot
@@ -26,6 +27,8 @@ import com.ironmillennium.core.engine.world.TurnEngine
 import com.ironmillennium.core.engine.world.TurnEngineResult
 import com.ironmillennium.core.engine.world.WorldAiEngine
 import com.ironmillennium.core.engine.world.WorldPhaseResult
+import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
+import com.ironmillennium.core.engine.world.agent.LeaderSuccession
 import com.ironmillennium.core.engine.world.diplomacy.DiplomaticActionCatalog
 import com.ironmillennium.core.engine.world.state.WorldState
 import com.ironmillennium.core.ui.audio.AudioEngineService
@@ -105,6 +108,17 @@ class GameSessionController(
 
     var activeIdeology: String = "민주주의"
         private set
+
+    /** Ruling government's leaning (0 dovish .. 1 hawkish): the extended term's value, else the leader's catalog profile. */
+    val governmentIdeology: Double
+        get() {
+            val nation = turnEngine.playerNation
+            worldState.leaderTerms[nation]?.let { return it.ideology }
+            val name = worldState.leaders[nation]
+            val profile = LeaderProfileCatalog.PROFILES.firstOrNull { it.nation == nation && it.name == name }
+                ?: LeaderProfileCatalog.getProfile(nation, worldState.turn)
+            return LeaderSuccession.ideologyOf(profile.personality)
+        }
 
     /** Outcome of this session's latest autosave commit; null until a turn has been committed. */
     var lastCommitSucceeded: Boolean? = null
@@ -194,14 +208,20 @@ class GameSessionController(
             ?: nationSummary?.name
             ?: NationId.fromString(iso)?.displayName
             ?: "대한민국"
-        val resolvedLeaderName = leaderName.takeIf { !it.isNullOrBlank() }
-            ?: nationDef?.leader?.takeIf { it.isNotBlank() }
-            ?: nationSummary?.leader
-            ?: "김대중"
         activeIdeology = nationDef?.ideology?.takeIf { it.isNotBlank() } ?: nationSummary?.ideology ?: "민주주의"
 
         engine = newEngine
-        turnEngine = newTurnEngine(newEngine, WorldState.initial(newEngine.state.turn), gameSeed)
+        // The player's leader lives in WorldState.leaders (POLITICS_PLAN §4); a custom name replaces the T1 incumbent only.
+        val initialWorld = WorldState.initial(newEngine.state.turn).let { world ->
+            val custom = leaderName?.trim()?.takeIf { it.isNotEmpty() }
+            val nation = NationId.fromString(iso)
+            if (custom == null || nation == null) world else world.copy(leaders = world.leaders + (nation to custom))
+        }
+        turnEngine = newTurnEngine(newEngine, initialWorld, gameSeed)
+        val resolvedLeaderName = seatPlayerLeader()
+            ?: nationDef?.leader?.takeIf { it.isNotBlank() }
+            ?: nationSummary?.leader
+            ?: "김대중"
         identity = NationIdentity.of(iso, resolvedNationName, nationDef)
 
         activePolicy = DefaultPolicy.forEngine(newEngine)
@@ -249,9 +269,13 @@ class GameSessionController(
      */
     fun continueCampaign(): Boolean {
         if (_sessionState.value.phase != SessionPhase.CAMPAIGN_COMPLETE) return false
-        _sessionState.value = _sessionState.value.copy(phase = SessionPhase.EXTENDED, activeView = WarRoomScreenView.BRIEFING)
-        // Successors take office before the T121 briefing, so no 2009 leader is allowed past the deny-list for a turn.
+        // Successors (the player's included) take office before the T121 briefing, so no 2009 leader passes the deny-list.
         turnEngine.worldState = WorldAiEngine.installSuccessors(worldState, turnEngine.playerNation, gameSeed)
+        _sessionState.value = _sessionState.value.copy(
+            phase = SessionPhase.EXTENDED,
+            activeView = WarRoomScreenView.BRIEFING,
+            playerLeaderName = seatPlayerLeader() ?: _sessionState.value.playerLeaderName
+        )
         audio.startAmbient()
         prepareTurn()
         _commandState.value = _commandState.value.copy(lastFeedback = null)
@@ -315,8 +339,9 @@ class GameSessionController(
                     ?: BriefingReportPresenter.defaultWorldNewsForTurn(turn)
             },
             lastWorldPhase = lastWorldPhase,
-            lastActionSummary = lastActionSummary(),
-            sealLabel = identity.sealLabel
+            lastActionSummary = lastActionSummary(turn),
+            sealLabel = identity.sealLabel,
+            handoverNews = handoverNews(turn)
         )
         _crisisState.value = event?.let { CrisisModalPresenter.present(it, state, selectedChoiceId = resolvedChoiceId) }
         _sessionState.value = _sessionState.value.copy(currentTurn = turn, eventFlags = crisis.eventFlags)
@@ -329,7 +354,11 @@ class GameSessionController(
         resolvedChoiceId?.let(briefings::choiceResolved)
     }
 
-    private fun lastActionSummary(): String? {
+    private fun lastActionSummary(turn: Int): String? {
+        val leaderNotice = LeaderSuccession.scheduledChange(turnEngine.playerNation, turn)?.let {
+            "- 정권 교체: ${it.previous} → ${it.successor}. 새 정부 허니문으로 야당 압력이 " +
+                "${SimulationConstants.OPPOSITION_HONEYMOON.toInt()} 줄어듭니다."
+        }
         val lastCmd = _commandState.value.lastFeedback?.let {
             "- 직전 통치 명령: \"${it.rawCommand}\" (${it.dispositionBadge}) 행정 반영 완료."
         }
@@ -337,7 +366,30 @@ class GameSessionController(
             val label = modal.choices.firstOrNull { it.choiceId == modal.selectedChoiceId }?.label ?: modal.selectedChoiceId
             "- 직전 위기 결단: $label 조치 채택 및 현장 집행 착수."
         }
-        return listOfNotNull(warNotice, lastCmd, lastChoice).joinToString("\n").ifBlank { null }
+        return listOfNotNull(leaderNotice, warNotice, lastCmd, lastChoice).joinToString("\n").ifBlank { null }
+    }
+
+    /** T121 world-news lines for the "continue" handover of every major (the player's first), as the old T122 digest showed. */
+    private fun handoverNews(turn: Int): String? {
+        if (_sessionState.value.phase != SessionPhase.EXTENDED || turn != CAMPAIGN_TURNS + 1) return null
+        val player = turnEngine.playerNation
+        val lines = (listOf(player) + NationId.MAJOR_NATIONS.filter { it != player }).mapNotNull { nation ->
+            worldState.leaderTerms[nation]?.takeIf { it.generation == 0 }
+                ?.let { "• ${nation.name} 지도자 교체: ${it.name} (${LeaderSuccession.HANDOVER_CAUSE})" }
+        }
+        return if (lines.isEmpty()) null else "[정부 인계]\n" + lines.joinToString("\n")
+    }
+
+    /**
+     * Seats the player's scheduled campaign successor for the turn about to be played (its briefing announces them) and
+     * returns the ruling leader's name from the world state.
+     */
+    private fun seatPlayerLeader(): String? {
+        val nation = turnEngine.playerNation
+        LeaderSuccession.scheduledChange(nation, worldState.turn)?.let {
+            turnEngine.worldState = worldState.copy(leaders = worldState.leaders + (nation to it.successor))
+        }
+        return worldState.leaders[nation]
     }
 
     /** Signs and acknowledges the monthly confidential briefing dossier. */
@@ -459,7 +511,7 @@ class GameSessionController(
         // 3. Phase change (campaign complete at T120, regime collapse in any phase), decided before the commit
         val turnsCompleted = completedTurn
         val collapsed = wasRegimeCollapsed || engine.state.stability <= 0.0 || snapshot.stability <= 0.0
-        val session = _sessionState.value
+        val session = _sessionState.value.let { it.copy(playerLeaderName = seatPlayerLeader() ?: it.playerLeaderName) }
         val phase = when {
             collapsed -> SessionPhase.ENDED
             session.phase == SessionPhase.CAMPAIGN && completedTurn >= CAMPAIGN_TURNS -> SessionPhase.CAMPAIGN_COMPLETE
@@ -746,7 +798,7 @@ class GameSessionController(
             currentTurn = meta.currentTurn,
             playerNationId = iso,
             playerNationName = meta.playerNationName,
-            playerLeaderName = meta.playerLeader,
+            playerLeaderName = seatPlayerLeader() ?: meta.playerLeader,
             phase = phase,
             // Pre-v4 finished saves have no frozen scorecard; their engine history ends at the final turn.
             finalScorecard = if (phase == SessionPhase.CAMPAIGN) null else extras?.officialScorecard ?: engine.getEndingScorecard(),
