@@ -3,6 +3,7 @@ package com.ironmillennium.core.database
 import com.ironmillennium.core.database.model.NationStateRecord
 import com.ironmillennium.core.database.model.StateSerialization
 import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.model.TacticalDoctrine
@@ -139,7 +140,8 @@ class StateSerializationTest {
             bonusTradeMonthly = 75_000_000.0,
             electronicsShortage = 0.35,
             politicalPowerOffset = -12.5,
-            opposition = 17.25
+            opposition = 17.25,
+            government = Government.MILITARY
         )
         original.forces["CARRIER_STRIKE_GROUP"] = 1
         original.unlockedUnitCodes.add("CARRIER_STRIKE_GROUP")
@@ -155,6 +157,21 @@ class StateSerializationTest {
         // Data-class equality covers every constructor field, so a newly added field that is not persisted fails here.
         assertEquals(original, restored)
         assertEquals(original.politicalPower, restored.politicalPower, 1e-9)
+    }
+
+    @Test
+    fun saveWithoutGovernmentKeepsTheNationDefault() {
+        val record = StateSerialization.serializeSimulationState(
+            slotId = 2, state = NationStateFactory.createSimulationState("CHN"), nationId = "CHN", nationName = "중국",
+            leaderName = "장쩌민", ideology = "일당제", defconLevel = 4
+        )
+        assertEquals(Government.ONE_PARTY, StateSerialization.toSimulationState(record).government)
+        // Restores go into the factory-built state, so a pre-P1 save keeps the nation's starting government.
+        val legacyDomestic = JSONObject(record.domesticJson).apply { remove("government") }.toString()
+        val target = NationStateFactory.createSimulationState("CHN")
+        StateSerialization.deserializeSimulationState(record.copy(domesticJson = legacyDomestic), target)
+        assertEquals(Government.ONE_PARTY, target.government)
+        assertEquals(Government.DEMOCRACY, StateSerialization.toSimulationState(record.copy(domesticJson = legacyDomestic)).government)
     }
 
     @Test

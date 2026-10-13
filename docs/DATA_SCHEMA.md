@@ -62,12 +62,12 @@
     },
     "player_nation": {
       "type": "object",
-      "required": ["id", "name", "leader", "ideology"],
+      "required": ["id", "name", "leader"],
       "properties": {
         "id": { "type": "string", "example": "KOR" },
         "name": { "type": "string", "example": "대한민국" },
         "leader": { "type": "string", "example": "김대중" },
-        "ideology": { "type": "string", "enum": ["민주주의", "권위주의", "공산주의", "군사정권"] }
+        "government": { "type": "string", "enum": ["DEMOCRACY", "AUTHORITARIAN", "ONE_PARTY", "MILITARY"], "default": "DEMOCRACY" }
       }
     },
     "defcon": {
@@ -239,6 +239,15 @@
   }
 }
 ```
+
+**체제 `player_nation.government`** (POLITICS_PLAN P1). 예전 표시용 문자열 `ideology`를 대신한다. 엔진은 `Government` enum으로 읽고(값이 없거나 모르는 값이면 `DEMOCRACY`), 화면·저장 메타데이터에는 한국어 이름(민주주의/권위주의/일당제/군정)을 쓴다. 저장 파일은 `domestic_json.government`에 넣고, 이 키가 없는 예전 저장은 국가 데이터의 시작 체제로 읽는다. `index.json`의 각 국가 항목에도 같은 필드가 있으며 NPC 주요국의 이념 친화도 계산에 쓰인다. 2000년 1월 기준 시작 체제는 다음과 같다.
+
+| 국가 | 체제 | 근거 |
+|---|---|---|
+| KOR·USA·JPN·DEU·GBR·FRA·IND | `DEMOCRACY` | 정기 경쟁 선거와 평화적 정권 교체가 자리 잡은 의회·대통령제 민주국가 |
+| BRA | `DEMOCRACY` | 1985년 민정 이양 뒤 1994·1998년 직선 대선을 치른 민주국가 |
+| CHN | `ONE_PARTY` | 공산당 단일 집권, 지도부는 당내 승계로 교체 |
+| RUS | `AUTHORITARIAN` | 선거는 있으나 1999.12 옐친 사임 뒤 푸틴 대행이 후계로 지명돼 집권, 권력 집중 진행 |
 
 ---
 
@@ -415,7 +424,7 @@ data class PlayerNation(
     @SerialName("id") val id: String,
     @SerialName("name") val name: String,
     @SerialName("leader") val leader: String,
-    @SerialName("ideology") val ideology: String
+    @SerialName("government") val government: String = "DEMOCRACY" // Government enum name
 )
 
 @Serializable
@@ -575,7 +584,7 @@ data class SuggestedAction(
     "id": "KOR",
     "name": "대한민국",
     "leader": "김대중",
-    "ideology": "민주주의"
+    "government": "DEMOCRACY"
   },
   "defcon": 4,
   "tension_index": 28.5,

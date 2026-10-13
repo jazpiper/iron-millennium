@@ -423,6 +423,7 @@ $$\Delta R_{i,j,t} = \Delta R_{ideology} + \Delta R_{trade} - \Delta R_{border} 
 
 1. **일회성 행동 충격** → $\Delta R_{action} = -\sum (\text{당월 행동 충격})$ (부호 규약: 우호 충격은 $\Delta R_{action}$을 음수로 만들어 관계도를 올린다). 충격 이후에는 평균회귀 항에 의해 월 2%씩 평형점으로 되돌아간다.
 2. **조약** → 평형점 $R_{eq}$를 이동시킨다 (영구적 관계 기반). $R_{eq,i,j} = R_{eq,i,j}^{base} + \sum_{\text{활성 조약}} \Delta R_{eq}$, 상한 +80.
+- **이념 친화도** $\Delta R_{ideology}$ (POLITICS_PLAN P1): 플레이어 국가와 각 주요국 쌍에만 붙는 월간 가산항이다. 플레이어 체제 × 상대 주요국의 시작 체제(`data/nations/index.json`의 `government`)로 정한다. 권위주의는 권위주의·일당제와 +0.1, 일당제는 일당제와 +0.1, 군정은 모든 주요국과 −0.1이고 양방향에 같이 더한다. 2% 평균 회귀와 맞물리면 평형 관계도가 ±5 움직인다. 민주국가끼리의 친화도는 2000년 시작 관계도에 이미 반영돼 있으므로 민주주의 플레이어의 항은 0이고, 그래서 민주국가 판의 세계 진행은 P1 전과 같다. NPC끼리의 쌍과 소국에는 적용하지 않는다(`TurnEngine.applyGovernmentAffinity`).
 3. **수확 체감**: 양(+)의 충격은 $\times (1 - \max(0, R_{i,j})/150)$로 감쇄 (§9.3).
 4. **피로도**: 같은 쌍에 같은 행동을 12턴 내 반복하면 충격 ×0.5 (반복마다 누적 곱).
 5. 결과는 `coerceIn(-100, 100)` ([SIMULATION_FORMULAS.md §1.2](SIMULATION_FORMULAS.md)).

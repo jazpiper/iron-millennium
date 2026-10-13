@@ -7,7 +7,7 @@
     "id": "BRA",
     "name": "브라질",
     "leader": "페르난두 엔히키 카르도주",
-    "ideology": "민주주의"
+    "government": "DEMOCRACY"
   },
   "resources": {
     "manpower": 15000,

@@ -7,7 +7,7 @@
     "id": "GBR",
     "name": "영국",
     "leader": "토니 블레어",
-    "ideology": "민주주의"
+    "government": "DEMOCRACY"
   },
   "resources": {
     "manpower": 5000,

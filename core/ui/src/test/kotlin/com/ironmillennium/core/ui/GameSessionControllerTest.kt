@@ -6,8 +6,10 @@ import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.ui.model.WarRoomScreenView
+import com.ironmillennium.core.ui.session.CrisisDirector
 import com.ironmillennium.core.ui.session.DefaultPolicy
 import com.ironmillennium.core.ui.session.GameSessionController
 import org.junit.jupiter.api.Assertions.*
@@ -65,6 +67,23 @@ class GameSessionControllerTest {
             gameStateRepository = gameDb
         )
         controller.startSession("KOR", "대한민국", "김대중")
+    }
+
+    @Test
+    fun `government comes from nation data, raises the power-struggle flag and survives save-load`() {
+        controller.engine.state.stability = 5.0
+        assertFalse(controller.deriveDynamicStateFlags(controller.engine.state, 4).contains(CrisisDirector.POWER_STRUGGLE_FLAG))
+
+        controller.startSession("CHN")
+        assertEquals(Government.ONE_PARTY, controller.government)
+        controller.engine.state.stability = 25.0
+        assertTrue(controller.deriveDynamicStateFlags(controller.engine.state, 4).contains(CrisisDirector.POWER_STRUGGLE_FLAG))
+        assertTrue(controller.saveSession(1, "chn"))
+
+        controller.startSession("KOR")
+        assertEquals(Government.DEMOCRACY, controller.government)
+        assertTrue(controller.loadSession(1))
+        assertEquals(Government.ONE_PARTY, controller.government)
     }
 
     @Test

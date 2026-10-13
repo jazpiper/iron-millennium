@@ -1,5 +1,6 @@
 package com.ironmillennium.core.database.model
 
+import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.tech.ActiveResearchProject
 import com.ironmillennium.core.engine.tech.Discipline
@@ -80,6 +81,7 @@ object StateSerialization {
             put("publicOpinion", state.publicOpinion)
             put("politicalPowerOffset", state.politicalPowerOffset)
             put("opposition", state.opposition)
+            put("government", state.government.name)
             put("riotsCount", state.riotsCount)
             put("corruptionTier", state.corruptionTier)
             put("industrialTier", state.industrialTier)
@@ -217,6 +219,8 @@ object StateSerialization {
             if (domObj.has("publicOpinion")) target.publicOpinion = domObj.getDouble("publicOpinion")
             if (domObj.has("politicalPowerOffset")) target.politicalPowerOffset = domObj.getDouble("politicalPowerOffset")
             if (domObj.has("opposition")) target.opposition = domObj.getDouble("opposition")
+            // Pre-P1 saves have none and keep the target's nation default.
+            Government.parse(domObj.optString("government"))?.let { target.government = it }
             if (domObj.has("riotsCount")) target.riotsCount = domObj.getInt("riotsCount")
             if (domObj.has("corruptionTier")) target.corruptionTier = domObj.getInt("corruptionTier")
             if (domObj.has("industrialTier")) target.industrialTier = domObj.getInt("industrialTier")

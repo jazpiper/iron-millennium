@@ -7,7 +7,7 @@
     "id": "USA",
     "name": "미국",
     "leader": "빌 클린턴",
-    "ideology": "민주주의"
+    "government": "DEMOCRACY"
   },
   "resources": {
     "manpower": 18000,

@@ -241,9 +241,13 @@ data class SimulationState(
     // Political capital gained/spent by decisions, on top of the stability/opinion-derived base
     var politicalPowerOffset: Double = 0.0,
     // Opposition pressure stock: hard choices and war add to it, it decays monthly and drags stability
-    var opposition: Double = 0.0
+    var opposition: Double = 0.0,
+    var government: Government = Government.DEMOCRACY
 ) {
     val politicalPower: Double get() = (stability * 0.8 + publicOpinion * 0.2 + politicalPowerOffset).coerceAtLeast(0.0)
+
+    /** Stability is under the government's power-struggle threshold (POLITICS_PLAN §3.1); the P4 event reads it. */
+    val powerStruggleRisk: Boolean get() = government.powerStruggleBelow?.let { stability < it } ?: false
 }
 
 data class TurnSnapshot(

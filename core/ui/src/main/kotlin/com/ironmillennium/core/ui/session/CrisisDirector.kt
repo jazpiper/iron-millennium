@@ -210,12 +210,15 @@ class CrisisDirector(
         if (state.unemployment >= state.naturalUnemployment + 1.0) dynamic.add("state_unemployment_high")
         if (state.money < state.gdp * 0.02) dynamic.add("state_treasury_low")
         if (state.opposition >= 15.0) dynamic.add("state_opposition_high")
+        // Non-democracy under its power-struggle threshold (POLITICS_PLAN §3.1); no template requires it until P4.
+        if (state.powerStruggleRisk) dynamic.add(POWER_STRUGGLE_FLAG)
         return dynamic
     }
 
     companion object {
         /** Active on every extended-reign turn; templates that fit any situation require only this flag. */
         const val PHASE_EXTENDED_FLAG = "phase_extended"
+        const val POWER_STRUGGLE_FLAG = "state_power_struggle"
         /** Extended-reign monthly crisis odds, the campaign's measured crisis-turn share (~64%); without it every month has one. */
         const val EXTENDED_CRISIS_CHANCE = 0.65
         /** T121-126: the new government's honeymoon has no procedural crises, so the T120 trough can recover first. */

@@ -4,6 +4,7 @@ import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.TurnSnapshot
 import com.ironmillennium.core.engine.model.WarTarget
+import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.world.agent.MajorNationAgent
 import com.ironmillennium.core.engine.world.diplomacy.Treaty
@@ -76,7 +77,7 @@ class TurnEngine(
         val snapshot = playerEngine.step(policy, activeWarTarget, gameSeed)
 
         val (world, declaredWar) = resolveWarCrisis(
-            applyRivalFeedback(applyDomesticFeedback(worldResult.updatedWorldState), snapshot, activeWarTarget),
+            applyRivalFeedback(applyDomesticFeedback(applyGovernmentAffinity(worldResult.updatedWorldState)), snapshot, activeWarTarget),
             snapshot,
             activeWarTarget
         )
@@ -88,6 +89,25 @@ class TurnEngine(
             worldPhaseResult = worldResult,
             declaredWar = declaredWar
         )
+    }
+
+    /**
+     * ΔR_ideology of the relation drift (WORLD_AI_DIPLOMACY_INTEL §5.1): the player's government against each major's
+     * starting government, both directions. DEMOCRACY's term is 0, so a democratic player's world is unchanged.
+     */
+    private fun applyGovernmentAffinity(world: WorldState): WorldState {
+        val own = playerEngine.state.government
+        var relations = world.relations
+        for (other in NationId.MAJOR_NATIONS) {
+            if (other == playerNation) continue
+            val delta = own.affinityWith(NationStateFactory.startingGovernment(other.name))
+            if (delta == 0.0) continue
+            relations = relations + mapOf(
+                (other to playerNation) to (world.getRelation(other, playerNation) + delta).coerceIn(-100.0, 100.0),
+                (playerNation to other) to (world.getRelation(playerNation, other) + delta).coerceIn(-100.0, 100.0)
+            )
+        }
+        return if (relations === world.relations) world else world.copy(relations = relations)
     }
 
     /** Each coercion event sours the rival relation; an armistice lifts the former enemy's relation out of WAR_CRISIS. */

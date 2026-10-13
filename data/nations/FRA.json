@@ -7,7 +7,7 @@
     "id": "FRA",
     "name": "프랑스",
     "leader": "자크 시라크",
-    "ideology": "민주주의"
+    "government": "DEMOCRACY"
   },
   "resources": {
     "manpower": 5800,

@@ -1,6 +1,7 @@
 package com.ironmillennium.core.engine.nation
 
 import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.model.UnitRegistry
 import com.ironmillennium.core.engine.rules.SimulationConstants
@@ -60,7 +61,7 @@ object NationStateFactory {
                                 id = obj.getString("id"),
                                 name = obj.getString("name"),
                                 leader = obj.getString("leader"),
-                                ideology = obj.getString("ideology"),
+                                government = Government.parse(obj.getString("government")) ?: Government.DEMOCRACY,
                                 difficulty = obj.getString("difficulty"),
                                 file = obj.getString("file"),
                                 description = obj.getString("description"),
@@ -79,6 +80,11 @@ object NationStateFactory {
         }
         return getFallbackNationSummaries()
     }
+
+    private val startingGovernments: Map<String, Government> by lazy { listPlayableNations().associate { it.id to it.government } }
+
+    /** Starting government of a playable nation (index.json); NPC majors keep it for the affinity term. */
+    fun startingGovernment(iso: String): Government = startingGovernments[iso.uppercase()] ?: Government.DEMOCRACY
 
     fun loadNationDefinition(nationId: String, customDir: File? = null): NationDefinition {
         val iso = nationId.trim().uppercase()
@@ -137,7 +143,7 @@ object NationStateFactory {
             id = playerNationObj?.getString("id", iso) ?: iso,
             name = playerNationObj?.getString("name", "") ?: "",
             leader = playerNationObj?.getString("leader", "") ?: "",
-            ideology = playerNationObj?.getString("ideology", "") ?: "",
+            government = Government.parse(playerNationObj?.getString("government", "")) ?: Government.DEMOCRACY,
             year = turnObj?.getInt("year", 2000) ?: 2000,
             month = turnObj?.getInt("month", 1) ?: 1,
             manpower = resourcesObj?.getInt("manpower", 5000) ?: 5000,
@@ -309,20 +315,21 @@ object NationStateFactory {
             naturalUnemployment = unemployment,
             // JSON trade_balance is a monthly national trade flow; the treasury captures a fixed share of it
             baseTradeBalanceMonthly = def.tradeBalance * SimulationConstants.BASE_TRADE_JSON_SCALE,
-            tradeExposure = def.tradeExposure
+            tradeExposure = def.tradeExposure,
+            government = def.government
         )
     }
 
     private fun getFallbackNationSummaries(): List<NationSummary> = listOf(
-        NationSummary("KOR", "대한민국", "김대중", "민주주의", "보통", "KOR.json", "외환위기 극복 중, IT/반도체/조선 도약기.", 5.4, 28, 75.0, 85_000_000_000.0),
-        NationSummary("USA", "미국", "빌 클린턴", "민주주의", "매우 쉬움", "USA.json", "냉전 승리 후 초강대국, 닷컴 붐의 정점.", 4.1, 32, 88.0, 350_000_000_000.0),
-        NationSummary("CHN", "중국", "장쩌민", "공산주의", "쉬움", "CHN.json", "개혁개방 가속화 및 WTO 가입 목전.", 8.5, 75, 78.0, 160_000_000_000.0),
-        NationSummary("RUS", "러시아", "블라디미르 푸틴 (대행)", "권위주의", "어려움", "RUS.json", "소련 붕괴 후 모라토리엄 및 체첸 전쟁의 혼란.", 6.4, 45, 58.0, 25_000_000_000.0),
-        NationSummary("JPN", "일본", "오부치 게이조", "민주주의", "보통", "JPN.json", "세계 2위 경제대국이나 잃어버린 10년의 늪.", 1.0, 15, 85.0, 280_000_000_000.0),
-        NationSummary("DEU", "독일", "게르하르트 슈뢰더", "민주주의", "보통", "DEU.json", "통일 후 유럽 경제의 엔진.", 3.0, 18, 82.0, 120_000_000_000.0),
-        NationSummary("GBR", "영국", "토니 블레어", "민주주의", "보통", "GBR.json", "'신노동당 제3의 길', 미국과의 특별한 동맹.", 3.8, 14, 84.0, 110_000_000_000.0),
-        NationSummary("FRA", "프랑스", "자크 시라크", "민주주의", "보통", "FRA.json", "독자적 외교노선(골리즘), 강력한 핵전력.", 3.9, 16, 80.0, 115_000_000_000.0),
-        NationSummary("IND", "인도", "아탈 비하리 바지파이", "민주주의", "어려움", "IND.json", "거대한 인구와 IT 소프트웨어 성장 잠재력.", 6.5, 38, 68.0, 38_000_000_000.0),
-        NationSummary("BRA", "브라질", "페르난두 엔히키 카르도주", "민주주의", "어려움", "BRA.json", "남미 최대 강국, 헤알화 안정화 성공.", 4.3, 12, 70.0, 32_000_000_000.0)
+        NationSummary("KOR", "대한민국", "김대중", Government.DEMOCRACY, "보통", "KOR.json", "외환위기 극복 중, IT/반도체/조선 도약기.", 5.4, 28, 75.0, 85_000_000_000.0),
+        NationSummary("USA", "미국", "빌 클린턴", Government.DEMOCRACY, "매우 쉬움", "USA.json", "냉전 승리 후 초강대국, 닷컴 붐의 정점.", 4.1, 32, 88.0, 350_000_000_000.0),
+        NationSummary("CHN", "중국", "장쩌민", Government.ONE_PARTY, "쉬움", "CHN.json", "개혁개방 가속화 및 WTO 가입 목전.", 8.5, 75, 78.0, 160_000_000_000.0),
+        NationSummary("RUS", "러시아", "블라디미르 푸틴 (대행)", Government.AUTHORITARIAN, "어려움", "RUS.json", "소련 붕괴 후 모라토리엄 및 체첸 전쟁의 혼란.", 6.4, 45, 58.0, 25_000_000_000.0),
+        NationSummary("JPN", "일본", "오부치 게이조", Government.DEMOCRACY, "보통", "JPN.json", "세계 2위 경제대국이나 잃어버린 10년의 늪.", 1.0, 15, 85.0, 280_000_000_000.0),
+        NationSummary("DEU", "독일", "게르하르트 슈뢰더", Government.DEMOCRACY, "보통", "DEU.json", "통일 후 유럽 경제의 엔진.", 3.0, 18, 82.0, 120_000_000_000.0),
+        NationSummary("GBR", "영국", "토니 블레어", Government.DEMOCRACY, "보통", "GBR.json", "'신노동당 제3의 길', 미국과의 특별한 동맹.", 3.8, 14, 84.0, 110_000_000_000.0),
+        NationSummary("FRA", "프랑스", "자크 시라크", Government.DEMOCRACY, "보통", "FRA.json", "독자적 외교노선(골리즘), 강력한 핵전력.", 3.9, 16, 80.0, 115_000_000_000.0),
+        NationSummary("IND", "인도", "아탈 비하리 바지파이", Government.DEMOCRACY, "어려움", "IND.json", "거대한 인구와 IT 소프트웨어 성장 잠재력.", 6.5, 38, 68.0, 38_000_000_000.0),
+        NationSummary("BRA", "브라질", "페르난두 엔히키 카르도주", Government.DEMOCRACY, "어려움", "BRA.json", "남미 최대 강국, 헤알화 안정화 성공.", 4.3, 12, 70.0, 32_000_000_000.0)
     )
 }
