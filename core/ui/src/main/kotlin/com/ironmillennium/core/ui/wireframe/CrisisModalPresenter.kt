@@ -9,6 +9,7 @@ import com.ironmillennium.core.ui.model.ModifierDiffChipState
 import com.ironmillennium.core.ui.model.TurnClock
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Presenter that formats crisis events into high-tension visual modal states.
@@ -95,7 +96,8 @@ object CrisisModalPresenter {
     private fun buildDiffChips(modifiers: Map<String, Any>): List<ModifierDiffChipState> {
         val chips = mutableListOf<ModifierDiffChipState>()
 
-        val stabDelta = (modifiers["stability_delta"] as? Number)?.toInt() ?: 0
+        // Difficulty-scaled deltas are fractional; chips show them rounded.
+        val stabDelta = (modifiers["stability_delta"] as? Number)?.toDouble()?.roundToInt() ?: 0
         if (stabDelta != 0) {
             chips.add(
                 ModifierDiffChipState(
@@ -133,7 +135,7 @@ object CrisisModalPresenter {
             )
         }
 
-        val opDelta = (modifiers["opinion_delta"] as? Number)?.toInt() ?: 0
+        val opDelta = (modifiers["opinion_delta"] as? Number)?.toDouble()?.roundToInt() ?: 0
         if (opDelta != 0) {
             chips.add(
                 ModifierDiffChipState(
@@ -146,7 +148,7 @@ object CrisisModalPresenter {
         }
 
         // Opposition pressure is a cost: a rise is shown as negative.
-        val oppDelta = (modifiers["opposition_delta"] as? Number)?.toInt() ?: 0
+        val oppDelta = (modifiers["opposition_delta"] as? Number)?.toDouble()?.roundToInt() ?: 0
         if (oppDelta != 0) {
             chips.add(
                 ModifierDiffChipState(

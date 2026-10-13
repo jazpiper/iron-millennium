@@ -14,7 +14,8 @@ import kotlin.math.*
 
 class IronMillenniumEngine(
     val state: SimulationState = SimulationState(),
-    val research: ResearchManager = ResearchManager(initialCompletedTechs = initialTechsFor(state.nationIso))
+    val research: ResearchManager = ResearchManager(initialCompletedTechs = initialTechsFor(state.nationIso)),
+    val difficulty: Difficulty = Difficulty.NORMAL
 ) {
     val initialGdp: Double = state.gdp
     val initialMoney: Double = state.money
@@ -92,7 +93,7 @@ class IronMillenniumEngine(
         val openingMonthlyGdp = state.gdp / 12.0
         var tradeBalance = state.baseTradeBalanceMonthly + state.bonusTradeMonthly
         // Global shocks (GDP drag and trade loss) hit open economies harder; oil shocks act through imports instead.
-        val exposure = state.tradeExposure
+        val exposure = state.tradeExposure * difficulty.shockMul
 
         // Act 1 Shocks
         if (turn in 6..14) {

@@ -10,6 +10,7 @@ import com.ironmillennium.core.database.model.TurnHistoryRecord
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.model.TurnSnapshot
@@ -100,7 +101,7 @@ class GameSessionController(
         private set
 
     internal val projects = NationalProjectManager()
-    internal val crisis = CrisisDirector(eventRepository)
+    internal val crisis = CrisisDirector(eventRepository) { this.engine.difficulty }
     private val covert = CovertOpsManager()
     private val research = ResearchCoordinator()
     private val briefings = AiBriefingCoordinator(aiGameMaster, ENGINE_MODE)
@@ -166,10 +167,11 @@ class GameSessionController(
         nationId: String = "KOR",
         nationName: String? = null,
         leaderName: String? = null,
-        gameSeed: Long = Random.nextLong()
+        gameSeed: Long = Random.nextLong(),
+        difficulty: Difficulty = Difficulty.NORMAL
     ) {
         val iso = nationId.trim().uppercase()
-        val newEngine = IronMillenniumEngine(NationStateFactory.createSimulationState(iso))
+        val newEngine = IronMillenniumEngine(NationStateFactory.createSimulationState(iso), difficulty = difficulty)
         val nationDef = NationIdentity.loadDefinition(iso)
         val nationSummary = NationStateFactory.listPlayableNations().firstOrNull { it.id.equals(iso, ignoreCase = true) }
 
@@ -786,7 +788,8 @@ class GameSessionController(
                 pendingOrders = pendingOrders,
                 worldFeedback = lastWorldPhase?.playerFeedbackMessages,
                 unOutcomes = lastWorldPhase?.unResolutionOutcomes.orEmpty(),
-                warNotice = warNotice
+                warNotice = warNotice,
+                difficulty = engine.difficulty
             ),
             cabinet = if (identity.persistCabinet) identity.ministers.values else null
         )
@@ -826,7 +829,8 @@ class GameSessionController(
             nationId = session.playerNationId,
             nationName = session.playerNationName,
             leaderName = session.playerLeaderName,
-            theaterLabel = identity.theaterLabel
+            theaterLabel = identity.theaterLabel,
+            difficulty = engine.difficulty
         )
         _commandState.value = CommandConsolePresenter.present(
             state = engine.state,

@@ -1,5 +1,6 @@
 package com.ironmillennium.core.ui.terminal
 
+import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.ScorecardResult
 import com.ironmillennium.core.ui.model.*
 import com.ironmillennium.core.ui.session.SaveSlotMetadata
@@ -34,7 +35,8 @@ class AnsiBunkerRenderer(
 
     fun renderCommandConsole(state: CommandConsoleState): String = commandConsole.render(state)
 
-    fun renderScorecard(result: ScorecardResult, turn: Int): String = scorecard.render(result, turn)
+    fun renderScorecard(result: ScorecardResult, turn: Int, difficulty: Difficulty = Difficulty.NORMAL): String =
+        scorecard.render(result, turn, difficulty)
 
     fun renderDiplomacyMatrix(state: DiplomacyMatrixUiState): String = diplomacyMatrix.render(state)
 

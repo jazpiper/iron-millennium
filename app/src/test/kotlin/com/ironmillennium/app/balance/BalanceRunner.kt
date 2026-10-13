@@ -5,6 +5,7 @@ import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.StepBreakdown
 import com.ironmillennium.core.ui.audio.NoOpAudioEngineService
 import com.ironmillennium.core.ui.model.CrisisChoiceState
@@ -63,13 +64,13 @@ data class RunResult(
 /** Plays one headless campaign with the same steps as TurnDriver.playthrough and records turns in [from]..[to]. */
 object BalanceRunner {
 
-    fun run(nation: String, seed: Long, from: Int, to: Int, mode: AutoPlayerMode): RunResult {
+    fun run(nation: String, seed: Long, from: Int, to: Int, mode: AutoPlayerMode, difficulty: Difficulty = Difficulty.NORMAL): RunResult {
         val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
         val controller = GameSessionController(
             IronMillenniumEngine(), EventRepository(), repo, AiGameMaster(UnavailableLlmEngine()), NoOpAudioEngineService()
         )
         try {
-            controller.startSession(nation, null, null, seed)
+            controller.startSession(nation, null, null, seed, difficulty)
             val rows = ArrayList<TurnRow>()
             for (t in 1..to) {
                 if (controller.sessionState.value.isGameOver) break

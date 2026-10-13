@@ -1,5 +1,6 @@
 package com.ironmillennium.app.balance
 
+import com.ironmillennium.core.engine.model.Difficulty
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -9,7 +10,8 @@ data class BalanceConfig(
     val seeds: List<Long>,
     val from: Int,
     val to: Int,
-    val mode: AutoPlayerMode
+    val mode: AutoPlayerMode,
+    val difficulty: Difficulty = Difficulty.NORMAL
 )
 
 /** [pass] is null when the run range does not cover what the metric needs; [info] rows have no target and are not judged. */
@@ -59,7 +61,8 @@ object BalanceMetrics {
 
     fun firstPinnedTurn(run: RunResult): Int? = run.rows.firstOrNull { it.stability >= PINNED_STABILITY }?.turn
 
-    fun evaluate(runs: List<RunResult>, mode: AutoPlayerMode = AutoPlayerMode.AUTO): List<MetricResult> {
+    /** EASY/HARD replace only the collapse and grade targets (BALANCE_PLAN §3 difficulty table); the rest stay NORMAL's. */
+    fun evaluate(runs: List<RunResult>, mode: AutoPlayerMode = AutoPlayerMode.AUTO, difficulty: Difficulty = Difficulty.NORMAL): List<MetricResult> {
         val out = ArrayList<MetricResult>()
         val rows = runs.flatMap { it.rows }
         val nations = runs.map { it.nation }.distinct()
@@ -93,10 +96,14 @@ object BalanceMetrics {
         // Worst-stability mode is a stress test where a deliberately bad player may lose; auto mode must never collapse.
         val collapsed = runs.filter { r -> r.rows.any { it.stability <= 0.0 } }
         val collapseText = "${collapsed.size} of ${runs.size}" + collapsed.joinToString("") { " ${it.nation}/${it.seed}" }
-        out += if (mode == AutoPlayerMode.WORST_STABILITY) {
-            MetricResult("Runs with regime collapse (stability <= 0)", collapseText, "<= 5% of runs", collapsed.size <= 0.05 * runs.size)
-        } else {
-            MetricResult("Runs with regime collapse (stability <= 0)", collapseText, "0", collapsed.isEmpty())
+        val collapseName = "Runs with regime collapse (stability <= 0)"
+        val worstMode = mode == AutoPlayerMode.WORST_STABILITY
+        out += when {
+            difficulty == Difficulty.EASY -> MetricResult(collapseName, collapseText, "0", collapsed.isEmpty())
+            difficulty == Difficulty.HARD && worstMode -> MetricResult(collapseName, collapseText, "-", null, info = true)
+            difficulty == Difficulty.HARD -> MetricResult(collapseName, collapseText, "<= 10% of runs", collapsed.size <= 0.10 * runs.size)
+            worstMode ->MetricResult(collapseName, collapseText, "<= 5% of runs", collapsed.size <= 0.05 * runs.size)
+            else -> MetricResult(collapseName, collapseText, "0", collapsed.isEmpty())
         }
 
         val uOffsets =runs.map { r -> median(r.rows.map { it.unemployment - it.naturalUnemployment }) }
@@ -139,10 +146,28 @@ object BalanceMetrics {
 
         val grades = runs.groupingBy { it.grade }.eachCount()
         fun share(g: String) = pct(grades[g] ?: 0, runs.size)
-        out += MetricResult("Grade S share", "${f1(share("S"))}%", "0%", share("S") == 0.0)
-        out += MetricResult("Grade A share", "${f1(share("A"))}%", "<= 20%", share("A") <= 20.0)
-        out += MetricResult("Grade B share", "${f1(share("B"))}%", "50-70%", share("B") in 50.0..70.0)
-        out += MetricResult("Grade C share", "${f1(share("C"))}%", "10-30%", share("C") in 10.0..30.0)
+        fun info(name: String, g: String) = MetricResult(name, "${f1(share(g))}%", "-", null, info = true)
+        when {
+            difficulty == Difficulty.NORMAL -> {
+                out += MetricResult("Grade S share", "${f1(share("S"))}%", "0%", share("S") == 0.0)
+                out += MetricResult("Grade A share", "${f1(share("A"))}%", "<= 20%", share("A") <= 20.0)
+                out += MetricResult("Grade B share", "${f1(share("B"))}%", "50-70%", share("B") in 50.0..70.0)
+                out += MetricResult("Grade C share", "${f1(share("C"))}%", "10-30%", share("C") in 10.0..30.0)
+            }
+            // Difficulty grade targets describe the default (auto) player; worst-mode grades are shown only.
+            worstMode -> listOf("S", "A", "B", "C", "D").forEach { out += info("Grade $it share", it) }
+            difficulty == Difficulty.EASY -> {
+                out += MetricResult("Grade S share", "${f1(share("S"))}%", "<= 10%", share("S") <= 10.0)
+                out += MetricResult("Grade A share", "${f1(share("A"))}%", "30-50%", share("A") in 30.0..50.0)
+                listOf("B", "C", "D").forEach { out += info("Grade $it share", it) }
+            }
+            else -> {
+                val low = share("C") + share("D")
+                listOf("S", "B").forEach { out += info("Grade $it share", it) }
+                out += MetricResult("Grade A share", "${f1(share("A"))}%", "<= 10%", share("A") <= 10.0)
+                out += MetricResult("Grade C+D share", "${f1(low)}%", ">= 40%", low >= 40.0)
+            }
+        }
 
         for (key in runs.first().subScores.keys) {
             val perNation = nations.map { n -> byNation.getValue(n).map { it.subScores.getValue(key) }.average() }
@@ -157,7 +182,9 @@ object BalanceMetrics {
         sb.appendLine()
         sb.appendLine(
             "Nations: ${config.nations.joinToString(",")} | seeds: ${config.seeds.joinToString(",")} | " +
-                "turns ${config.from}..${config.to} | mode: ${config.mode} | runs: ${runs.size}"
+                "turns ${config.from}..${config.to} | mode: ${config.mode} | runs: ${runs.size}" +
+                // NORMAL keeps the pre-difficulty header so its summary stays byte-identical.
+                if (config.difficulty == Difficulty.NORMAL) "" else " | difficulty: ${config.difficulty}"
         )
         sb.appendLine()
         sb.appendLine("| Metric | Value | Target | Result |")

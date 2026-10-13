@@ -23,7 +23,7 @@ tasks.test {
     systemProperty("ironmillennium.audio", "off")
 }
 
-// Balance measurement (BALANCE_PLAN B0): ./gradlew :app:balanceReport [-Pbalance.nations=KOR,USA -Pbalance.seeds=1,7 -Pbalance.from=1 -Pbalance.to=120 -Pbalance.mode=auto|worstStability]
+// Balance measurement (BALANCE_PLAN B0): ./gradlew :app:balanceReport [-Pbalance.nations=KOR,USA -Pbalance.seeds=1,7 -Pbalance.from=1 -Pbalance.to=120 -Pbalance.mode=auto|worstStability -Pbalance.difficulty=easy|normal|hard]
 tasks.register<Test>("balanceReport") {
     group = "verification"
     description = "Runs the headless balance harness and writes the summary and per-run CSVs to app/build/balance."
@@ -32,7 +32,7 @@ tasks.register<Test>("balanceReport") {
     useJUnitPlatform { includeTags("balance") }
     systemProperty("ironmillennium.audio", "off")
     systemProperty("balance.outDir", layout.buildDirectory.dir("balance").get().asFile.absolutePath)
-    listOf("nations", "seeds", "from", "to", "mode").forEach { key ->
+    listOf("nations", "seeds", "from", "to", "mode", "difficulty").forEach { key ->
         findProperty("balance.$key")?.let { systemProperty("balance.$key", it.toString()) }
     }
     outputs.upToDateWhen { false }

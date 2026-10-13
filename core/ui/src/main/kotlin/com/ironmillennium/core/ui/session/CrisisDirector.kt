@@ -3,6 +3,7 @@ package com.ironmillennium.core.ui.session
 import com.ironmillennium.core.database.model.EventChoice
 import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.database.repository.EventRepository
+import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.ui.model.TurnClock
 import com.ironmillennium.core.ui.wireframe.CrisisModalPresenter
@@ -20,9 +21,13 @@ sealed interface CrisisResolution {
 
 /**
  * Crisis event selection and resolution: owns the campaign's event flags and resolved event ids,
- * and applies choice state modifiers to the live [SimulationState].
+ * and applies choice state modifiers to the live [SimulationState]. Events leave here already scaled by
+ * [difficulty], so the modal, affordability and the applied deltas all see the same numbers.
  */
-class CrisisDirector(private val eventRepository: EventRepository) {
+class CrisisDirector(
+    private val eventRepository: EventRepository,
+    private val difficulty: () -> Difficulty = { Difficulty.NORMAL }
+) {
 
     private val flags = mutableSetOf<String>()
     private val resolved = mutableSetOf<String>()
@@ -47,7 +52,7 @@ class CrisisDirector(private val eventRepository: EventRepository) {
         currentEvent = event
     }
 
-    fun eventById(id: String): HistoricalEvent? = eventRepository.getEventById(id)
+    fun eventById(id: String): HistoricalEvent? = eventRepository.getEventById(id)?.let(::scaled)
 
     fun addFlags(newFlags: Collection<String>): Boolean = flags.addAll(newFlags)
 
@@ -69,8 +74,14 @@ class CrisisDirector(private val eventRepository: EventRepository) {
                     ev.trigger.year != null -> 2
                     else -> 1
                 }
-            }.firstOrNull()
+            }.firstOrNull()?.let(::scaled)
         return currentEvent
+    }
+
+    private fun scaled(event: HistoricalEvent): HistoricalEvent {
+        val d = difficulty()
+        if (d.eventSeverityMul == 1.0) return event
+        return event.copy(choices = event.choices.map { it.copy(stateModifiers = scaleHarmful(it.stateModifiers, d.eventSeverityMul)) })
     }
 
     fun scheduledEvent(turn: Int): HistoricalEvent? {
@@ -138,6 +149,16 @@ class CrisisDirector(private val eventRepository: EventRepository) {
 
     companion object {
         private const val PP_OFFSET_LIMIT = 100.0
+
+        /** Keys whose harmful sign is scaled: falls in stability/opinion/treasury, rises in opposition. */
+        private val HARMFUL_SIGN = mapOf("stability_delta" to -1, "opinion_delta" to -1, "money_delta" to -1, "opposition_delta" to 1)
+
+        /** Multiplies only the harmful side of each listed delta by [mul]; gains and other keys pass through. */
+        fun scaleHarmful(modifiers: Map<String, Any>, mul: Double): Map<String, Any> = modifiers.mapValues { (key, value) ->
+            val sign = HARMFUL_SIGN[key]
+            val v = (value as? Number)?.toDouble()
+            if (sign == null || v == null || v * sign <= 0.0) value else v * mul
+        }
 
         fun anyAffordable(event: HistoricalEvent, state: SimulationState): Boolean =
             event.choices.any { CrisisModalPresenter.isAffordable(it.stateModifiers, state) }

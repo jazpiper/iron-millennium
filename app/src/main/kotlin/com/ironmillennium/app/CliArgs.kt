@@ -1,5 +1,7 @@
 package com.ironmillennium.app
 
+import com.ironmillennium.core.engine.model.Difficulty
+
 /** Validated command-line options. [turns] or [playthrough] selects the headless run. */
 data class CliArgs(
     val nation: String = "KOR",
@@ -9,7 +11,9 @@ data class CliArgs(
     val dbPath: String? = null,
     val resume: Boolean = false,
     val mockLlm: Boolean = false,
-    val help: Boolean = false
+    val help: Boolean = false,
+    /** Applies to a new campaign only; a resumed save keeps the difficulty it was started with. */
+    val difficulty: Difficulty = Difficulty.NORMAL
 ) {
     val headless: Boolean get() = playthrough || turns != null
 
@@ -53,6 +57,12 @@ data class CliArgs(
                             return ParseResult.Error("--turns 값은 1..$MAX_TURNS 정수여야 합니다: '${arg.removePrefix("--turns=")}'")
                         }
                         result.copy(turns = n)
+                    }
+                    arg.startsWith("--difficulty=") -> {
+                        val text = arg.removePrefix("--difficulty=")
+                        val difficulty = Difficulty.parse(text)
+                            ?: return ParseResult.Error("--difficulty 값은 easy, normal, hard 중 하나여야 합니다: '$text'")
+                        result.copy(difficulty = difficulty)
                     }
                     arg.startsWith("--db=") -> {
                         val path = arg.removePrefix("--db=").trim()

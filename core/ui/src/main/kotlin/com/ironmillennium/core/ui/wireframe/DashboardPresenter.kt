@@ -1,5 +1,6 @@
 package com.ironmillennium.core.ui.wireframe
 
+import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.rules.SimulationFormulas
 import com.ironmillennium.core.ui.model.*
@@ -41,7 +42,8 @@ object DashboardPresenter {
         nationId: String = "KOR",
         nationName: String = "대한민국",
         leaderName: String = "김대중",
-        theaterLabel: String = "동아시아"
+        theaterLabel: String = "동아시아",
+        difficulty: Difficulty = Difficulty.NORMAL
     ): DashboardUiState {
         val (year, month) = TurnClock.yearMonth(state.turn)
         val dateFormatted = TurnClock.dotted(state.turn)
@@ -65,7 +67,8 @@ object DashboardPresenter {
             nationId = nationId,
             nationName = nationName,
             leaderName = leaderName,
-            theaterLabel = theaterLabel
+            theaterLabel = theaterLabel,
+            difficulty = difficulty
         )
 
         val resources = listOf(
