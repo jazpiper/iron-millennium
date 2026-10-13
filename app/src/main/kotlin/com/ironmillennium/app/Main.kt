@@ -480,7 +480,7 @@ fun printHelp() {
         dip, diplomacy    - View 10-Nation Global Diplomacy & Treaty Matrix
         intel [target] [t]- Inspect or launch Covert Intelligence Operations (1..5)
         tech              - Browse Advanced Strategic Technology Tree
-        research <id>     - Assign tech node to active research slot
+        research <id>     - Assign tech node to active research slot (2010+: repeat_<mil|it|mat|aero> repeatable)
         crash <on|off>    - Toggle Crash Program research acceleration
         save <1-10> <name>- Save game state to manual slot 1..10
         load <0-13>       - Restore game state from save slot (0: autosave, 11-13: act checkpoints)

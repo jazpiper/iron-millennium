@@ -1,6 +1,8 @@
 package com.ironmillennium.core.ui.session
 
 import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.tech.Discipline
+import com.ironmillennium.core.engine.tech.RepeatableResearch
 import com.ironmillennium.core.engine.tech.TechCatalog
 import com.ironmillennium.core.ui.model.TechTreeUiState
 import com.ironmillennium.core.ui.wireframe.WorldScreensPresenter
@@ -23,6 +25,9 @@ class ResearchCoordinator {
         val research = engine.research
         val requested = techId.trim()
         if (requested.isEmpty()) return ActionResult(false, "연구 대상 기술 ID가 비어 있습니다.")
+        Discipline.values().firstOrNull {
+            RepeatableResearch.idOf(it).removePrefix("tech_").equals(requested.removePrefix("tech_"), ignoreCase = true)
+        }?.let { return startRepeatable(engine, it) }
         val node = TechCatalog.ALL_NODES.values.firstOrNull {
             it.id.equals(requested, ignoreCase = true) ||
                 it.id.removePrefix("tech_").equals(requested.removePrefix("tech_"), ignoreCase = true)
@@ -39,6 +44,22 @@ class ResearchCoordinator {
             return ActionResult(false, "${node.id} 연구를 시작할 수 없습니다 (시대 제한).")
         }
         return ActionResult(true, "연구 슬롯 배정: ${node.id} (${node.nameKo})")
+    }
+
+    private fun startRepeatable(engine: IronMillenniumEngine, discipline: Discipline): ActionResult {
+        val research = engine.research
+        val turn = engine.state.turn
+        val next = research.nextRepeatableNode(discipline)
+        if (research.activeProjects.containsKey(next.id)) return ActionResult(false, "${next.id} 는 이미 연구 중입니다.")
+        if (!research.isRepeatableUnlocked(discipline, turn)) {
+            return ActionResult(false, "${discipline.code} 연구 반복은 2010년(121턴) 이후, 해당 분야 Tier 4 기술을 모두 완료해야 열립니다.")
+        }
+        val maxSlots = research.getMaxSlots(turn, 1)
+        if (research.activeProjects.size >= maxSlots) return ActionResult(false, "연구 슬롯이 모두 사용 중입니다 ($maxSlots/$maxSlots).")
+        if (!research.startResearch(next.id, turn, 1, isAccelerated = crashProgramActive)) {
+            return ActionResult(false, "${next.id} 연구를 시작할 수 없습니다.")
+        }
+        return ActionResult(true, "연구 슬롯 배정: ${next.id} (${next.nameKo})")
     }
 
     fun setCrashProgram(engine: IronMillenniumEngine, active: Boolean) {

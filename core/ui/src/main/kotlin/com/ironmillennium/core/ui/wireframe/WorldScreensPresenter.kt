@@ -1,5 +1,6 @@
 package com.ironmillennium.core.ui.wireframe
 
+import com.ironmillennium.core.engine.tech.Discipline
 import com.ironmillennium.core.engine.tech.ResearchManager
 import com.ironmillennium.core.engine.tech.TechCatalog
 import com.ironmillennium.core.engine.world.NationId
@@ -118,7 +119,7 @@ object WorldScreensPresenter {
         isCrashProgramActive: Boolean
     ): TechTreeUiState {
         val activeProjectsDisplay = research.activeProjects.values.map { p ->
-            val node = TechCatalog.ALL_NODES[p.techId]
+            val node = research.projectNode(p.techId)
             ActiveResearchDisplayItem(
                 techId = p.techId,
                 techNameKo = node?.nameKo ?: p.techId,
@@ -157,7 +158,20 @@ object WorldScreensPresenter {
             activeProjects = activeProjectsDisplay,
             nodesByDiscipline = nodesByDisc,
             totalResearchedCount = research.completedTechs.size,
-            totalNodeCount = TechCatalog.ALL_NODES.size
+            totalNodeCount = TechCatalog.ALL_NODES.size,
+            repeatables = Discipline.values()
+                .filter { research.repeatableLevel(it) > 0 || research.isRepeatableUnlocked(it, turn) }
+                .map { d ->
+                    val next = research.nextRepeatableNode(d)
+                    RepeatableResearchDisplayItem(
+                        techId = next.id,
+                        discipline = d.name,
+                        level = research.repeatableLevel(d),
+                        isInProgress = research.activeProjects.containsKey(next.id),
+                        nextCostMoneyUsd = next.costMoneyUsd,
+                        nextDurationMonths = next.baseDurationMonths
+                    )
+                }
         )
     }
 }

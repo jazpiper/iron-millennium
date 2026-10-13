@@ -2,6 +2,7 @@ package com.ironmillennium.core.database.model
 
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.tech.ActiveResearchProject
+import com.ironmillennium.core.engine.tech.Discipline
 import com.ironmillennium.core.engine.tech.ResearchManager
 import com.ironmillennium.core.engine.tech.TechTree
 import org.json.JSONArray
@@ -268,6 +269,11 @@ object StateSerialization {
         return JSONObject()
             .put("completed", JSONArray(manager.completedTechs.toList()))
             .put("active", active)
+            .apply {
+                if (manager.repeatableLevels.isNotEmpty()) {
+                    put("repeatLevels", JSONObject(manager.repeatableLevels.mapKeys { it.key.name }))
+                }
+            }
             .toString()
     }
 
@@ -288,7 +294,10 @@ object StateSerialization {
                     consecutiveAcceleratedMonths = p.optInt("consecutiveAcceleratedMonths", 0)
                 )
             }
-            ResearchManager.restore(completed, active, tree)
+            // Saves from before repeatable research (A5) carry no levels: every track starts at 0.
+            val levelsObj = obj.optJSONObject("repeatLevels")
+            val levels = Discipline.values().associateWith { levelsObj?.optInt(it.name, 0) ?: 0 }
+            ResearchManager.restore(completed, active, tree, levels)
         }.getOrNull()
     }
 

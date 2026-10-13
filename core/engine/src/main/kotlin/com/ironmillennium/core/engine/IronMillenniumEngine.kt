@@ -8,6 +8,7 @@ import com.ironmillennium.core.engine.tech.AutoResearchPolicy
 import com.ironmillennium.core.engine.tech.InitialTechMatrix
 import com.ironmillennium.core.engine.tech.ResearchManager
 import com.ironmillennium.core.engine.tech.TechModifierPipeline
+import com.ironmillennium.core.engine.tech.TechTier
 import com.ironmillennium.core.engine.world.math.DeterministicRng
 import java.util.Random
 import kotlin.math.*
@@ -298,9 +299,20 @@ class IronMillenniumEngine(
         // Step C2: Technology Research (DAG, slots, crash programs)
         // ----------------------------------------------------------------------
         val gdpRank = estimateGlobalGdpRank()
-        // Keeps the legacy rule that tech only advances under a >=15% R&D budget share.
-        if (research.activeProjects.isEmpty() && policy.rdShare >= AutoResearchPolicy.MIN_RD_SHARE) {
-            AutoResearchPolicy.pickNext(research, turn)?.let { research.startResearch(it.id, turn, gdpRank) }
+        // Keeps the legacy rule that tech only advances under a >=15% R&D budget share, one project at a time in the campaign;
+        // the extended era fills every free slot, and repeatables must fit this month's estimated R&D budget line.
+        if (policy.rdShare >= AutoResearchPolicy.MIN_RD_SHARE) {
+            val extended = turn > TechTier.TIER_4.turnsRange.last
+            val autoSlots = if (extended) research.getMaxSlots(turn, gdpRank) else 1
+            val rdBudget = if (extended) {
+                SimulationFormulas.calculateTaxRevenue(monthlyGdp, state.taxRate, state.stability, state.corruptionTier).first * policy.rdShare
+            } else {
+                Double.POSITIVE_INFINITY
+            }
+            while (research.activeProjects.size < autoSlots) {
+                val next = AutoResearchPolicy.pickNext(research, turn, rdBudget) ?: break
+                if (!research.startResearch(next.id, turn, gdpRank)) break
+            }
         }
         val researchTick = research.tickMonth(
             turn = turn,
