@@ -70,7 +70,7 @@ class DirectiveLimitSessionTest {
     }
 
     @Test
-    fun `the same ministry halves its gains, another ministry starts fresh`() {
+    fun `with an unmapped minister title the selected tab is the category`() {
         val c = controller().apply { startSession("KOR") }
         fun stabilityGain(ministry: String): Double {
             c.selectMinistry(ministry)
@@ -83,6 +83,38 @@ class DirectiveLimitSessionTest {
         assertEquals(2.0, stabilityGain("FINANCE"), 1e-9)
         c.advanceTurn()
         assertEquals(3.0, stabilityGain("DEFENSE"), 1e-9)
+    }
+
+    @Test
+    fun `the interpreted ministry, not the tab, decides the halving`() {
+        // A fresh mock: prompt keys are matched in hash order, so they must not overlap with "[CMD]".
+        val byMinistry = MockLlmEngine().apply {
+            setResponseForPrompt("재정", MAX_EFFECT.replace("국무조정실장", "재정경제부 장관"))
+            setResponseForPrompt("국방", MAX_EFFECT.replace("국무조정실장", "국방부 장관"))
+        }
+        val c = controller(AiGameMaster(byMinistry)).apply { startSession("KOR") }
+        fun stabilityGain(tab: String, text: String): Double {
+            c.selectMinistry(tab)
+            val before = c.engine.state.stability
+            c.submitPlayerCommand(text)
+            return c.engine.state.stability - before
+        }
+        assertEquals(3.0, stabilityGain("FINANCE", "재정 건전화 대책을 즉시 시행하라"), 1e-9)
+        c.advanceTurn()
+        assertEquals(2.0, stabilityGain("DEFENSE", "재정 건전화 대책을 다시 시행하라"), 1e-9, "switching tabs does not reset the halving")
+        c.advanceTurn()
+        assertEquals(3.0, stabilityGain("FINANCE", "국방 태세 점검을 지시하라"), 1e-9, "a different interpreted ministry starts fresh")
+    }
+
+    @Test
+    fun `minister titles map to the five ministries, unknown titles fall back`() {
+        assertEquals("FINANCE", CommandDirector.ministryOf("재정경제부 장관"))
+        assertEquals("SCIENCE_TECH", CommandDirector.ministryOf("정보통신부 장관"))
+        assertEquals("INTEL", CommandDirector.ministryOf("국가정보원장"))
+        assertEquals("FOREIGN", CommandDirector.ministryOf("외교통상부 장관"))
+        assertEquals("DEFENSE", CommandDirector.ministryOf("국방부 장관"))
+        assertEquals(null, CommandDirector.ministryOf("국무조정실장"))
+        assertEquals(null, CommandDirector.ministryOf(""))
     }
 
     @Test

@@ -28,7 +28,10 @@ class CommandDirector(private val aiGameMaster: AiGameMaster, private val projec
     /** Budget, caps and diminishing returns of model-interpreted directives; its window is saved with the session. */
     val limiter = DirectiveLimiter()
 
-    /** Blocks via runBlocking for the model's deadline: call off the UI thread. [category] is the selected ministry. */
+    /**
+     * Blocks via runBlocking for the model's deadline: call off the UI thread. The limiter category is the ministry the
+     * model's minister title names, so switching tabs cannot dodge diminishing returns; [category] (selected tab) is the fallback.
+     */
     fun execute(commandText: String, state: SimulationState, nationId: String, category: String): DirectiveOutcome {
         val context = CommandContext(techTier = state.techTier, nationId = nationId)
         val modelInterpreted = RealismFilter.screen(commandText, context.techTier, context.nationId) is FilterVerdict.NeedsInterpretation
@@ -36,7 +39,9 @@ class CommandDirector(private val aiGameMaster: AiGameMaster, private val projec
         val interpreted = runBlocking { aiGameMaster.interpretCommand(commandText, context) }
         // Deterministic filter results keep their designed values; only model output passes the limiter.
         val result = if (!modelInterpreted || interpreted.deferred) interpreted else interpreted.copy(
-            immediateModifiers = limiter.admit(interpreted.immediateModifiers, interpreted.disposition, category, state.turn, state.gdp)
+            immediateModifiers = limiter.admit(
+                interpreted.immediateModifiers, interpreted.disposition, ministryOf(interpreted.ministerTitle) ?: category, state.turn, state.gdp
+            )
         )
 
         var feedback = CommandConsolePresenter.feedbackFor(commandText, result, projects.nextCommandProjectId(state.turn))
@@ -62,6 +67,21 @@ class CommandDirector(private val aiGameMaster: AiGameMaster, private val projec
             }
         }
         return DirectiveOutcome(feedback, modelWritten = modelInterpreted && !result.deferred)
+    }
+
+    companion object {
+        /** First match wins: 정보통신·과학 before 정보원, so "정보통신부" is science, not intelligence. */
+        private val MINISTRY_KEYWORDS = listOf(
+            "SCIENCE_TECH" to listOf("과학", "과기", "정보통신", "기술"),
+            "INTEL" to listOf("국가정보원", "국정원", "정보원", "첩보", "안기부"),
+            "DEFENSE" to listOf("국방", "합참", "합동참모", "군사"),
+            "FOREIGN" to listOf("외교", "통상"),
+            "FINANCE" to listOf("재정", "경제", "기획예산", "재무", "금융", "예산", "세제")
+        )
+
+        /** Command-console ministry key named in a minister title; null when the title names none of the five. */
+        fun ministryOf(ministerTitle: String): String? =
+            MINISTRY_KEYWORDS.firstOrNull { (_, words) -> words.any { it in ministerTitle } }?.first
     }
 
     private fun budgetExhausted(commandText: String) = CommandFeedbackState(
