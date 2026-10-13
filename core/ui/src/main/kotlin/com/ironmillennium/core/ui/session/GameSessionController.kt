@@ -255,7 +255,7 @@ class GameSessionController(
             crisis.restoreCurrent(if (resolvedChoiceId == null) event else null)
         } else {
             val triggerFlags = crisis.eventFlags + crisis.deriveDynamicStateFlags(state, defcon) + worldState.flags
-            event = crisis.selectEvent(turn, nationId, triggerFlags)
+            event = crisis.selectEvent(turn, nationId, triggerFlags, gameSeed)
             resolvedChoiceId = null
         }
         crisisTurn = turn

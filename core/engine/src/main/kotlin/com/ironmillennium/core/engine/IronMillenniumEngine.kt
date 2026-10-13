@@ -73,11 +73,14 @@ class IronMillenniumEngine(
         return calculateRawCombatPower() * supplySigmoid(state.supplyLevel)
     }
 
-    /** [pressureSeed]: sessions pass their game seed so coercion dice differ per campaign; engine-only runs keep the fixed seed. */
+    /**
+     * [gameSeed]: sessions pass their game seed so coercion dice, the business cycle and shock magnitudes differ per
+     * campaign; engine-only runs (null) roll coercion on the fixed seed and have no cycle or shock jitter.
+     */
     fun step(
         policy: PolicyControls,
         activeWarTarget: WarTarget? = null,
-        pressureSeed: Long = SimulationConstants.EXTERNAL_PRESSURE_SEED
+        gameSeed: Long? = null
     ): TurnSnapshot {
         val turn = state.turn
         val year = 2000 + (turn - 1) / 12
@@ -93,12 +96,15 @@ class IronMillenniumEngine(
         val openingMonthlyGdp = state.gdp / 12.0
         var tradeBalance = state.baseTradeBalanceMonthly + state.bonusTradeMonthly
         // Global shocks (GDP drag and trade loss) hit open economies harder; oil shocks act through imports instead.
+        // Shock size = trade exposure × difficulty shockMul × per-campaign jitter (scale; the GFC skips the jitter).
         val exposure = state.tradeExposure * difficulty.shockMul
+        fun scale(shockId: Long): Double = if (gameSeed == null) 1.0 else shockScale(gameSeed, shockId)
 
-        // Act 1 Shocks
+        // Act 1 Shocks (dates are historical anchors; each shock's size varies per campaign by shockScale)
         if (turn in 6..14) {
-            crisisShock += 0.002 * exposure
-            tradeBalance -= SimulationConstants.SHOCK_DOTCOM_GDP_FRACTION * exposure * openingMonthlyGdp
+            val dotcom = scale(SHOCK_DOTCOM)
+            crisisShock += 0.002 * exposure * dotcom
+            tradeBalance -= SimulationConstants.SHOCK_DOTCOM_GDP_FRACTION * exposure * dotcom * openingMonthlyGdp
         }
         if (turn == 6 && state.nationIso == "KOR") {
             // Inter-Korean summit
@@ -108,7 +114,7 @@ class IronMillenniumEngine(
         }
         if (turn == 21) {
             oilShockFactor = 0.25
-            crisisShock += 0.003 * exposure
+            crisisShock += 0.003 * exposure * scale(SHOCK_SEPT11)
         }
 
         // Act 2 Shocks
@@ -128,18 +134,21 @@ class IronMillenniumEngine(
         // Act 3 Shocks
         if (turn in 75..85) {
             oilShockFactor = 0.50
-            tradeBalance -= SimulationConstants.SHOCK_COMMODITY_GDP_FRACTION * exposure * openingMonthlyGdp
+            tradeBalance -= SimulationConstants.SHOCK_COMMODITY_GDP_FRACTION * exposure *
+                scale(SHOCK_COMMODITY) * openingMonthlyGdp
         }
         if (turn in 85..95) {
-            crisisShock += 0.002 * exposure
-            tradeBalance -= SimulationConstants.SHOCK_SUBPRIME_GDP_FRACTION * exposure * openingMonthlyGdp
+            val subprime = scale(SHOCK_SUBPRIME)
+            crisisShock += 0.002 * exposure * subprime
+            tradeBalance -= SimulationConstants.SHOCK_SUBPRIME_GDP_FRACTION * exposure * subprime * openingMonthlyGdp
         }
         if (turn == 104) {
             oilShockFactor = max(oilShockFactor, 0.20)
         }
 
         // Act 4 Shocks
-        if (turn in 105..113) {
+        // The GFC keeps its calibrated size: it is the campaign's stability trough, where extra depth means collapse.
+        if (turn in GFC_TURNS) {
             crisisShock += SimulationConstants.SHOCK_GFC_MONTHLY * exposure
             tradeBalance -= SimulationConstants.SHOCK_GFC_GDP_FRACTION * exposure * openingMonthlyGdp
         }
@@ -192,7 +201,7 @@ class IronMillenniumEngine(
         }
 
         // Exactly two draws per turn from a (seed, turn) stream: identical after save/load.
-        val dice = pressureRng(pressureSeed, turn)
+        val dice = pressureRng(gameSeed ?: SimulationConstants.EXTERNAL_PRESSURE_SEED, turn)
         val rollEvent = dice.nextDouble()
         val rollType = dice.nextDouble()
         var coercionEvent = ""
@@ -403,6 +412,8 @@ class IronMillenniumEngine(
         val researchedTechGrowth = techMods.gdpGrowthBonus - startingTechGrowthBonus
         val growthBonusMonthly = (state.bonusGrowthAnnual + researchedTechGrowth + researchTick.crowdingOutDrag) / 12.0
         val techTiersGained = state.techTier - state.startTechTier
+        // The business cycle is a surprise like the shocks (actual growth, not the trend); the synchronized GFC masks it.
+        val cycleMonthly = if (gameSeed == null || turn in GFC_TURNS) 0.0 else businessCycleAnnual(gameSeed, state.nationIso, turn) / 12.0
         val gMonthly = SimulationFormulas.calculateMonthlyGdpGrowth(
             basePotentialAnnual = state.baseGrowth,
             techTiersGained = techTiersGained,
@@ -410,7 +421,7 @@ class IronMillenniumEngine(
             tradeBalanceRatio = tradeRatio,
             currentGdp = state.gdp,
             potentialGdp = state.potentialGdp,
-            crisisShock = crisisShock,
+            crisisShock = crisisShock - cycleMonthly,
             manpower = totalManpower,
             oilDeficitRatio = oilDeficitRatio,
             growthBonusMonthly = growthBonusMonthly
@@ -534,6 +545,7 @@ class IronMillenniumEngine(
                 "po_war" to -warWeariness,
                 "po_shock" to opinionShock,
                 "growthSurprise" to growthSurpriseAnnual * 100.0,
+                "businessCycle" to cycleMonthly * 1200.0,
                 "fiscalPush" to SimulationFormulas.fiscalPush(deficitRatio),
                 "rareShortage" to rareDeficitRatio,
                 "oilStock" to state.stockpiles.getOrDefault("oil", 0.0),
@@ -652,10 +664,44 @@ class IronMillenniumEngine(
         // Outside the world phase's salts (1-3), which fork the same (gameSeed, turn) stream.
         private const val PRESSURE_STREAM_KEY = 0x50524553L
         private const val RESEARCH_STREAM_KEY = 2L
+        private const val CYCLE_STREAM_KEY = 0x4359434CL
+        private const val SHOCK_STREAM_KEY = 0x53484F4BL
+        private const val SHOCK_DOTCOM = 1L
+        private const val SHOCK_SEPT11 = 2L
+        private const val SHOCK_COMMODITY = 3L
+        private const val SHOCK_SUBPRIME = 4L
+        private val GFC_TURNS = 105..113
 
         /** The turn's coercion dice (exactly two draws). */
         fun pressureRng(seed: Long, turn: Int): DeterministicRng =
             DeterministicRng.fromSeed(seed, turn.toLong(), PRESSURE_STREAM_KEY)
+
+        /**
+         * The nation's AR(1) business cycle (annualized growth deviation) at [turn], summed from (seed, turn, nation)
+         * innovations over the last BUSINESS_CYCLE_WINDOW months, so it needs no saved state and survives save/load.
+         */
+        fun businessCycleAnnual(seed: Long, nationIso: String, turn: Int): Double {
+            val phi = SimulationConstants.BUSINESS_CYCLE_PERSISTENCE
+            val innovationSd = SimulationConstants.BUSINESS_CYCLE_SD_ANNUAL * sqrt(1.0 - phi * phi)
+            val nationKey = nationIso.uppercase().hashCode().toLong()
+            var cycle = 0.0
+            var weight = 1.0
+            for (t in turn downTo max(1, turn - SimulationConstants.BUSINESS_CYCLE_WINDOW + 1)) {
+                // Turn last: (seed xor turn) first would make small seeds share innovations (1 xor 2 == 3 xor 0).
+                cycle += weight * innovationSd * gaussian(DeterministicRng.fromSeed(seed, CYCLE_STREAM_KEY, nationKey, t.toLong()))
+                weight *= phi
+            }
+            return cycle
+        }
+
+        /** Per-campaign size multiplier of scheduled shock [shockId], uniform in 1 ± SHOCK_MAGNITUDE_JITTER. */
+        fun shockScale(seed: Long, shockId: Long): Double =
+            1.0 + SimulationConstants.SHOCK_MAGNITUDE_JITTER *
+                (2.0 * DeterministicRng.fromSeed(seed, SHOCK_STREAM_KEY, shockId).nextDouble() - 1.0)
+
+        // Box-Muller; 1 − u keeps the log argument in (0, 1].
+        private fun gaussian(rng: DeterministicRng): Double =
+            sqrt(-2.0 * ln(1.0 - rng.nextDouble())) * cos(2.0 * PI * rng.nextDouble())
 
         fun initialTechsFor(nationIso: String): Set<String> =
             if (InitialTechMatrix.INITIAL_UNLOCKS.containsKey(nationIso.uppercase())) {

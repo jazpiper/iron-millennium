@@ -16,10 +16,10 @@ class DifficultyShockTest {
         targetDoctrine = TacticalDoctrine.MANEUVER, oilImportTarget = 120.0, steelImportTarget = 40.0
     )
 
-    private fun run(difficulty: Difficulty?, turns: Int = 113): List<TurnSnapshot> {
+    private fun run(difficulty: Difficulty?, turns: Int = 113, gameSeed: Long? = null): List<TurnSnapshot> {
         val state = NationStateFactory.createSimulationState("KOR")
         val engine = if (difficulty == null) IronMillenniumEngine(state) else IronMillenniumEngine(state, difficulty = difficulty)
-        return List(turns) { engine.step(policy) }
+        return List(turns) { engine.step(policy, gameSeed = gameSeed) }
     }
 
     @Test
@@ -34,6 +34,16 @@ class DifficultyShockTest {
         val easy = crisisGrowth(Difficulty.EASY)
         val normal = crisisGrowth(Difficulty.NORMAL)
         val hard = crisisGrowth(Difficulty.HARD)
+        assertTrue(hard < normal && normal < easy, "hard $hard, normal $normal, easy $easy")
+    }
+
+    @Test
+    fun `shock multiplier composes with the seeded shock jitter`() {
+        // Dot-com months (6..14) carry the per-campaign jitter; the same seed must still rank hard < normal < easy.
+        fun dotcomGrowth(d: Difficulty) = run(d, turns = 14, gameSeed = 7L).filter { it.turn in 6..14 }.sumOf { it.gdpGrowthMonthly }
+        val easy = dotcomGrowth(Difficulty.EASY)
+        val normal = dotcomGrowth(Difficulty.NORMAL)
+        val hard = dotcomGrowth(Difficulty.HARD)
         assertTrue(hard < normal && normal < easy, "hard $hard, normal $normal, easy $easy")
     }
 

@@ -5,6 +5,7 @@ import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.SimulationState
+import com.ironmillennium.core.engine.world.math.DeterministicRng
 import com.ironmillennium.core.ui.model.TurnClock
 import com.ironmillennium.core.ui.wireframe.CrisisModalPresenter
 import kotlin.math.max
@@ -57,24 +58,29 @@ class CrisisDirector(
     fun addFlags(newFlags: Collection<String>): Boolean = flags.addAll(newFlags)
 
     /**
-     * Picks this turn's crisis among unresolved events whose triggers match [triggerFlags]
-     * (nation-specific first, then scheduled historical, then generic).
+     * Picks this turn's crisis among unresolved events whose triggers match [triggerFlags]: the highest tier wins
+     * (nation-specific, then scheduled historical, then generic), and a (gameSeed, turn) draw picks within the tier.
      */
-    fun selectEvent(turn: Int, nationId: String, triggerFlags: Set<String>): HistoricalEvent? {
+    fun selectEvent(turn: Int, nationId: String, triggerFlags: Set<String>, gameSeed: Long): HistoricalEvent? {
         val (year, month) = TurnClock.yearMonth(turn)
-        currentEvent = eventRepository.getEventsMatchingTriggers(
+        val tiers = eventRepository.getEventsMatchingTriggers(
             year = year,
             month = month,
             nationId = nationId,
             activeFlags = triggerFlags
         ).filter { it.id !in resolved }
-            .sortedByDescending { ev ->
+            .groupBy { ev ->
                 when {
                     ev.trigger.targetCountry?.equals(nationId, ignoreCase = true) == true -> 3
                     ev.trigger.year != null -> 2
                     else -> 1
                 }
-            }.firstOrNull()?.let(::scaled)
+            }
+        // Sorted by id so the draw does not depend on repository iteration order.
+        val candidates = tiers.maxByOrNull { it.key }?.value?.sortedBy { it.id }.orEmpty()
+        currentEvent = candidates.takeIf { it.isNotEmpty() }
+            ?.let { it[DeterministicRng.fromSeed(gameSeed, CRISIS_STREAM_KEY, turn.toLong()).nextInt(it.size)] }
+            ?.let(::scaled)
         return currentEvent
     }
 
@@ -149,6 +155,8 @@ class CrisisDirector(
 
     companion object {
         private const val PP_OFFSET_LIMIT = 100.0
+        // Distinct from the engine's pressure/cycle/shock stream keys on the same game seed.
+        private const val CRISIS_STREAM_KEY = 0x43524953L
 
         /** Keys whose harmful sign is scaled: falls in stability/opinion/treasury, rises in opposition. */
         private val HARMFUL_SIGN = mapOf("stability_delta" to -1, "opinion_delta" to -1, "money_delta" to -1, "opposition_delta" to 1)

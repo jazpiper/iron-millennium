@@ -39,7 +39,7 @@ class CrisisDirectorModifiersTest {
         val repo = EventRepository().apply { loadEvents(listOf(event)) }
         val director = CrisisDirector(repo)
         val state = SimulationState(stability = 60.0, publicOpinion = 50.0, opposition = 4.0)
-        director.selectEvent(turn = 1, nationId = "KOR", triggerFlags = emptySet())
+        director.selectEvent(turn = 1, nationId = "KOR", triggerFlags = emptySet(), gameSeed = 42L)
 
         val result = director.resolve("hard", state)
 
@@ -96,7 +96,7 @@ class CrisisDirectorModifiersTest {
     @Test
     fun `normal difficulty leaves the event untouched`() {
         val repo = EventRepository().apply { loadEvents(listOf(event)) }
-        val selected = CrisisDirector(repo) { Difficulty.NORMAL }.selectEvent(turn = 1, nationId = "KOR", triggerFlags = emptySet())
+        val selected = CrisisDirector(repo) { Difficulty.NORMAL }.selectEvent(turn = 1, nationId = "KOR", triggerFlags = emptySet(), gameSeed = 42L)
         assertEquals(event, selected)
     }
 
@@ -105,7 +105,7 @@ class CrisisDirectorModifiersTest {
         val repo = EventRepository().apply { loadEvents(listOf(event)) }
         val director = CrisisDirector(repo) { Difficulty.HARD }
         val state = SimulationState(stability = 60.0, publicOpinion = 50.0, opposition = 4.0)
-        val selected = requireNotNull(director.selectEvent(turn = 1, nationId = "KOR", triggerFlags = emptySet()))
+        val selected = requireNotNull(director.selectEvent(turn = 1, nationId = "KOR", triggerFlags = emptySet(), gameSeed = 42L))
         val mul = Difficulty.HARD.eventSeverityMul
 
         val chips = CrisisModalPresenter.present(selected, state).choices.first { it.choiceId == "hard" }.diffChips
@@ -128,11 +128,11 @@ class CrisisDirectorModifiersTest {
         val state = SimulationState(money = 120.0)
 
         val hard = CrisisDirector(repo) { Difficulty.HARD }
-        hard.selectEvent(turn = 1, nationId = "KOR", triggerFlags = emptySet())
+        hard.selectEvent(turn = 1, nationId = "KOR", triggerFlags = emptySet(), gameSeed = 42L)
         assertEquals(CrisisResolution.Unaffordable, hard.resolve("pay", state))
 
         val easy = CrisisDirector(repo) { Difficulty.EASY }
-        easy.selectEvent(turn = 1, nationId = "KOR", triggerFlags = emptySet())
+        easy.selectEvent(turn = 1, nationId = "KOR", triggerFlags = emptySet(), gameSeed = 42L)
         assertTrue(easy.resolve("pay", state) is CrisisResolution.Applied)
         assertEquals(120.0 - 100.0 * Difficulty.EASY.eventSeverityMul, state.money, 1e-9)
     }

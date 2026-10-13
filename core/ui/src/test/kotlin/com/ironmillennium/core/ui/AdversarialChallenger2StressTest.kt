@@ -355,7 +355,8 @@ class AdversarialChallenger2StressTest {
                 gameStateRepository = GameStateRepository("jdbc:sqlite::memory:"),
                 audioService = MockAudioEngineService()
             )
-            session.startSession(nationId)
+            // Outcomes vary by game seed (BALANCE_PLAN.md §7 T3); a fixed seed keeps the grade band deterministic.
+            session.startSession(nationId, gameSeed = 42L)
 
             for (turn in 1..120) {
                 session.signBriefing()

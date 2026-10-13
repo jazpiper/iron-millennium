@@ -27,6 +27,9 @@ object BalanceMetrics {
     const val OIL_IMPORT_DEPENDENT_SHARE = 0.5
     /** Months with an oil-shock import cut (IronMillenniumEngine step A). */
     val OIL_SHOCK_TURNS: Set<Int> = setOf(21, 104) + (38..55) + (75..85)
+    const val MIN_SEEDS_FOR_VARIANCE = 3
+    val SEED_SCORE_STDEV_TARGET = 20.0..40.0
+    val OFF_MODAL_GRADE_TARGET = 10.0..30.0
     private val ACT_TARGETS = listOf(1 to (60.0..75.0), 2 to (55.0..72.0), 3 to (50.0..70.0), 4 to (40.0..65.0))
 
     fun actOf(turn: Int): Int = when {
@@ -238,7 +241,46 @@ object BalanceMetrics {
             val perNation = nations.map { n -> byNation.getValue(n).map { it.subScores.getValue(key) }.average() }
             out += MetricResult("Sub-score '$key' stdev across nations", f1(stdev(perNation)), "> 10", stdev(perNation) > 10.0)
         }
+        out += seedVariance(byNation)
         return out
+    }
+
+    /**
+     * T3 seed variance: "same nation, same play, score spread about +-30-60" read as the half-range over ~10 seeds,
+     * which is about 1.5 stdev for normal noise, so the judged per-nation stdev target is 20-40.
+     * "Occasionally one grade apart" is judged as the share of runs off their nation's most common grade; the count of
+     * nations with any differing grade only grows with the seed count, so it is shown but not judged.
+     */
+    private fun seedVariance(byNation: Map<String, List<RunResult>>): List<MetricResult> {
+        val multi = byNation.filterValues { group -> group.map { it.seed }.distinct().size >= MIN_SEEDS_FOR_VARIANCE }
+        if (multi.isEmpty()) {
+            return listOf(
+                MetricResult("Per-nation total-score stdev across seeds (median)", "n/a", fmtRange(SEED_SCORE_STDEV_TARGET), null),
+                MetricResult("Runs off their nation's most common grade", "n/a", fmtRange(OFF_MODAL_GRADE_TARGET) + "%", null)
+            )
+        }
+        val sds = multi.mapValues { (_, group) -> stdev(group.map { it.score }) }
+        val halfRanges = multi.mapValues { (_, group) -> (group.maxOf { it.score } - group.minOf { it.score }) / 2.0 }
+        val medianSd = median(sds.values.toList())
+        val split = multi.filterValues { group -> group.map { it.grade }.distinct().size > 1 }.keys
+        val runCount = multi.values.sumOf { it.size }
+        val offModal = multi.values.sumOf { group -> group.size - group.groupingBy { it.grade }.eachCount().values.max() }
+        val offModalShare = 100.0 * offModal / runCount
+        return listOf(
+            MetricResult(
+                "Per-nation total-score stdev across seeds (median)",
+                "${f1(medianSd)} (min ${f1(sds.values.min())}, max ${f1(sds.values.max())})",
+                fmtRange(SEED_SCORE_STDEV_TARGET), medianSd in SEED_SCORE_STDEV_TARGET
+            ),
+            MetricResult(
+                "Per-nation score half-range (max-min)/2 across seeds (median)", f1(median(halfRanges.values.toList())), "-", null, info = true
+            ),
+            MetricResult(
+                "Runs off their nation's most common grade", "${f1(offModalShare)}% ($offModal of $runCount)",
+                fmtRange(OFF_MODAL_GRADE_TARGET) + "%", offModalShare in OFF_MODAL_GRADE_TARGET
+            ),
+            MetricResult("Nations whose grade differs across seeds", "${split.size} of ${multi.size} ${split.joinToString(",")}", "-", null, info = true)
+        )
     }
 
     fun renderMarkdown(config: BalanceConfig, runs: List<RunResult>, metrics: List<MetricResult>): String {
@@ -261,7 +303,7 @@ object BalanceMetrics {
         sb.appendLine()
         sb.appendLine("## Per nation (medians over seeds)")
         sb.appendLine()
-        sb.appendLine("| Nation | Median stab | Min stab | Pinned turns | First stab >= $PINNED_STABILITY | Median U / natural | Max floor dwell | 2009 growth | Worst year | Coercion | Min DEFCON | Grades | Score | Sub-scores (mean) |")
+        sb.appendLine("| Nation | Median stab | Min stab | Pinned turns | First stab >= $PINNED_STABILITY | Median U / natural | Max floor dwell | 2009 growth | Worst year | Coercion | Min DEFCON | Grades | Score (mean ± sd) | Sub-scores (mean) |")
         sb.appendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
         for ((nation, group) in runs.groupBy { it.nation }) {
             val growth = group.map { annualGrowth(it) }
@@ -279,7 +321,7 @@ object BalanceMetrics {
                     "| ${group.sumOf { r -> r.rows.count { it.coercion.isNotEmpty() } }} " +
                     "| ${group.minOf { r -> r.rows.minOf { it.defcon } }} " +
                     "| ${group.joinToString("") { it.grade }} " +
-                    "| ${f1(group.map { it.score }.average())} " +
+                    "| ${f1(group.map { it.score }.average())} ± ${f1(stdev(group.map { it.score }))} " +
                     "| ${group.first().subScores.keys.joinToString(" / ") { k -> f1(group.map { it.subScores.getValue(k) }.average()) }} |"
             )
         }
