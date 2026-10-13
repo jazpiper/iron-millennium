@@ -108,16 +108,21 @@ object TechModifierPipeline {
 
     /**
      * Integrates tech modifiers and crowding out drag into monthly GDP growth,
-     * maintaining strict invariant [-0.015, 0.008].
+     * maintaining strict invariant [-0.015, 0.008]. Tech bonus and drag are annual rates (÷12), as in the engine.
      */
     fun calculateEffectiveGdpGrowth(
         baseMonthlyGdpGrowth: Double,
         completedTechs: Set<String>,
         crowdingOutDrag: Double = 0.0,
         catalog: Map<String, TechNode> = TechCatalog.ALL_NODES
+    ): Double = calculateEffectiveGdpGrowth(baseMonthlyGdpGrowth, aggregateModifiers(completedTechs, catalog), crowdingOutDrag)
+
+    fun calculateEffectiveGdpGrowth(
+        baseMonthlyGdpGrowth: Double,
+        mods: AggregatedTechModifiers,
+        crowdingOutDrag: Double = 0.0
     ): Double {
-        val mods = aggregateModifiers(completedTechs, catalog)
-        val net = baseMonthlyGdpGrowth + mods.gdpGrowthBonus + crowdingOutDrag
+        val net = baseMonthlyGdpGrowth + (mods.gdpGrowthBonus + crowdingOutDrag) / 12.0
         return net.coerceIn(-0.015, 0.008)
     }
 
@@ -128,10 +133,10 @@ object TechModifierPipeline {
         baseTradeBalance: Double,
         completedTechs: Set<String>,
         catalog: Map<String, TechNode> = TechCatalog.ALL_NODES
-    ): Double {
-        val mods = aggregateModifiers(completedTechs, catalog)
-        return baseTradeBalance + mods.monthlyTradeBalanceBonus
-    }
+    ): Double = calculateEffectiveTradeBalance(baseTradeBalance, aggregateModifiers(completedTechs, catalog))
+
+    fun calculateEffectiveTradeBalance(baseTradeBalance: Double, mods: AggregatedTechModifiers): Double =
+        baseTradeBalance + mods.monthlyTradeBalanceBonus
 
     /**
      * Calculates combat power augmented by combat efficiency bonuses.
@@ -142,8 +147,14 @@ object TechModifierPipeline {
         completedTechs: Set<String>,
         supplyLevel: Double,
         catalog: Map<String, TechNode> = TechCatalog.ALL_NODES
+    ): Double = calculateCombatPowerWithTech(rawPower, techTier, aggregateModifiers(completedTechs, catalog), supplyLevel)
+
+    fun calculateCombatPowerWithTech(
+        rawPower: Double,
+        techTier: Int,
+        mods: AggregatedTechModifiers,
+        supplyLevel: Double
     ): Double {
-        val mods = aggregateModifiers(completedTechs, catalog)
         val techBonus = 1.0 + 0.15 * techTier + mods.combatEfficiencyBonus
         val fSupply = 1.0 / (1.0 + exp(-0.08 * (supplyLevel.coerceIn(0.0, 100.0) - 45.0)))
         return rawPower * techBonus * fSupply
@@ -155,10 +166,9 @@ object TechModifierPipeline {
     fun calculateArmorDefenseMultiplier(
         completedTechs: Set<String>,
         catalog: Map<String, TechNode> = TechCatalog.ALL_NODES
-    ): Double {
-        val mods = aggregateModifiers(completedTechs, catalog)
-        return 1.0 + mods.armorDefenseBonus
-    }
+    ): Double = calculateArmorDefenseMultiplier(aggregateModifiers(completedTechs, catalog))
+
+    fun calculateArmorDefenseMultiplier(mods: AggregatedTechModifiers): Double = 1.0 + mods.armorDefenseBonus
 
     /**
      * Calculates effective combat power for deterrence purposes including standoff weapon bonuses.
@@ -167,10 +177,10 @@ object TechModifierPipeline {
         combatPower: Double,
         completedTechs: Set<String>,
         catalog: Map<String, TechNode> = TechCatalog.ALL_NODES
-    ): Double {
-        val mods = aggregateModifiers(completedTechs, catalog)
-        return combatPower + mods.deterrencePowerBonus
-    }
+    ): Double = calculateEffectiveDeterrencePower(combatPower, aggregateModifiers(completedTechs, catalog))
+
+    fun calculateEffectiveDeterrencePower(combatPower: Double, mods: AggregatedTechModifiers): Double =
+        combatPower + mods.deterrencePowerBonus
 
     /**
      * Evaluates deterrence ratio D_t = (EffectiveCP + Allies * 900 * Relations/100) / RTI.
@@ -182,8 +192,18 @@ object TechModifierPipeline {
         rivalThreat: Double,
         completedTechs: Set<String>,
         catalog: Map<String, TechNode> = TechCatalog.ALL_NODES
+    ): Double = calculateDeterrenceRatio(
+        combatPower, alliesCount, bilateralRelations, rivalThreat, aggregateModifiers(completedTechs, catalog)
+    )
+
+    fun calculateDeterrenceRatio(
+        combatPower: Double,
+        alliesCount: Int,
+        bilateralRelations: Double,
+        rivalThreat: Double,
+        mods: AggregatedTechModifiers
     ): Double {
-        val effectiveCp = calculateEffectiveDeterrencePower(combatPower, completedTechs, catalog)
+        val effectiveCp = calculateEffectiveDeterrencePower(combatPower, mods)
         val alliesBonus = alliesCount * 900.0 * (bilateralRelations.coerceIn(0.0, 100.0) / 100.0)
         return if (rivalThreat <= 0.0) 1.0 else (effectiveCp + alliesBonus) / rivalThreat
     }
@@ -194,8 +214,9 @@ object TechModifierPipeline {
     fun calculateTechScorecardPoints(
         completedTechs: Set<String>,
         catalog: Map<String, TechNode> = TechCatalog.ALL_NODES
-    ): Double {
-        val mods = aggregateModifiers(completedTechs, catalog)
+    ): Double = calculateTechScorecardPoints(aggregateModifiers(completedTechs, catalog))
+
+    fun calculateTechScorecardPoints(mods: AggregatedTechModifiers): Double {
         val raw = 30.0 * mods.highestTier.level + 10.0 * mods.completedCount
         return raw.coerceIn(0.0, 150.0)
     }

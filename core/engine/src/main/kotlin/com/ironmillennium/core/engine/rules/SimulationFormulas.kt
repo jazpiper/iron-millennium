@@ -12,6 +12,34 @@ object SimulationConstants {
     const val COERCION_K = 0.5
     const val COERCION_EXPONENT = 1.5
     const val OVERMATCH_THRESHOLD = 1.5
+    const val SECURITY_DILEMMA_SLOPE = 0.25
+    const val SECURITY_DILEMMA_MAX_DRIFT = 0.5
+
+    // Strategic resources (SIMULATION_FORMULAS.md §3.2)
+    const val STOCKPILE_CAP = 2_000_000.0
+    const val STOCKPILE_DEPRECIATION_MONTHLY = 0.005
+    const val STORAGE_COST_RATE_MONTHLY = 0.005
+    val RESOURCE_UNIT_COST: Map<String, Double> = mapOf(
+        "oil" to 1_200.0,
+        "steel" to 800.0,
+        "rare_earth" to 5_000.0,
+        "electronics" to 3_500.0
+    )
+    const val ELEC_SHORTAGE_AIR_NAVAL_PENALTY = 0.4
+    const val RARE_SHORTAGE_RESEARCH_PENALTY = 0.6
+
+    // UN P5 veto halves the monthly armistice pressure increment (MILITARY_AND_WARFARE.md §4.5)
+    val UN_P5_MEMBERS: Set<String> = setOf("USA", "CHN", "RUS", "GBR", "FRA")
+    const val P5_VETO_APS_MULTIPLIER = 0.5
+
+    // Legacy KOR absolute trade figures re-expressed as fractions of monthly GDP. Denominators are
+    // KOR's monthly GDP over each window in the reference 120-turn run (≈$49B, $70B, $74B, $79B; $63B mid-campaign).
+    const val BASE_TRADE_JSON_SCALE = 0.1 // KOR JSON trade_balance 12e9 -> legacy $1.2B/mo treasury inflow
+    const val SHOCK_DOTCOM_GDP_FRACTION = 0.4e9 / 49.0e9
+    const val SHOCK_COMMODITY_GDP_FRACTION = 0.6e9 / 70.0e9
+    const val SHOCK_SUBPRIME_GDP_FRACTION = 0.4e9 / 74.0e9
+    const val SHOCK_GFC_GDP_FRACTION = 1.2e9 / 79.0e9
+    const val SHOCK_EXTORTION_GDP_FRACTION = 1.5e9 / 63.0e9
 }
 
 object SimulationFormulas {
@@ -52,7 +80,8 @@ object SimulationFormulas {
         potentialGdp: Double,
         crisisShock: Double = 0.0,
         manpower: Int = 0,
-        oilDeficitRatio: Double = 0.0
+        oilDeficitRatio: Double = 0.0,
+        growthBonusMonthly: Double = 0.0
     ): Double {
         val capacityRatio = min(currentGdp / max(potentialGdp, 1.0), 1.5)
         val dampening = max(0.2, 1.0 - 0.5 * max(0.0, capacityRatio - 0.8))
@@ -64,7 +93,8 @@ object SimulationFormulas {
         val manpowerDrain = (0.0015 * (manpower / 100000.0)) / 12.0
         val oilPenalty = 0.012 * oilDeficitRatio
 
-        val netGrowth = baseMonthly + techContrib + stabilityContrib + tradeContrib - crisisShock - manpowerDrain - oilPenalty
+        val netGrowth = baseMonthly + techContrib + stabilityContrib + tradeContrib + growthBonusMonthly -
+            crisisShock - manpowerDrain - oilPenalty
         return max(-0.015, min(0.008, netGrowth))
     }
 
@@ -149,7 +179,8 @@ object SimulationFormulas {
         casualtiesTurn: Int,
         warDurationMonths: Int,
         stability: Double,
-        isAtWar: Boolean
+        isAtWar: Boolean,
+        vetoMultiplier: Double = 1.0
     ): Pair<Double, Double> {
         if (!isAtWar) {
             val newAps = max(0.0, currentAps - 1.5)
@@ -160,7 +191,7 @@ object SimulationFormulas {
         val stabFactor = 0.04 * (100.0 - stability)
         val deltaRaw = casFactor + durFactor + stabFactor
 
-        val deltaAps = min(5.0, max(0.5, deltaRaw))
+        val deltaAps = min(5.0, max(0.5, deltaRaw)) * vetoMultiplier
         val newAps = min(100.0, currentAps + deltaAps)
         return Pair(newAps, deltaAps)
     }
@@ -193,7 +224,10 @@ object SimulationFormulas {
 
     fun calculateSecurityDilemmaDrift(deterrenceRatio: Double): Double {
         return if (deterrenceRatio > SimulationConstants.OVERMATCH_THRESHOLD) {
-            -0.10 * (deterrenceRatio - SimulationConstants.OVERMATCH_THRESHOLD)
+            -min(
+                SimulationConstants.SECURITY_DILEMMA_MAX_DRIFT,
+                SimulationConstants.SECURITY_DILEMMA_SLOPE * (deterrenceRatio - SimulationConstants.OVERMATCH_THRESHOLD)
+            )
         } else {
             0.0
         }

@@ -128,6 +128,14 @@ object UnitRegistry {
             mobility = 1, description = "Theater ballistic missile defense and anti-access umbrella"
         )
     )
+
+    /** Units that require a national project unlock unless already fielded in the starting order of battle. */
+    val PROJECT_GATED_UNITS: Set<String> = setOf("STEALTH_STRIKE_WING", "CARRIER_STRIKE_GROUP")
+
+    fun defaultUnlockedUnits(orderOfBattle: Map<String, Int>): MutableSet<String> =
+        REGISTRY.keys.filterTo(mutableSetOf()) { it !in PROJECT_GATED_UNITS || (orderOfBattle[it] ?: 0) > 0 }
+
+    fun isAirOrNaval(unit: UnitArchetype): Boolean = unit.category == "Air" || unit.category == "Sea"
 }
 
 data class PolicyControls(
@@ -198,8 +206,25 @@ data class SimulationState(
         "steel" to 30.0,
         "rare_earth" to 0.2,
         "electronics" to 25.0
-    )
-)
+    ),
+    val nationIso: String = "KOR",
+    var baseGrowth: Double = 0.045,
+    // Nation's structural unemployment (%); KOR legacy value 3.5. Opinion judges unemployment relative to it.
+    var naturalUnemployment: Double = 3.5,
+    var baseTradeBalanceMonthly: Double = 1_200_000_000.0,
+    // Accumulated national-project rewards (NationalProjectCatalog.applyRewards)
+    var bonusGrowthAnnual: Double = 0.0,
+    var bonusCombatPower: Double = 0.0,
+    var bonusDeterrence: Double = 0.0,
+    var bonusTradeMonthly: Double = 0.0,
+    // Last settled electronics shortage θ; scales air/naval strength until the next settlement
+    var electronicsShortage: Double = 0.0,
+    val unlockedUnitCodes: MutableSet<String> = UnitRegistry.defaultUnlockedUnits(forces),
+    // Political capital gained/spent by decisions, on top of the stability/opinion-derived base
+    var politicalPowerOffset: Double = 0.0
+) {
+    val politicalPower: Double get() = (stability * 0.8 + publicOpinion * 0.2 + politicalPowerOffset).coerceAtLeast(0.0)
+}
 
 data class TurnSnapshot(
     val turn: Int,
@@ -247,5 +272,8 @@ data class ScorecardResult(
 data class WarTarget(
     val enemyCp: Double = 3500.0,
     val enemySupply: Double = 85.0,
-    val forcePeace: Boolean = false
+    val forcePeace: Boolean = false,
+    // MANEUVER default mirrors the default player doctrine (affinity 1.0)
+    val enemyDoctrine: TacticalDoctrine = TacticalDoctrine.MANEUVER,
+    val targetNationId: String? = null
 )

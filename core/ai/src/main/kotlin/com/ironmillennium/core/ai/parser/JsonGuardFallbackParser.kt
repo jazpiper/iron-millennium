@@ -1,5 +1,6 @@
 package com.ironmillennium.core.ai.parser
 
+import com.ironmillennium.core.ai.command.RealismFilter
 import com.ironmillennium.core.ai.model.ActiveCrisis
 import com.ironmillennium.core.ai.model.CommandDisposition
 import com.ironmillennium.core.ai.model.CommandInterpretationResult
@@ -14,12 +15,35 @@ import org.json.JSONObject
 import java.util.regex.Matcher
 import java.util.regex.Pattern
 
+sealed interface ParseOutcome {
+    val report: TurnNarrativeReport
+
+    data class Strict(override val report: TurnNarrativeReport) : ParseOutcome
+
+    /** Regex rescue; [recovered] names the JSON fields actually taken from the model output. */
+    data class Recovered(override val report: TurnNarrativeReport, val recovered: Set<String>) : ParseOutcome
+
+    data class Fallback(override val report: TurnNarrativeReport, val cause: Throwable?) : ParseOutcome
+}
+
+sealed interface CommandParseOutcome {
+    data class Parsed(val result: CommandInterpretationResult) : CommandParseOutcome
+
+    data class Unusable(val cause: String) : CommandParseOutcome
+}
+
 /**
  * Resilient Regex-Based Fallback Recovery Parser for On-Device SLM.
  * Recovers truncated, malformed, or markdown-wrapped JSON outputs from mobile 0.5B-2B models.
  * Conforms to docs/AI_PROMPT_ENGINEERING.md §8.
  */
 object JsonGuardFallbackParser {
+
+    const val FIELD_WORLD_NEWS = "world_news"
+    const val FIELD_PREVIOUS_TURN_EVALUATION = "previous_turn_evaluation"
+    const val FIELD_BETRAYAL_ALERT = "betrayal_alert"
+    const val FIELD_ACTIVE_CRISES = "active_crises"
+    const val FIELD_SUGGESTED_ACTIONS = "suggested_actions"
 
     private val MARKDOWN_CODE_BLOCK_PATTERN = Pattern.compile("```(?:json)?\\s*([\\s\\S]*?)\\s*```")
     private val MARKDOWN_UNCLOSED_PATTERN = Pattern.compile("```(?:json)?\\s*([\\s\\S]*)")
@@ -75,31 +99,48 @@ object JsonGuardFallbackParser {
         )
     }
 
+    /** Deterministic fallback dated to [turn] (turn 1 = 2000-01). */
+    fun createTurnFallbackReport(turn: Int): TurnNarrativeReport {
+        val year = 2000 + (turn - 1).coerceAtLeast(0) / 12
+        val month = (turn - 1).coerceAtLeast(0) % 12 + 1
+        val base = createDefaultFallbackReport(
+            news = "[${year}년 ${month}월 정세] 국제 정세가 긴박하게 전개되는 가운데 각국 정부는 비상 대응 체제를 유지하고 있습니다."
+        )
+        return base.copy(activeCrises = base.activeCrises.map { it.copy(id = "crisis_fallback_t$turn") })
+    }
+
     /**
      * Main TurnNarrativeReport parsing and recovery entry point.
      * 1. Strips markdown fences if present (including unclosed blocks)
      * 2. Attempts strict JSON parsing
      * 3. Falls back to multi-regex field rescue
-     * 4. Safe fallback return if all else fails
+     * 4. Safe fallback return if nothing could be rescued
      */
-    fun parseOrRecover(
+    fun parse(
         rawOutput: String,
         fallbackReport: TurnNarrativeReport = createDefaultFallbackReport()
-    ): TurnNarrativeReport {
+    ): ParseOutcome {
         val sanitized = stripMarkdown(rawOutput).trim()
 
-        try {
-            return parseStrictJson(sanitized)
-        } catch (_: Exception) {
-            // Strict JSON parse failed, proceed to regex rescue pipeline
+        val strictError = try {
+            return ParseOutcome.Strict(parseStrictJson(sanitized))
+        } catch (e: Exception) {
+            e
         }
 
         return try {
-            recoverViaRegex(sanitized, fallbackReport)
-        } catch (_: Exception) {
-            fallbackReport
+            val (report, recovered) = recoverViaRegex(sanitized, fallbackReport)
+            if (recovered.isEmpty()) ParseOutcome.Fallback(fallbackReport, strictError)
+            else ParseOutcome.Recovered(report, recovered)
+        } catch (e: Exception) {
+            ParseOutcome.Fallback(fallbackReport, e)
         }
     }
+
+    fun parseOrRecover(
+        rawOutput: String,
+        fallbackReport: TurnNarrativeReport = createDefaultFallbackReport()
+    ): TurnNarrativeReport = parse(rawOutput, fallbackReport).report
 
     private fun stripMarkdown(input: String): String {
         val matcher = MARKDOWN_CODE_BLOCK_PATTERN.matcher(input)
@@ -225,18 +266,27 @@ object JsonGuardFallbackParser {
         )
     }
 
-    private fun recoverViaRegex(raw: String, fallback: TurnNarrativeReport): TurnNarrativeReport {
+    private fun recoverViaRegex(raw: String, fallback: TurnNarrativeReport): Pair<TurnNarrativeReport, Set<String>> {
+        val recovered = mutableSetOf<String>()
+
         // 1. world_news rescue
         val newsMatcher = WORLD_NEWS_PATTERN.matcher(raw)
-        val worldNews = if (newsMatcher.find()) unescapeJsonString(newsMatcher.group(1)) else fallback.worldNews
+        val worldNews = if (newsMatcher.find()) {
+            recovered += FIELD_WORLD_NEWS
+            unescapeJsonString(newsMatcher.group(1))
+        } else fallback.worldNews
 
         // 2. previous_turn_evaluation rescue
         val evalMatcher = PREV_EVAL_PATTERN.matcher(raw)
-        val prevEval = if (evalMatcher.find()) unescapeJsonString(evalMatcher.group(1)) else fallback.previousTurnEvaluation
+        val prevEval = if (evalMatcher.find()) {
+            recovered += FIELD_PREVIOUS_TURN_EVALUATION
+            unescapeJsonString(evalMatcher.group(1))
+        } else fallback.previousTurnEvaluation
 
         // 3. betrayal_alert rescue
         val betrayalMatcher = BETRAYAL_ALERT_PATTERN.matcher(raw)
         val betrayalAlert = if (betrayalMatcher.find()) {
+            recovered += FIELD_BETRAYAL_ALERT
             val s = unescapeJsonString(betrayalMatcher.group(1))
             if (s.equals("null", ignoreCase = true) || s.isBlank()) null else s
         } else fallback.betrayalAlert
@@ -285,6 +335,7 @@ object JsonGuardFallbackParser {
             }
         }
 
+        if (crises.isNotEmpty()) recovered += FIELD_ACTIVE_CRISES
         val finalCrises = if (crises.isNotEmpty()) crises else fallback.activeCrises
 
         // 5. suggested_actions rescue
@@ -297,15 +348,17 @@ object JsonGuardFallbackParser {
                 suggested.add(SuggestedAction(cat, text))
             }
         }
+        if (suggested.isNotEmpty()) recovered += FIELD_SUGGESTED_ACTIONS
         val finalSuggested = if (suggested.isNotEmpty()) suggested else fallback.suggestedActions
 
-        return TurnNarrativeReport(
+        val report = TurnNarrativeReport(
             worldNews = worldNews,
             previousTurnEvaluation = prevEval,
             betrayalAlert = betrayalAlert,
             activeCrises = finalCrises,
             suggestedActions = finalSuggested
         )
+        return report to recovered
     }
 
     private fun parseModifiersFromRaw(rawMods: String?): StateModifiers? {
@@ -359,11 +412,49 @@ object JsonGuardFallbackParser {
         return text
     }
 
+    /** Upper bound for a converted project's duration (spec §9.3: 5-15 years of R&D). */
+    const val MAX_PROJECT_MONTHS: Int = 180
+
     /**
-     * Parses Command Interpreter output or performs safe fallback recovery.
+     * Parses Command Interpreter output. A missing or unknown disposition is [CommandParseOutcome.Unusable]
+     * (never defaulted to approval); modifiers are clamped to [bounds], rejection costs come from
+     * [RealismFilter.fixedCost], and a project conversion is validated against [currentTechTier].
+     * [strictOnly] skips the regex rescue (for truncated output, where rescued numbers may be cut short).
      */
-    fun parseCommandInterpretation(rawOutput: String): CommandInterpretationResult {
+    fun parseCommand(
+        rawOutput: String,
+        bounds: ModifierBounds = ModifierBounds(),
+        currentTechTier: Int = 1,
+        strictOnly: Boolean = false
+    ): CommandParseOutcome {
         val sanitized = stripMarkdown(rawOutput).trim()
+        val parsed = parseStrictCommand(sanitized) ?: (if (strictOnly) null else recoverCommandViaRegex(sanitized))
+            ?: return CommandParseOutcome.Unusable("no recognizable disposition in model output")
+        val fixedCost = RealismFilter.fixedCost(parsed.disposition)
+        val project = if (fixedCost != null || parsed.disposition == CommandDisposition.COUNTER_EFFECT) null
+        else parsed.projectConversion?.let {
+            validateProject(it, bounds, currentTechTier)
+                ?: return CommandParseOutcome.Unusable("invalid project_conversion: $it")
+        }
+        return CommandParseOutcome.Parsed(
+            parsed.copy(
+                projectConversion = project,
+                immediateModifiers = fixedCost ?: NarrativeReportValidator.clamp(parsed.immediateModifiers, bounds)
+            )
+        )
+    }
+
+    /** Null when the model's numbers are unusable (blank name, duration < 1, cost not > 0); otherwise clamped. */
+    private fun validateProject(p: ProjectConversion, bounds: ModifierBounds, currentTechTier: Int): ProjectConversion? {
+        if (p.projectName.isBlank() || p.durationMonths < 1 || !(p.monthlyCost > 0.0) || p.monthlyCost.isInfinite()) return null
+        return p.copy(
+            durationMonths = p.durationMonths.coerceAtMost(MAX_PROJECT_MONTHS),
+            monthlyCost = p.monthlyCost.coerceAtMost(bounds.money),
+            requiredTechTier = p.requiredTechTier.coerceIn(1, currentTechTier.coerceAtLeast(1) + 1)
+        )
+    }
+
+    private fun parseStrictCommand(sanitized: String): CommandInterpretationResult? {
         try {
             val obj = JSONObject(sanitized)
             val dispStr = obj.getString("disposition")
@@ -372,8 +463,9 @@ object JsonGuardFallbackParser {
             val report = obj.getString("official_report")
 
             var project: ProjectConversion? = null
-            if (obj.has("project_conversion") && !obj.isNull("project_conversion")) {
-                val pObj = obj.getJSONObject("project_conversion")
+            val pObj = obj.optJSONObject("project_conversion")
+            // Schema §9.3 allows {"project_name": null, ...} for "no project".
+            if (pObj != null && !pObj.isNull("project_name")) {
                 project = ProjectConversion(
                     projectName = pObj.getString("project_name"),
                     durationMonths = pObj.getInt("duration_months"),
@@ -394,12 +486,11 @@ object JsonGuardFallbackParser {
 
             return CommandInterpretationResult(disp, title, report, project, imm)
         } catch (_: Exception) {
-            // Regex recovery for CommandInterpretation
-            return recoverCommandViaRegex(sanitized)
+            return null
         }
     }
 
-    private fun recoverCommandViaRegex(raw: String): CommandInterpretationResult {
+    private fun recoverCommandViaRegex(raw: String): CommandInterpretationResult? {
         val dispPattern = Pattern.compile("\"disposition\"\\s*:\\s*\"([^\"]+)\"")
         val titlePattern = Pattern.compile("\"minister_title\"\\s*:\\s*\"((?:\\\\\"|[^\"])*?)(?:\"|$)")
         val reportPattern = Pattern.compile("\"official_report\"\\s*:\\s*\"((?:\\\\\"|[^\"])*?)(?:\"|$)")
@@ -408,12 +499,8 @@ object JsonGuardFallbackParser {
         val titleMatcher = titlePattern.matcher(raw)
         val reportMatcher = reportPattern.matcher(raw)
 
-        val disposition = if (dispMatcher.find()) {
-            val str = dispMatcher.group(1)
-            try { CommandDisposition.valueOf(str) } catch (_: Exception) { CommandDisposition.APPROVED_DIRECT }
-        } else {
-            CommandDisposition.APPROVED_DIRECT
-        }
+        if (!dispMatcher.find()) return null
+        val disposition = CommandDisposition.entries.firstOrNull { it.name == dispMatcher.group(1) } ?: return null
 
         val title = if (titleMatcher.find()) unescapeJsonString(titleMatcher.group(1)) else "관계부처 합동 실무위원회"
         val report = if (reportMatcher.find()) unescapeJsonString(reportMatcher.group(1)) else "명령 처리 결과 보고가 복구되었습니다."
@@ -424,17 +511,17 @@ object JsonGuardFallbackParser {
         if (pNameMatcher.find()) {
             val pName = unescapeJsonString(pNameMatcher.group(1))
             if (pName.isNotBlank() && !pName.equals("null", ignoreCase = true)) {
-                val duration = extractNumber("\"duration_months\"\\s*:\\s*(\\d+)", raw)?.toInt() ?: 60
-                val cost = extractNumber("\"monthly_cost\"\\s*:\\s*([\\d\\.]+)", raw)?.toDouble() ?: 45000000.0
-                val tier = extractNumber("\"required_tech_tier\"\\s*:\\s*(\\d+)", raw)?.toInt() ?: 2
+                val duration = extractNumber("\"duration_months\"\\s*:\\s*(\\d+)", raw)?.toIntOrNull() ?: 60
+                val cost = extractNumber("\"monthly_cost\"\\s*:\\s*([\\d\\.]+)", raw)?.toDoubleOrNull() ?: 45000000.0
+                val tier = extractNumber("\"required_tech_tier\"\\s*:\\s*(\\d+)", raw)?.toIntOrNull() ?: 2
                 project = ProjectConversion(pName, duration, cost, tier)
             }
         }
 
         // Attempt recovery of immediate_modifiers
-        val stab = extractNumber("\"stability_delta\"\\s*:\\s*(-?\\d+)", raw)?.toInt() ?: 0
-        val money = extractNumber("\"money_delta\"\\s*:\\s*(-?[\\d\\.]+)", raw)?.toDouble() ?: 0.0
-        val pp = extractNumber("\"political_power_delta\"\\s*:\\s*(-?\\d+)", raw)?.toInt() ?: 0
+        val stab = extractNumber("\"stability_delta\"\\s*:\\s*(-?\\d+)", raw)?.toIntOrNull() ?: 0
+        val money = extractNumber("\"money_delta\"\\s*:\\s*(-?[\\d\\.]+)", raw)?.toDoubleOrNull() ?: 0.0
+        val pp = extractNumber("\"political_power_delta\"\\s*:\\s*(-?\\d+)", raw)?.toIntOrNull() ?: 0
         val imm = ImmediateModifiers(stab, money, pp)
 
         return CommandInterpretationResult(

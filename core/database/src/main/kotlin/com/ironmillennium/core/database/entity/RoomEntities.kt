@@ -64,7 +64,16 @@ data class SaveGameEntity(
     val updatedAt: Long = System.currentTimeMillis(),
 
     @ColumnInfo(name = "screenshot_path")
-    val screenshotPath: String? = null
+    val screenshotPath: String? = null,
+
+    @ColumnInfo(name = "world_state_json")
+    val worldStateJson: String? = null,
+
+    @ColumnInfo(name = "resolved_event_ids_json")
+    val resolvedEventIdsJson: String? = null,
+
+    @ColumnInfo(name = "session_extras_json")
+    val sessionExtrasJson: String? = null
 )
 
 /**
@@ -257,7 +266,7 @@ data class HistoricalEventEntity(
         )
     ],
     indices = [
-        Index(value = ["slot_id", "turn_number"])
+        Index(value = ["slot_id", "turn_number"], unique = true)
     ]
 )
 data class TurnHistoryEntity(
@@ -302,7 +311,7 @@ data class TurnHistoryEntity(
     val eventFlagsJson: String = "[]",
 
     @ColumnInfo(name = "active_crises_json", defaultValue = "[]")
-    val activeCrisesJson: String? = null,
+    val activeCrisesJson: String = "[]",
 
     @ColumnInfo(name = "custom_player_command")
     val customPlayerCommand: String? = null,

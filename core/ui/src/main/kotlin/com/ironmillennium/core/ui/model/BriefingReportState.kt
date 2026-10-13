@@ -18,5 +18,8 @@ data class BriefingReportState(
     val personaTone: String = "부처 간 이기주의와 현실적 딜레마를 가감 없이 비판하는 시각",
     val isSigned: Boolean = false,
     val streamingCharCount: Int = 0,
-    val isStreamingComplete: Boolean = true
+    val isStreamingComplete: Boolean = true,
+    /** True when world news / evaluation came from the on-device model rather than the template path. */
+    val isAiGenerated: Boolean = false,
+    val sealLabel: String = "대한민국 (KOR)"
 )

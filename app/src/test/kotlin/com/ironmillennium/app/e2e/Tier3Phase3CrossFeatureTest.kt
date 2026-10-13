@@ -4,25 +4,26 @@ import com.ironmillennium.app.*
 import com.ironmillennium.core.ai.model.AiPersona
 import com.ironmillennium.core.ai.persona.PersonaMetrics
 import com.ironmillennium.core.ai.persona.PersonaOrchestrator
-import com.ironmillennium.core.ai.pregen.CandidateDecision
-import com.ironmillennium.core.ai.pregen.MockLlmEngine
-import com.ironmillennium.core.ai.pregen.PreGenTask
-import com.ironmillennium.core.ai.pregen.SpeculativePreGenQueue
-import com.ironmillennium.core.ai.prompt.*
+import com.ironmillennium.core.ai.engine.MockLlmEngine
+import com.ironmillennium.core.ai.engine.PromptParts
+import com.ironmillennium.core.ai.engine.TokenCounter
+import com.ironmillennium.core.ai.pregen.Briefing
+import com.ironmillennium.core.ai.pregen.Candidate
+import com.ironmillennium.core.ai.pregen.MissReason
+import com.ironmillennium.core.ai.prompt.PromptStateSnapshot
+import com.ironmillennium.core.ai.prompt.SystemPromptBuilder
+import com.ironmillennium.core.ai.prompt.WorldDigestMapper
+import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.TacticalDoctrine
-import com.ironmillennium.core.engine.tech.ResearchManager
 import com.ironmillennium.core.engine.world.ActionKey
 import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.engine.world.digest.WorldDigestAssembler
 import com.ironmillennium.core.engine.world.intel.BlowbackSeverity
 import com.ironmillennium.core.engine.world.intel.CovertOpsEngine
-import com.ironmillennium.core.ui.model.ActiveCovertOpItem
 import com.ironmillennium.core.ui.model.WarRoomScreenView
 import com.ironmillennium.core.ui.session.GameSessionController
 import com.ironmillennium.core.ui.terminal.AnsiBunkerRenderer
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -61,28 +62,21 @@ class Tier3Phase3CrossFeatureTest {
         assertEquals(1, digest.records.size, "Intercepted covert op must pass through firewall")
         assertEquals("RUS", digest.records[0].actor)
 
-        // Step 3: Prompt Builder formats the intercepted op with an asterisk mark in [WORLD] block
-        val aiRecord = NpcActionRecord(
-            actor = digest.records[0].actor,
-            action = digest.records[0].actionType,
-            target = digest.records[0].target,
-            visibility = Visibility.INTERCEPTED,
-            magnitude = digest.records[0].magnitude
-        )
-        val aiDigest = WorldDigest(turn = 25, records = listOf(aiRecord))
-        val compactWorld = SystemPromptBuilder.formatWorldDigest(aiDigest)
+        // Step 3: Prompt Builder formats the intercepted op with an asterisk mark in the [WORLD] block
+        val promptWorld = WorldDigestMapper.toPromptWorld(digest)
+        val compactWorld = SystemPromptBuilder.formatWorldBlock(promptWorld.records, TokenCounter.HEURISTIC)
         assertTrue(compactWorld.contains("RUS:TECH_ACQUISITION*>USA"), "Intercepted action must have '*' marker")
 
         val promptSnapshot = PromptStateSnapshot(
             turnNumber = 25,
             nationId = "KOR",
-            leaderName = "김대중",
-            worldDigest = aiDigest
+            leaderName = "김대중"
         )
-        val systemPrompt = SystemPromptBuilder(persona = AiPersona.SATIRICAL_CYNIC).buildSystemPrompt(promptSnapshot)
+        val built = SystemPromptBuilder.build(promptSnapshot, promptWorld, AiPersona.SATIRICAL_CYNIC, TokenCounter.HEURISTIC)
+        val systemPrompt = built.parts.stablePrefix + "\n" + built.parts.dynamicSuffix
         assertTrue(systemPrompt.contains("[WORLD]"), "Prompt must contain [WORLD] section")
         assertTrue(systemPrompt.contains("RUS:TECH_ACQUISITION*>USA"), "Prompt must contain intercepted event")
-        assertTrue(SystemPromptBuilder.estimateTokenCount(systemPrompt) < 400)
+        assertTrue(built.tokens < 400)
     }
 
     // =========================================================================
@@ -90,45 +84,37 @@ class Tier3Phase3CrossFeatureTest {
     // =========================================================================
     @Test
     @DisplayName("X2 — Speculative Pre-Gen Queue -> Decision Modification -> Atomic Turn Invalidation")
-    fun testPreGenTurnInvalidationOnOrderMutation() = runBlocking {
-        val mockEngine = MockLlmEngine(
-            defaultResponse = """{"world_news":"Speculative Branch Prepared.","previous_turn_evaluation":"Audit OK.","active_crises":[],"suggested_actions":[]}"""
-        )
-        val queue = SpeculativePreGenQueue(engine = mockEngine, cacheCapacity = 8)
+    fun testPreGenTurnInvalidationOnOrderMutation() {
+        val gm = AiGameMaster(MockLlmEngine())
         try {
-            val taskKeyA = SpeculativePreGenQueue.formatTurnKey(15, "order_peace")
-            val taskKeyB = SpeculativePreGenQueue.formatTurnKey(15, "order_mobilize")
+            val choiceA = Candidate("order_peace", PromptParts("stable", "Prompt Peace"))
+            val choiceB = Candidate("order_mobilize", PromptParts("stable", "Prompt Mobilize"))
 
-            queue.enqueueSpeculativeGeneration(
-                PreGenTask(
-                    targetTurnKey = taskKeyA,
-                    prompt = "Prompt Peace",
-                    fallbackReport = SpeculativePreGenQueue.createDefaultFallback(15)
-                )
-            )
-            queue.enqueueSpeculativeGeneration(
-                PreGenTask(
-                    targetTurnKey = taskKeyB,
-                    prompt = "Prompt Mobilize",
-                    fallbackReport = SpeculativePreGenQueue.createDefaultFallback(15)
-                )
-            )
+            val enqueued = gm.speculate(turn = 15, candidates = listOf(choiceA, choiceB))
+            assertEquals(listOf("order_peace", "order_mobilize"), enqueued.accepted)
 
-            var attempts = 0
-            while ((!queue.hasReport(taskKeyA) || !queue.hasReport(taskKeyB)) && attempts < 30) {
-                delay(15)
-                attempts++
+            // briefing never blocks: poll until the background worker has cached both branches (bounded by 2 s).
+            val deadline = System.currentTimeMillis() + 2_000L
+            while (
+                (gm.briefing(15, choiceA) !is Briefing.Generated || gm.briefing(15, choiceB) !is Briefing.Generated) &&
+                System.currentTimeMillis() < deadline
+            ) {
+                Thread.sleep(10)
             }
-            assertTrue(queue.hasReport(taskKeyA), "Task A must be cached")
-            assertTrue(queue.hasReport(taskKeyB), "Task B must be cached")
+            assertTrue(gm.briefing(15, choiceA) is Briefing.Generated, "Task A must be cached")
+            assertTrue(gm.briefing(15, choiceB) is Briefing.Generated, "Task B must be cached")
 
-            // Player changes order / policy before ending turn 15 -> triggers invalidateTurn(15)
-            queue.invalidateTurn(15)
+            // Player changes order / policy before ending turn 15 -> the whole speculation round is invalidated
+            gm.preGenQueue.invalidate()
 
-            assertFalse(queue.hasReport(taskKeyA), "Task A must be purged after order mutation")
-            assertFalse(queue.hasReport(taskKeyB), "Task B must be purged after order mutation")
+            val staleA = gm.briefing(15, choiceA)
+            val staleB = gm.briefing(15, choiceB)
+            assertTrue(staleA is Briefing.Fallback, "Task A must be purged after order mutation")
+            assertTrue(staleB is Briefing.Fallback, "Task B must be purged after order mutation")
+            assertEquals(MissReason.STALE, (staleA as Briefing.Fallback).reason)
+            assertEquals(MissReason.STALE, (staleB as Briefing.Fallback).reason)
         } finally {
-            queue.close()
+            gm.close()
         }
     }
 
@@ -142,10 +128,8 @@ class Tier3Phase3CrossFeatureTest {
         controller.startSession("KOR", "대한민국", "김대중")
 
         // 1. Advance to Turn 5 and adjust policies
-        val researchManager = ResearchManager()
-        val activeOps = mutableListOf<ActiveCovertOpItem>()
         for (i in 1..4) {
-            advanceTurnWithSubsystems(controller, researchManager, activeOps)
+            controller.advanceTurn()
         }
         assertEquals(5, controller.engine.state.turn)
 
@@ -165,7 +149,7 @@ class Tier3Phase3CrossFeatureTest {
 
         // 3. Mutate session by advancing 5 more turns and radically changing policies
         for (i in 1..5) {
-            advanceTurnWithSubsystems(controller, researchManager, activeOps)
+            controller.advanceTurn()
         }
         assertEquals(10, controller.engine.state.turn, "Turn must advance to 10")
         controller.updatePolicy(
@@ -196,25 +180,23 @@ class Tier3Phase3CrossFeatureTest {
         val controller = GameSessionController()
         controller.startSession("KOR", "대한민국", "김대중")
         val renderer = AnsiBunkerRenderer(enableAnsiColor = false)
-        val researchManager = ResearchManager()
-        val activeOps = mutableListOf<ActiveCovertOpItem>()
 
         // 1. Save checkpoint via CLI
         assertTrue(handleSaveCommand(controller, "5 PreCrisis-Check"), "CLI save to slot 5 must succeed")
 
         // 2. Toggle crash research via CLI
-        assertTrue(handleCrashCommand("on", researchManager), "CLI crash on must activate crash program")
-        assertFalse(handleCrashCommand("off", researchManager), "CLI crash off must deactivate crash program")
+        assertTrue(handleCrashCommand(controller, "on"), "CLI crash on must activate crash program")
+        assertFalse(handleCrashCommand(controller, "off"), "CLI crash off must deactivate crash program")
 
         // 3. Navigate to Diplomacy View and render
         controller.navigateTo(WarRoomScreenView.DIPLOMACY)
-        val dipView = renderer.renderDiplomacyMatrix(presentDiplomacyState(controller))
+        val dipView = renderer.renderDiplomacyMatrix(controller.diplomacyState())
         assertTrue(dipView.contains("USA") && dipView.contains("ALLIANCE"), "Diplomacy matrix must show USA alliance")
 
         // 4. Launch covert operation via CLI
-        assertTrue(handleIntelCommand(controller, "PRK 1", activeOps), "CLI intel PRK 1 must succeed")
-        assertEquals(1, activeOps.size, "Active covert ops must contain 1 operation")
-        assertEquals("PRK", activeOps[0].targetCountry)
+        assertTrue(handleIntelCommand(controller, "PRK 1"), "CLI intel PRK 1 must succeed")
+        assertEquals(1, controller.activeCovertOps.size, "Active covert ops must contain 1 operation")
+        assertEquals("PRK", controller.activeCovertOps[0].targetCountry)
 
         // 5. Navigate to Save Slots View and render
         controller.navigateTo(WarRoomScreenView.SAVE_SLOTS)

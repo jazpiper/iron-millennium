@@ -34,8 +34,9 @@ class MultiSlotPersistenceTest {
         }
 
         val slots = controller.listSaveSlots()
-        // Slot 0 (autosave created on startSession) + slots 1..10 = 11 slots
-        assertEquals(11, slots.size)
+        // startSession no longer writes the autosave slot, so only manual slots 1..10 exist
+        assertEquals(10, slots.size)
+        assertNull(slots.firstOrNull { it.slotId == 0 }, "startSession must not create autosave slot 0")
 
         for (slot in 1..10) {
             val meta = slots.firstOrNull { it.slotId == slot }
@@ -52,10 +53,12 @@ class MultiSlotPersistenceTest {
 
     @Test
     fun testAutosaveSlot0() {
-        assertTrue(controller.hasAutosave())
+        // startSession must not overwrite/create an autosave; only an explicit saveAutosave or a turn commit does
+        assertFalse(controller.hasAutosave())
 
         val ok = controller.saveAutosave("대한민국-2000-Autosave-Custom")
         assertTrue(ok)
+        assertTrue(controller.hasAutosave())
 
         val slots = controller.listSaveSlots()
         val slot0 = slots.firstOrNull { it.slotId == 0 }
@@ -78,15 +81,17 @@ class MultiSlotPersistenceTest {
     @Test
     fun testInvalidSlotIdRejection() {
         assertFalse(controller.saveSession(-1, "InvalidNeg"), "saveSession must reject negative slot ID")
-        assertFalse(controller.saveSession(11, "Invalid11"), "saveSession must reject slot 11")
+        // 11..13 are read-only act-checkpoint slots: manual saves are rejected there
+        assertFalse(controller.saveSession(11, "Invalid11"), "saveSession must reject act checkpoint slot 11")
         assertFalse(controller.saveSession(100, "Invalid100"), "saveSession must reject slot 100")
 
         assertFalse(controller.loadSession(-1), "loadSession must reject negative slot ID")
-        assertFalse(controller.loadSession(11), "loadSession must reject slot 11")
+        assertFalse(controller.loadSession(11), "loadSession must fail for an empty checkpoint slot 11")
+        assertFalse(controller.loadSession(14), "loadSession must reject slot 14 (above the last checkpoint slot)")
         assertFalse(controller.loadSession(99), "loadSession must reject slot 99")
 
         assertFalse(controller.deleteSession(-1), "deleteSession must reject negative slot ID")
-        assertFalse(controller.deleteSession(11), "deleteSession must reject slot 11")
+        assertFalse(controller.deleteSession(14), "deleteSession must reject slot 14")
         assertFalse(controller.deleteSession(50), "deleteSession must reject slot 50")
     }
 
@@ -100,8 +105,9 @@ class MultiSlotPersistenceTest {
         state.potentialGdp = 1_800_000_000_000.0
         state.techTier = 3
         state.unlockedTechs = 7
-        state.bilateralRelations = 42.5
-        state.alliesCount = 4
+        // bilateralRelations / alliesCount are coupled from the persisted WorldState on load, so they keep world values.
+        val coupledRelations = state.bilateralRelations
+        val coupledAllies = state.alliesCount
         state.stability = 65.5
         state.publicOpinion = 72.0
         state.supplyLevel = 88.0
@@ -132,22 +138,22 @@ class MultiSlotPersistenceTest {
         state.baseProduction["steel"] = 45.0
 
         // Add active multi-year projects & flags
-        controller.activeProjects.clear()
-        controller.activeProjects.add(
-            NationalProjectState(
-                projectId = "PROJ_AEGIS_DESTROYER",
-                projectName = "이지스 구축함 건조 사업",
-                durationMonths = 36,
-                remainingMonths = 24,
-                monthlyCost = 450_000_000.0,
-                requiredTechTier = 2,
-                progressPercent = 33
-            )
+        controller.projects.restore(
+            listOf(
+                NationalProjectState(
+                    projectId = "PROJ_AEGIS_DESTROYER",
+                    projectName = "이지스 구축함 건조 사업",
+                    durationMonths = 36,
+                    remainingMonths = 24,
+                    monthlyCost = 450_000_000.0,
+                    requiredTechTier = 2,
+                    progressPercent = 33
+                )
+            ),
+            setOf("TECH_AERO_01", "TECH_IT_BROADBAND"),
+            0
         )
-        controller.completedProjectIds.add("TECH_AERO_01")
-        controller.completedProjectIds.add("TECH_IT_BROADBAND")
-        controller.activeEventFlags.add("FLAG_SPECIAL_OPERATION")
-        controller.activeEventFlags.add("FLAG_CRISIS_RESOLVED")
+        controller.addEventFlags(listOf("FLAG_SPECIAL_OPERATION", "FLAG_CRISIS_RESOLVED"))
 
         // Save session to slot 5
         val saveOk = controller.saveSession(5, "Roundtrip-Save-5")
@@ -167,9 +173,8 @@ class MultiSlotPersistenceTest {
         state.supplyLevel = 20.0
         state.isAtWar = false
         state.forces["ARMORED_DIV"] = 0
-        controller.activeProjects.clear()
-        controller.completedProjectIds.clear()
-        controller.activeEventFlags.clear()
+        controller.projects.clear()
+        controller.crisis.restore(emptySet(), emptySet())
 
         // Restore from slot 5
         val loadOk = controller.loadSession(5)
@@ -183,8 +188,8 @@ class MultiSlotPersistenceTest {
         assertEquals(1_800_000_000_000.0, restored.potentialGdp, 0.001)
         assertEquals(3, restored.techTier)
         assertEquals(7, restored.unlockedTechs)
-        assertEquals(42.5, restored.bilateralRelations, 0.001)
-        assertEquals(4, restored.alliesCount)
+        assertEquals(coupledRelations, restored.bilateralRelations, 0.001)
+        assertEquals(coupledAllies, restored.alliesCount)
         assertEquals(65.5, restored.stability, 0.001)
         assertEquals(72.0, restored.publicOpinion, 0.001)
         assertEquals(88.0, restored.supplyLevel, 0.001)

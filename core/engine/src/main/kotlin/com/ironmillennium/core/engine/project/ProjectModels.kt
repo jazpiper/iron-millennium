@@ -46,10 +46,21 @@ data class CanonicalNationalProject(
 
 data class NationalProjectInstance(
     val project: CanonicalNationalProject,
+    // Setters stay public only because app e2e tests still mutate them directly; prefer advanceMonth().
     var progressMonths: Int = 0,
     var remainingMonths: Int = project.durationMonths,
     var isPaused: Boolean = false
 ) {
+    val isComplete: Boolean
+        get() = remainingMonths <= 0
+
+    /** Advances one month of construction unless paused or already complete. */
+    fun advanceMonth() {
+        if (isPaused || isComplete) return
+        progressMonths += 1
+        remainingMonths -= 1
+    }
+
     val progressPercent: Int
         get() = if (project.durationMonths > 0) {
             (((project.durationMonths - remainingMonths) * 100) / project.durationMonths).coerceIn(0, 100)

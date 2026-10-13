@@ -17,10 +17,22 @@ data class Treaty(
     val parties: Set<NationId>,
     val signedTurn: Int,
     val expiresTurn: Int? = null,
-    val terms: Map<String, Double> = emptyMap()
+    val terms: Map<String, Double> = emptyMap(),
+    /** Already reflected in the historical relation baseline, so it adds no R_eq shift (§5.1). */
+    val isHistoricalBaseline: Boolean = false
 ) {
     fun isExpired(turn: Int): Boolean = expiresTurn != null && turn > expiresTurn
     fun involves(nation: NationId): Boolean = parties.contains(nation)
+
+    /** Permanent equilibrium shift ΔR_eq per §5.2; 0 for one-off or non-relational treaty types. */
+    val equilibriumShift: Double
+        get() = when (type) {
+            TreatyType.NON_AGGRESSION_PACT -> 10.0
+            TreatyType.DEFENSE_PACT -> 20.0
+            TreatyType.BASING_RIGHTS -> 12.0
+            TreatyType.FTA -> 8.0
+            TreatyType.CURRENCY_SWAP, TreatyType.ARMISTICE -> 0.0
+        }
 }
 
 enum class AllianceResponse {

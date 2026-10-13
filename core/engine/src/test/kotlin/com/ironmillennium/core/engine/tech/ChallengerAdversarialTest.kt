@@ -287,9 +287,8 @@ class ChallengerAdversarialTest {
 
     @Test
     fun `adversarial Crash Program - multi-project circuit breaker deactivation and state rollback`() {
-        val manager = ResearchManager()
         // Unlock Slot 2 for testing dual accelerated projects
-        manager.completedTechs.addAll(listOf(
+        val manager = ResearchManager(initialCompletedTechs = setOf(
             "tech_it_t2_cyber_command",
             "tech_mil_t1_jdam",
             "tech_it_t1_3g_mobile",

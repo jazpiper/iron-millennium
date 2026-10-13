@@ -1,0 +1,473 @@
+package com.ironmillennium.core.ui.session
+
+import com.ironmillennium.core.database.model.CabinetMinisterRecord
+import com.ironmillennium.core.database.model.NationStateRecord
+import com.ironmillennium.core.database.model.SaveGameRecord
+import com.ironmillennium.core.database.model.StateSerialization
+import com.ironmillennium.core.database.model.TechProgressRecord
+import com.ironmillennium.core.database.model.TurnHistoryRecord
+import com.ironmillennium.core.database.repository.GameStateRepository
+import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.model.PolicyControls
+import com.ironmillennium.core.engine.model.SimulationState
+import com.ironmillennium.core.engine.model.TacticalDoctrine
+import com.ironmillennium.core.engine.model.TurnSnapshot
+import com.ironmillennium.core.engine.model.WarTarget
+import com.ironmillennium.core.engine.nation.NationStateFactory
+import com.ironmillennium.core.engine.tech.ResearchManager
+import com.ironmillennium.core.engine.world.PlayerOrders
+import com.ironmillennium.core.engine.world.WorldPhaseResult
+import com.ironmillennium.core.engine.world.institution.VoteOutcome
+import com.ironmillennium.core.engine.world.state.WorldState
+import com.ironmillennium.core.engine.world.state.WorldStateCodec
+import com.ironmillennium.core.ui.model.ActiveCovertOpItem
+import com.ironmillennium.core.ui.model.DefconCalculator
+import com.ironmillennium.core.ui.model.MinisterProfileState
+import com.ironmillennium.core.ui.model.NationalProjectState
+import com.ironmillennium.core.ui.model.TurnClock
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class SessionStats(
+    val directivesIssued: Int = 0,
+    val crisesResolved: Int = 0,
+    val blackSwansEncountered: Int = 0,
+    val turnsCompleted: Int = 0
+)
+
+/** Session state outside the simulation tables, stored as save_games.session_extras_json. */
+data class SessionExtras(
+    val gameSeed: Long,
+    val policy: PolicyControls,
+    val warTarget: WarTarget?,
+    val stats: SessionStats,
+    val covertOps: List<ActiveCovertOpItem>,
+    val crashProgramActive: Boolean,
+    val commandProjectSequence: Int,
+    /** [StateSerialization.serializeResearch] output; research lives here rather than in tech_progress rows. */
+    val researchJson: String?,
+    /** Campaign finished (turn 120 done or regime collapse): loading opens the scorecard instead of replaying. */
+    val gameOver: Boolean = false,
+    /** Engine turn snapshots (scorecard averages, last-step metrics). */
+    val engineHistory: List<TurnSnapshot> = emptyList(),
+    val turnCrisis: TurnCrisis? = null,
+    val pendingOrders: PlayerOrders = PlayerOrders(),
+    /** Player feedback of the last world phase; null before the session's first turn. */
+    val worldFeedback: List<String>? = null,
+    val unOutcomes: List<VoteOutcome> = emptyList()
+)
+
+/** The crisis shown on [turn] and the choice taken (null = still pending); restored only on that same turn. */
+data class TurnCrisis(val turn: Int, val eventId: String?, val resolvedChoiceId: String?)
+
+/** Everything one save slot persists, captured from the live session. */
+data class SessionSnapshot(
+    val state: SimulationState,
+    val research: ResearchManager,
+    val nationId: String,
+    val nationName: String,
+    val leaderName: String,
+    val ideology: String,
+    val eventFlags: Set<String>,
+    val resolvedEventIds: Set<String>,
+    val activeProjects: List<NationalProjectState>,
+    val completedProjectIds: Set<String>,
+    val worldState: WorldState,
+    val extras: SessionExtras,
+    /** Null when the nation has no own cabinet data (the KOR fallback cabinet is never persisted for others). */
+    val cabinet: Collection<MinisterProfileState>?
+)
+
+/** A decoded save slot; null members were absent or unreadable in the stored row. */
+data class LoadedSession(
+    val save: SaveGameRecord,
+    val nationRecord: NationStateRecord?,
+    val techTier: Int?,
+    val activeProjects: List<NationalProjectState>,
+    val completedProjectIds: Set<String>,
+    val resolvedEventIds: Set<String>,
+    val worldState: WorldState?,
+    val extras: SessionExtras?,
+    /** Rebuilt from the world's last digest plus the persisted feedback / UN outcomes; null when none was saved. */
+    val lastWorldPhase: WorldPhaseResult? = null
+)
+
+/** Slot 0..13 persistence: record building, the per-turn autosave commit, slot listing and the session codecs. */
+class SaveSlotService(private val repository: GameStateRepository) {
+
+    fun save(slotId: Int, saveName: String, snapshot: SessionSnapshot): Boolean = runCatching {
+        val records = buildRecords(slotId, saveName, snapshot)
+        repository.saveGame(records.save, records.nations, records.cabinet, records.tech)
+    }.isSuccess
+
+    /** One transaction: snapshot into [slotId] and its histories replaced by [historiesFrom]'s (null clears them). */
+    fun saveWithHistories(slotId: Int, saveName: String, snapshot: SessionSnapshot, historiesFrom: Int?): Boolean = runCatching {
+        val records = buildRecords(slotId, saveName, snapshot)
+        repository.saveGameWithHistories(records.save, records.nations, records.cabinet, records.tech, historiesFrom)
+    }.isSuccess
+
+    /**
+     * One transaction: autosave snapshot + the history row of the turn just completed. Failure rolls back both.
+     * The repository truncates histories from that turn on, so a new campaign's turn-1 commit drops the old ones.
+     */
+    fun commitTurn(saveName: String, snapshot: SessionSnapshot, history: TurnHistoryRecord): Result<Unit> = runCatching {
+        val records = buildRecords(SaveGameRecord.AUTOSAVE_SLOT, saveName, snapshot)
+        repository.commitTurn(records.save, records.nations, records.cabinet, records.tech, history)
+        Unit
+    }
+
+    fun load(slotId: Int): LoadedSession? {
+        val full = repository.loadSaveGame(slotId) ?: return null
+        return decode(full.saveGame, full.nations, full.techProgress)
+    }
+
+    /** In-memory encode/decode round trip of [snapshot] (a deep copy for rollback); null if it cannot be encoded. */
+    fun capture(snapshot: SessionSnapshot): LoadedSession? = runCatching {
+        val records = buildRecords(SaveGameRecord.AUTOSAVE_SLOT, "rollback", snapshot)
+        decode(records.save, records.nations, records.tech)
+    }.getOrNull()
+
+    /**
+     * A freshly built engine (correct scorecard baselines) carrying [loaded]'s state, research and turn history;
+     * null if corrupt. A finished campaign keeps its stored engine turn (121 after the final turn).
+     */
+    fun restoreEngine(loaded: LoadedSession): IronMillenniumEngine? = runCatching {
+        val research = StateSerialization.deserializeResearch(loaded.extras?.researchJson)
+        val base = NationStateFactory.createSimulationState(loaded.save.playerNationId.uppercase())
+        val engine = if (research != null) IronMillenniumEngine(base, research) else IronMillenniumEngine(base)
+        loaded.nationRecord?.let { StateSerialization.deserializeSimulationState(it, engine.state) }
+        engine.state.turn = if (loaded.extras?.gameOver == true) {
+            engine.state.turn.coerceAtLeast(loaded.save.currentTurn)
+        } else {
+            loaded.save.currentTurn
+        }
+        loaded.techTier?.let { engine.state.techTier = it }
+        engine.history.addAll(loaded.extras?.engineHistory.orEmpty())
+        engine
+    }.getOrNull()
+
+    private fun decode(save: SaveGameRecord, nations: List<NationStateRecord>, techRows: List<TechProgressRecord>): LoadedSession {
+        val nation = nations.firstOrNull { it.isPlayer }
+            ?: nations.firstOrNull { it.nationId.equals(save.playerNationId, ignoreCase = true) }
+            ?: nations.firstOrNull()
+        val tech = techRows.firstOrNull { it.nationId.equals(save.playerNationId, ignoreCase = true) }
+            ?: techRows.firstOrNull()
+        val world = decodeWorld(save.worldStateJson)
+        val extras = decodeExtras(save.sessionExtrasJson)
+        val digest = world?.lastDigest
+        val feedback = extras?.worldFeedback
+        val phase = if (world != null && digest != null && feedback != null) {
+            // Only the displayed parts were saved; executed actions / covert results are not re-shown after a load.
+            WorldPhaseResult(world, emptyList(), emptyList(), extras.unOutcomes, digest, feedback)
+        } else {
+            null
+        }
+        return LoadedSession(
+            save = save,
+            nationRecord = nation,
+            techTier = tech?.techTier,
+            activeProjects = decodeProjects(tech?.activeProjectsJson),
+            completedProjectIds = decodeStrings(tech?.unlockedTechsJson).toSet(),
+            resolvedEventIds = decodeStrings(save.resolvedEventIdsJson).toSet(),
+            worldState = world,
+            extras = extras,
+            lastWorldPhase = phase
+        )
+    }
+
+    fun listSlots(): List<SaveSlotMetadata> =
+        repository.listSaveSlotSummaries().map { s ->
+            SaveSlotMetadata(
+                slotId = s.slotId,
+                saveName = s.saveName,
+                savedAtTimestamp = s.updatedAt,
+                nationCode = s.playerNationId,
+                turnNumber = s.currentTurn,
+                defconLevel = s.defconLevel ?: 4,
+                treasuryBillions = (s.treasury ?: 0.0) / 1_000_000_000.0,
+                domesticStability = s.stability ?: 0.0
+            )
+        }.sortedBy { it.slotId }
+
+    fun slot(slotId: Int): SaveSlotMetadata? {
+        val full = repository.loadSaveGame(slotId) ?: return null
+        val save = full.saveGame
+        val nation = full.nations.firstOrNull { it.isPlayer } ?: full.nations.firstOrNull()
+        val (money, stability) = nation?.let { StateSerialization.extractTreasuryAndStability(it) } ?: Pair(0.0, 0.0)
+        return SaveSlotMetadata(
+            slotId = save.slotId,
+            saveName = save.saveName,
+            savedAtTimestamp = save.updatedAt,
+            nationCode = save.playerNationId,
+            turnNumber = save.currentTurn,
+            defconLevel = nation?.defconLevel ?: 4,
+            treasuryBillions = money / 1_000_000_000.0,
+            domesticStability = stability,
+            campaignFinished = decodeExtras(save.sessionExtrasJson)?.gameOver == true
+        )
+    }
+
+    fun hasSave(slotId: Int): Boolean = repository.hasSave(slotId)
+
+    fun delete(slotId: Int) = repository.deleteSaveGame(slotId)
+
+    private class Records(
+        val save: SaveGameRecord,
+        val nations: List<NationStateRecord>,
+        val cabinet: List<CabinetMinisterRecord>,
+        val tech: List<TechProgressRecord>
+    )
+
+    private fun buildRecords(slotId: Int, saveName: String, s: SessionSnapshot): Records {
+        val now = System.currentTimeMillis()
+        val turn = s.state.turn
+        val save = SaveGameRecord(
+            slotId = slotId,
+            saveName = saveName,
+            currentYear = TurnClock.year(turn).coerceIn(2000, 2009),
+            currentMonth = TurnClock.month(turn).coerceIn(1, 12),
+            currentTurn = turn.coerceIn(1, 120),
+            playerNationId = s.nationId,
+            playerNationName = s.nationName,
+            playerLeader = s.leaderName,
+            ideology = s.ideology,
+            eventFlags = s.eventFlags.sorted(),
+            updatedAt = now,
+            worldStateJson = JSONObject(WorldStateCodec.encode(s.worldState)).toString(),
+            resolvedEventIdsJson = JSONArray(s.resolvedEventIds.sorted()).toString(),
+            sessionExtrasJson = encodeExtras(s.extras)
+        )
+        val nation = StateSerialization.serializeSimulationState(
+            slotId = slotId,
+            state = s.state,
+            nationId = s.nationId,
+            nationName = s.nationName,
+            leaderName = s.leaderName,
+            ideology = s.ideology,
+            defconLevel = DefconCalculator.of(s.state),
+            isPlayer = true
+        )
+        val tech = TechProgressRecord(
+            slotId = slotId,
+            nationId = s.nationId,
+            techTier = s.state.techTier,
+            researchSlotsUnlocked = s.research.getMaxSlots(turn),
+            activeProjectsJson = encodeProjects(s.activeProjects),
+            unlockedTechsJson = JSONArray(s.completedProjectIds.sorted()).toString(),
+            updatedAt = now
+        )
+        val cabinet = s.cabinet.orEmpty().map { m ->
+            CabinetMinisterRecord(
+                slotId = slotId,
+                nationId = s.nationId,
+                ministerId = m.ministryKey,
+                name = m.ministerName,
+                role = m.ministryTitle,
+                loyalty = m.loyalty,
+                personaSeed = m.personaSeed,
+                updatedAt = now
+            )
+        }
+        return Records(save, listOf(nation), cabinet, listOf(tech))
+    }
+
+    companion object {
+
+        fun encodeExtras(e: SessionExtras): String {
+            val policy = JSONObject()
+                .put("defenseShare", e.policy.defenseShare)
+                .put("infraShare", e.policy.infraShare)
+                .put("rdShare", e.policy.rdShare)
+                .put("socialShare", e.policy.socialShare)
+                .put("targetDoctrine", e.policy.targetDoctrine.name)
+                .put("oilImportTarget", e.policy.oilImportTarget)
+                .put("steelImportTarget", e.policy.steelImportTarget)
+                .put("recruitUnits", JSONObject(e.policy.recruitUnits))
+                .put("disarmUnits", JSONObject(e.policy.disarmUnits))
+            val war = e.warTarget?.let { w ->
+                JSONObject()
+                    .put("enemyCp", w.enemyCp)
+                    .put("enemySupply", w.enemySupply)
+                    .put("forcePeace", w.forcePeace)
+                    .put("enemyDoctrine", w.enemyDoctrine.name)
+                    .put("targetNationId", w.targetNationId ?: JSONObject.NULL)
+            }
+            val ops = JSONArray()
+            for (op in e.covertOps) {
+                ops.put(
+                    JSONObject()
+                        .put("opId", op.opId)
+                        .put("targetCountry", op.targetCountry)
+                        .put("opNameKo", op.opNameKo)
+                        .put("opType", op.opType)
+                        .put("tier", op.tier)
+                        .put("progressPercent", op.progressPercent)
+                        .put("remainingMonths", op.remainingMonths)
+                        .put("monthlyCost", op.monthlyCost)
+                        .put("successRate", op.successRate)
+                        .put("detectionRisk", op.detectionRisk)
+                        .put("blowbackSeverity", op.blowbackSeverity)
+                        .put("description", op.description)
+                )
+            }
+            val crisis = e.turnCrisis?.let { c ->
+                JSONObject()
+                    .put("turn", c.turn)
+                    .put("eventId", c.eventId ?: JSONObject.NULL)
+                    .put("resolvedChoiceId", c.resolvedChoiceId ?: JSONObject.NULL)
+            }
+            return JSONObject()
+                .put("version", 2)
+                .put("gameOver", e.gameOver)
+                .put("engineHistory", TurnStateCodec.encodeHistory(e.engineHistory))
+                .put("turnCrisis", crisis ?: JSONObject.NULL)
+                .put("pendingOrders", TurnStateCodec.encodeOrders(e.pendingOrders))
+                .put("worldFeedback", e.worldFeedback?.let { JSONArray(it) } ?: JSONObject.NULL)
+                .put("unOutcomes", TurnStateCodec.encodeOutcomes(e.unOutcomes))
+                .put("gameSeed", e.gameSeed)
+                .put("policy", policy)
+                .put("warTarget", war ?: JSONObject.NULL)
+                .put(
+                    "stats",
+                    JSONObject()
+                        .put("directivesIssued", e.stats.directivesIssued)
+                        .put("crisesResolved", e.stats.crisesResolved)
+                        .put("blackSwansEncountered", e.stats.blackSwansEncountered)
+                        .put("turnsCompleted", e.stats.turnsCompleted)
+                )
+                .put("covertOps", ops)
+                .put("crashProgramActive", e.crashProgramActive)
+                .put("commandProjectSequence", e.commandProjectSequence)
+                .put("research", e.researchJson?.let { JSONObject(it) } ?: JSONObject.NULL)
+                .toString()
+        }
+
+        /** Null when absent or malformed: the caller falls back to fresh-campaign defaults. */
+        fun decodeExtras(json: String?): SessionExtras? {
+            if (json.isNullOrBlank()) return null
+            return runCatching {
+                val o = JSONObject(json)
+                val p = o.getJSONObject("policy")
+                val policy = PolicyControls(
+                    defenseShare = p.getDouble("defenseShare"),
+                    infraShare = p.getDouble("infraShare"),
+                    rdShare = p.getDouble("rdShare"),
+                    socialShare = p.getDouble("socialShare"),
+                    targetDoctrine = TacticalDoctrine.valueOf(p.getString("targetDoctrine")),
+                    oilImportTarget = p.getDouble("oilImportTarget"),
+                    steelImportTarget = p.getDouble("steelImportTarget"),
+                    recruitUnits = intMap(p.optJSONObject("recruitUnits")),
+                    disarmUnits = intMap(p.optJSONObject("disarmUnits"))
+                )
+                val war = o.optJSONObject("warTarget")?.let { w ->
+                    WarTarget(
+                        enemyCp = w.getDouble("enemyCp"),
+                        enemySupply = w.getDouble("enemySupply"),
+                        forcePeace = w.getBoolean("forcePeace"),
+                        enemyDoctrine = TacticalDoctrine.valueOf(w.getString("enemyDoctrine")),
+                        targetNationId = if (w.isNull("targetNationId")) null else w.getString("targetNationId")
+                    )
+                }
+                val st = o.getJSONObject("stats")
+                val opsArr = o.getJSONArray("covertOps")
+                val ops = (0 until opsArr.length()).map { i ->
+                    val op = opsArr.getJSONObject(i)
+                    ActiveCovertOpItem(
+                        opId = op.getString("opId"),
+                        targetCountry = op.getString("targetCountry"),
+                        opNameKo = op.getString("opNameKo"),
+                        opType = op.getString("opType"),
+                        tier = op.getInt("tier"),
+                        progressPercent = op.getInt("progressPercent"),
+                        remainingMonths = op.getInt("remainingMonths"),
+                        monthlyCost = op.getDouble("monthlyCost"),
+                        successRate = op.getDouble("successRate"),
+                        detectionRisk = op.getDouble("detectionRisk"),
+                        blowbackSeverity = op.getString("blowbackSeverity"),
+                        description = op.getString("description")
+                    )
+                }
+                SessionExtras(
+                    gameSeed = o.getLong("gameSeed"),
+                    policy = policy,
+                    warTarget = war,
+                    stats = SessionStats(
+                        directivesIssued = st.getInt("directivesIssued"),
+                        crisesResolved = st.getInt("crisesResolved"),
+                        blackSwansEncountered = st.getInt("blackSwansEncountered"),
+                        turnsCompleted = st.getInt("turnsCompleted")
+                    ),
+                    covertOps = ops,
+                    crashProgramActive = o.getBoolean("crashProgramActive"),
+                    commandProjectSequence = o.optInt("commandProjectSequence", 0),
+                    researchJson = o.optJSONObject("research")?.toString(),
+                    gameOver = o.optBoolean("gameOver", false),
+                    engineHistory = TurnStateCodec.decodeHistory(o.optJSONArray("engineHistory")),
+                    turnCrisis = o.optJSONObject("turnCrisis")?.let { c ->
+                        TurnCrisis(
+                            turn = c.getInt("turn"),
+                            eventId = if (c.isNull("eventId")) null else c.getString("eventId"),
+                            resolvedChoiceId = if (c.isNull("resolvedChoiceId")) null else c.getString("resolvedChoiceId")
+                        )
+                    },
+                    pendingOrders = TurnStateCodec.decodeOrders(o.optJSONObject("pendingOrders")),
+                    worldFeedback = o.optJSONArray("worldFeedback")?.let { a -> (0 until a.length()).map { a.getString(it) } },
+                    unOutcomes = TurnStateCodec.decodeOutcomes(o.optJSONArray("unOutcomes"))
+                )
+            }.getOrNull()
+        }
+
+        /** Null when absent, malformed or written by an unsupported codec version. */
+        fun decodeWorld(json: String?): WorldState? {
+            if (json.isNullOrBlank()) return null
+            return runCatching { WorldStateCodec.decode(JSONObject(json).toMap()) }.getOrNull()
+        }
+
+        fun encodeProjects(projects: List<NationalProjectState>): String {
+            val arr = JSONArray()
+            for (p in projects) {
+                arr.put(
+                    JSONObject()
+                        .put("projectId", p.projectId)
+                        .put("projectName", p.projectName)
+                        .put("durationMonths", p.durationMonths)
+                        .put("remainingMonths", p.remainingMonths)
+                        .put("monthlyCost", p.monthlyCost)
+                        .put("requiredTechTier", p.requiredTechTier)
+                        .put("progressPercent", p.progressPercent)
+                )
+            }
+            return arr.toString()
+        }
+
+        fun decodeProjects(json: String?): List<NationalProjectState> {
+            if (json.isNullOrBlank()) return emptyList()
+            return runCatching {
+                val arr = JSONArray(json)
+                (0 until arr.length()).map { i ->
+                    val obj = arr.getJSONObject(i)
+                    NationalProjectState(
+                        projectId = obj.getString("projectId"),
+                        projectName = obj.optString("projectName", ""),
+                        durationMonths = obj.optInt("durationMonths", 1),
+                        remainingMonths = obj.optInt("remainingMonths", 1),
+                        monthlyCost = obj.optDouble("monthlyCost", 0.0),
+                        requiredTechTier = obj.optInt("requiredTechTier", 1),
+                        progressPercent = obj.optInt("progressPercent", 0)
+                    )
+                }
+            }.getOrDefault(emptyList())
+        }
+
+        private fun decodeStrings(json: String?): List<String> {
+            if (json.isNullOrBlank()) return emptyList()
+            return runCatching {
+                val arr = JSONArray(json)
+                (0 until arr.length()).map { arr.getString(it) }
+            }.getOrDefault(emptyList())
+        }
+
+        private fun intMap(obj: JSONObject?): Map<String, Int> =
+            obj?.keySet()?.associateWith { obj.getInt(it) }.orEmpty()
+    }
+}

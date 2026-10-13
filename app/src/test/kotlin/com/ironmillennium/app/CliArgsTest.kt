@@ -1,0 +1,69 @@
+package com.ironmillennium.app
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class CliArgsTest {
+
+    private val nations = listOf("KOR", "USA", "JPN", "RUS", "CHN")
+
+    private fun ok(vararg args: String): CliArgs {
+        val result = CliArgs.parse(args.toList(), nations)
+        assertTrue(result is CliArgs.ParseResult.Ok, "expected Ok, got $result")
+        return (result as CliArgs.ParseResult.Ok).args
+    }
+
+    private fun error(vararg args: String): String {
+        val result = CliArgs.parse(args.toList(), nations)
+        assertTrue(result is CliArgs.ParseResult.Error, "expected Error, got $result")
+        return (result as CliArgs.ParseResult.Error).message
+    }
+
+    @Test
+    fun defaultsAreInteractiveKorWithoutModel() {
+        val args = ok()
+        assertEquals(CliArgs(), args)
+        assertEquals("KOR", args.nation)
+        assertFalse(args.headless)
+        assertFalse(args.mockLlm)
+        assertNull(args.dbPath)
+    }
+
+    @Test
+    fun parsesEveryOption() {
+        val args = ok("--nation=usa", "--turns=36", "--debug", "--db=/tmp/x.db", "--resume", "--mock-llm")
+        assertEquals("USA", args.nation)
+        assertEquals(36, args.turns)
+        assertTrue(args.headless)
+        assertEquals(36, args.headlessTurns)
+        assertTrue(args.debug)
+        assertEquals("/tmp/x.db", args.dbPath)
+        assertTrue(args.resume)
+        assertTrue(args.mockLlm)
+
+        val playthrough = ok("--playthrough")
+        assertTrue(playthrough.headless)
+        assertEquals(120, playthrough.headlessTurns)
+        assertTrue(ok("--help").help)
+    }
+
+    @Test
+    fun unknownNationListsValidCodes() {
+        val message = error("--nation=XYZ")
+        assertTrue(message.contains("XYZ"))
+        nations.forEach { assertTrue(message.contains(it), "valid code $it must be listed: $message") }
+        assertEquals(2, CliArgs.EXIT_USAGE)
+    }
+
+    @Test
+    fun invalidValuesAndUnknownFlagsAreRejected() {
+        error("--turns=abc")
+        error("--turns=0")
+        error("--turns=121")
+        error("--db=")
+        error("--frobnicate")
+    }
+}

@@ -96,7 +96,7 @@ class AdversarialChallenger2Phase3StressTest {
 
         // 2. loadSession: allowed for 0..10
         assertFalse(controller.loadSession(-1), "loadSession(-1) must return false")
-        assertFalse(controller.loadSession(11), "loadSession(11) must return false")
+        assertFalse(controller.loadSession(11), "loadSession(11) must return false (empty act checkpoint slot)")
         assertFalse(controller.loadSession(99), "loadSession(99) must return false")
 
         assertTrue(controller.loadSession(0), "loadSession(0) must succeed for autosave")
@@ -105,7 +105,8 @@ class AdversarialChallenger2Phase3StressTest {
 
         // 3. deleteSession: allowed for 0..10
         assertFalse(controller.deleteSession(-1), "deleteSession(-1) must return false")
-        assertFalse(controller.deleteSession(11), "deleteSession(11) must return false")
+        // 11..13 are valid (read-only act checkpoint) slots now; the first invalid slot above the range is 14
+        assertFalse(controller.deleteSession(14), "deleteSession(14) must return false")
         assertFalse(controller.deleteSession(99), "deleteSession(99) must return false")
 
         assertTrue(controller.deleteSession(1), "deleteSession(1) must succeed")
@@ -260,7 +261,7 @@ class AdversarialChallenger2Phase3StressTest {
         controller.engine.state.publicOpinion = 72.0
         controller.engine.state.techTier = 2
         controller.engine.state.unlockedTechs = 5
-        controller.activeEventFlags.addAll(listOf("flag_sunshine_policy", "flag_semi_fab_online"))
+        controller.addEventFlags(listOf("flag_sunshine_policy", "flag_semi_fab_online"))
 
         // Add an active project
         assertTrue(controller.startProject("PROJ_HIGH_SPEED_RAIL"))

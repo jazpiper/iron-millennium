@@ -23,6 +23,9 @@ class MockAudioEngineService : AudioEngineService {
     private var _volume: Float = 1.0f
 
     @Volatile
+    override var suppressPlayback: Boolean = false
+
+    @Volatile
     var activeLoopClip: AudioClipId? = null
         private set
 

@@ -1,8 +1,6 @@
 package com.ironmillennium.app
 
-import com.ironmillennium.core.engine.tech.ResearchManager
 import com.ironmillennium.core.engine.tech.TechCatalog
-import com.ironmillennium.core.ui.model.ActiveCovertOpItem
 import com.ironmillennium.core.ui.model.TechNodeStatus
 import com.ironmillennium.core.ui.model.WarRoomScreenView
 import com.ironmillennium.core.ui.session.GameSessionController
@@ -25,7 +23,7 @@ class CliM4CommandIntegrationTest {
         assertEquals(WarRoomScreenView.DIPLOMACY, controller.sessionState.value.activeView)
 
         // 2. State presentation
-        val dipState = presentDiplomacyState(controller)
+        val dipState = controller.diplomacyState()
         assertEquals("KOR", dipState.playerNationId)
         assertEquals("대한민국", dipState.playerNationName)
         assertEquals("2000.01", dipState.dateFormatted)
@@ -43,8 +41,10 @@ class CliM4CommandIntegrationTest {
 
         val prk = dipState.relations.first { it.nationId == "PRK" }
         assertEquals("HOSTILE", prk.statusLabel)
-        assertEquals("CRIT", prk.threatLevel)
-        assertTrue(prk.betrayalRisk >= 70.0)
+        // Derived from the saved world state (KOR-PRK relation -25 at turn 1): -50 < r <= -20 -> HI, risk = (100 - r) / 2
+        assertEquals(-25.0, prk.relationScore, 0.01)
+        assertEquals("HI", prk.threatLevel)
+        assertEquals(62.5, prk.betrayalRisk, 0.01)
 
         // P5 Veto counts
         val vetoes = dipState.p5VetoCount
@@ -66,41 +66,40 @@ class CliM4CommandIntegrationTest {
     fun testCovertOpsValidationAndExecution() {
         val controller = GameSessionController()
         controller.startSession("KOR", "대한민국", "김대중")
-        val ops = mutableListOf<ActiveCovertOpItem>()
 
         // 1. Empty intel args navigates to COVERT_OPS
-        val blankNavigated = handleIntelCommand(controller, "", ops)
+        val blankNavigated = handleIntelCommand(controller, "")
         assertTrue(blankNavigated)
         assertEquals(WarRoomScreenView.COVERT_OPS, controller.sessionState.value.activeView)
 
         // 2. Target validation
-        assertFalse(handleIntelCommand(controller, "XYZ 1", ops), "Invalid target must be rejected")
-        assertFalse(handleIntelCommand(controller, "KOR 1", ops), "Player nation cannot be target")
+        assertFalse(handleIntelCommand(controller, "XYZ 1"), "Invalid target must be rejected")
+        assertFalse(handleIntelCommand(controller, "KOR 1"), "Player nation cannot be target")
 
         // 3. Tier validation
-        assertFalse(handleIntelCommand(controller, "PRK 0", ops), "Tier < 1 must be rejected")
-        assertFalse(handleIntelCommand(controller, "PRK 6", ops), "Tier > 5 must be rejected")
+        assertFalse(handleIntelCommand(controller, "PRK 0"), "Tier < 1 must be rejected")
+        assertFalse(handleIntelCommand(controller, "PRK 6"), "Tier > 5 must be rejected")
 
         // 4. Initial balance and cost deduction
         val initialMoney = controller.engine.state.money
         assertTrue(initialMoney >= 100_000_000.0)
 
-        val ok = handleIntelCommand(controller, "PRK 1", ops)
+        val ok = handleIntelCommand(controller, "PRK 1")
         assertTrue(ok, "Valid intel operation must succeed")
-        assertEquals(1, ops.size)
-        assertEquals("PRK", ops[0].targetCountry)
-        assertEquals(1, ops[0].tier)
-        assertEquals("SIGINT/HUMINT", ops[0].opType)
-        assertEquals(0, ops[0].progressPercent)
+        assertEquals(1, controller.activeCovertOps.size)
+        assertEquals("PRK", controller.activeCovertOps[0].targetCountry)
+        assertEquals(1, controller.activeCovertOps[0].tier)
+        assertEquals("SIGINT/HUMINT", controller.activeCovertOps[0].opType)
+        assertEquals(0, controller.activeCovertOps[0].progressPercent)
         assertEquals(initialMoney - 100_000_000.0, controller.engine.state.money, 0.01)
 
         // 5. Max concurrent operations limit
         // Current tech tier is 1, maxOps is 1
-        val rejectedByLimit = handleIntelCommand(controller, "CHN 1", ops)
+        val rejectedByLimit = handleIntelCommand(controller, "CHN 1")
         assertFalse(rejectedByLimit, "Should reject when max concurrent covert ops reached")
 
         // 6. Presentation State
-        val covertState = presentCovertOpsState(controller, ops)
+        val covertState = controller.covertOpsState()
         assertEquals(1, covertState.activeOps.size)
         assertEquals("PRK", covertState.activeOps[0].targetCountry)
 
@@ -114,10 +113,10 @@ class CliM4CommandIntegrationTest {
     fun testTechTreeBrowsingAndResearchAssignment() {
         val controller = GameSessionController()
         controller.startSession("KOR", "대한민국", "김대중")
-        val rm = ResearchManager()
+        val rm = controller.engine.research
 
         // 1. Presentation State: 4 disciplines
-        val techState = presentTechTreeState(controller, rm, false)
+        val techState = controller.techTreeState()
         assertEquals(4, techState.nodesByDiscipline.size)
         assertTrue(techState.nodesByDiscipline.containsKey("MIL"))
         assertTrue(techState.nodesByDiscipline.containsKey("IT"))
@@ -128,27 +127,27 @@ class CliM4CommandIntegrationTest {
         assertEquals(TechCatalog.ALL_NODES.size, totalNodes)
 
         // 2. Research Command Validation
-        assertFalse(handleResearchCommand(controller, "", rm), "Empty research command must fail")
-        assertFalse(handleResearchCommand(controller, "non_existent_node", rm), "Unknown tech node must fail")
+        assertFalse(handleResearchCommand(controller, ""), "Empty research command must fail")
+        assertFalse(handleResearchCommand(controller, "non_existent_node"), "Unknown tech node must fail")
 
         // 3. Assign Tier 1 valid project
         val validT1 = "tech_mil_t1_jdam"
         assertTrue(TechCatalog.ALL_NODES.containsKey(validT1))
 
-        val assigned = handleResearchCommand(controller, validT1, rm)
+        val assigned = handleResearchCommand(controller, validT1)
         assertTrue(assigned, "Assigning valid Tier 1 project without prereqs must succeed")
         assertEquals(1, rm.activeProjects.size)
         assertTrue(rm.activeProjects.containsKey(validT1))
 
         // 4. Duplicate assignment rejected
-        assertFalse(handleResearchCommand(controller, validT1, rm), "Already active project must fail")
+        assertFalse(handleResearchCommand(controller, validT1), "Already active project must fail")
 
         // 5. Max slot limit (Turn 1 allows 1 slot)
         val anotherT1 = "tech_it_t1_broadband"
-        assertFalse(handleResearchCommand(controller, anotherT1, rm), "Exceeding available slots must fail")
+        assertFalse(handleResearchCommand(controller, anotherT1), "Exceeding available slots must fail")
 
         // 6. Renderer
-        val updatedTechState = presentTechTreeState(controller, rm, false)
+        val updatedTechState = controller.techTreeState()
         assertEquals(1, updatedTechState.activeSlotsCount)
         val renderer = AnsiBunkerRenderer(enableAnsiColor = false)
         val rendered = renderer.renderTechTree(updatedTechState)
@@ -158,24 +157,28 @@ class CliM4CommandIntegrationTest {
 
     @Test
     fun testCrashProgramToggling() {
-        val rm = ResearchManager()
-        rm.startResearch("tech_mil_t1_jdam", 1, 1)
-        val project = rm.activeProjects["tech_mil_t1_jdam"]
+        val controller = GameSessionController()
+        controller.startSession("KOR", "대한민국", "김대중")
+        assertTrue(handleResearchCommand(controller, "tech_mil_t1_jdam"))
+        val project = controller.engine.research.activeProjects["tech_mil_t1_jdam"]
         assertNotNull(project)
         assertFalse(project!!.isAccelerated)
 
         // 1. Activate crash
-        val onResult = handleCrashCommand("on", rm)
+        val onResult = handleCrashCommand(controller, "on")
         assertTrue(onResult)
         assertTrue(project.isAccelerated)
 
         // 2. Deactivate crash
-        val offResult = handleCrashCommand("off", rm)
+        val offResult = handleCrashCommand(controller, "off")
         assertFalse(offResult)
         assertFalse(project.isAccelerated)
 
-        // 3. Invalid parameter
-        assertFalse(handleCrashCommand("invalid_param", rm))
+        // 3. Invalid parameter changes nothing (still off; and still on after re-enabling)
+        assertFalse(handleCrashCommand(controller, "invalid_param"))
+        handleCrashCommand(controller, "on")
+        assertTrue(handleCrashCommand(controller, "invalid_param"), "Invalid argument must not toggle the crash program")
+        assertTrue(project.isAccelerated)
     }
 
     @Test
@@ -231,27 +234,26 @@ class CliM4CommandIntegrationTest {
     fun testAdvanceTurnWithSubsystemsIntegration() {
         val controller = GameSessionController()
         controller.startSession("KOR", "대한민국", "김대중")
-        val rm = ResearchManager()
-        val ops = mutableListOf<ActiveCovertOpItem>()
+        val rm = controller.engine.research
 
         // 1. Setup active op and research
-        handleIntelCommand(controller, "PRK 1", ops)
-        assertEquals(1, ops.size)
-        val initialOpMonths = ops[0].remainingMonths
+        handleIntelCommand(controller, "PRK 1")
+        assertEquals(1, controller.activeCovertOps.size)
+        val initialOpMonths = controller.activeCovertOps[0].remainingMonths
 
-        handleResearchCommand(controller, "tech_mil_t1_jdam", rm)
+        handleResearchCommand(controller, "tech_mil_t1_jdam")
         assertEquals(1, rm.activeProjects.size)
 
         assertEquals(1, controller.engine.state.turn)
 
         // 2. Advance turn with subsystems
-        advanceTurnWithSubsystems(controller, rm, ops)
+        controller.advanceTurn()
 
         assertEquals(2, controller.engine.state.turn)
 
         // Covert op progressed
-        if (ops.isNotEmpty()) {
-            val op = ops[0]
+        if (controller.activeCovertOps.isNotEmpty()) {
+            val op = controller.activeCovertOps[0]
             assertEquals(initialOpMonths - 1, op.remainingMonths)
             assertTrue(op.progressPercent > 0)
         }

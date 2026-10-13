@@ -4,13 +4,18 @@ import java.util.Random
 
 /**
  * State of an active technology research project in progress.
+ * Progress is advanced only by [ResearchManager]; acceleration fields stay publicly writable because
+ * app/Main.kt toggles them directly (prefer [ResearchManager.setAccelerated]).
  */
-data class ActiveResearchProject(
+class ActiveResearchProject(
     val techId: String,
-    var progressMonths: Double = 0.0,
+    progressMonths: Double = 0.0,
     var isAccelerated: Boolean = false,
     var consecutiveAcceleratedMonths: Int = 0
-)
+) {
+    var progressMonths: Double = progressMonths
+        internal set
+}
 
 /**
  * Monthly execution report returned by [ResearchManager.tickMonth].
@@ -44,13 +49,23 @@ class ResearchManager(
     initialCompletedTechs: Set<String> = emptySet()
 ) {
 
-    val completedTechs: MutableSet<String> = initialCompletedTechs.toMutableSet()
-    val activeProjects: MutableMap<String, ActiveResearchProject> = mutableMapOf()
+    private val completed: MutableSet<String> = initialCompletedTechs.toMutableSet()
+    private val projects: MutableMap<String, ActiveResearchProject> = mutableMapOf()
+    private var cachedModifiers: AggregatedTechModifiers? = null
+
+    val completedTechs: Set<String> get() = completed
+    val activeProjects: Map<String, ActiveResearchProject> get() = projects
+
+    /** Aggregated modifiers of all completed techs, recomputed only when a tech completes. */
+    fun aggregatedModifiers(): AggregatedTechModifiers =
+        cachedModifiers ?: TechModifierPipeline.aggregateModifiers(completed, tree.nodes).also { cachedModifiers = it }
+
+    val highestTier: TechTier get() = aggregatedModifiers().highestTier
 
     /**
      * Attempts to start researching a technology node.
      *
-     * @return true if research started successfully; false if blocked by prerequisites, slots, or state.
+     * @return true if research started successfully; false if blocked by prerequisites, slots, era gate, or state.
      */
     fun startResearch(
         techId: String,
@@ -58,15 +73,16 @@ class ResearchManager(
         globalGdpRank: Int = 1,
         isAccelerated: Boolean = false
     ): Boolean {
-        if (!tree.nodes.containsKey(techId)) return false
-        if (completedTechs.contains(techId)) return false
-        if (activeProjects.containsKey(techId)) return false
-        if (!tree.canResearch(techId, completedTechs)) return false
+        val node = tree.nodes[techId] ?: return false
+        if (turn < node.tier.turnsRange.first) return false
+        if (completed.contains(techId)) return false
+        if (projects.containsKey(techId)) return false
+        if (!tree.canResearch(techId, completed)) return false
 
         val maxSlots = getMaxSlots(turn, globalGdpRank)
-        if (activeProjects.size >= maxSlots) return false
+        if (projects.size >= maxSlots) return false
 
-        activeProjects[techId] = ActiveResearchProject(
+        projects[techId] = ActiveResearchProject(
             techId = techId,
             progressMonths = 0.0,
             isAccelerated = isAccelerated,
@@ -79,14 +95,14 @@ class ResearchManager(
      * Cancels an ongoing research project without refunding past expenses.
      */
     fun cancelResearch(techId: String): Boolean {
-        return activeProjects.remove(techId) != null
+        return projects.remove(techId) != null
     }
 
     /**
      * Sets or unsets Crash Program acceleration on an active research project.
      */
     fun setAccelerated(techId: String, accelerated: Boolean): Boolean {
-        val project = activeProjects[techId] ?: return false
+        val project = projects[techId] ?: return false
         if (project.isAccelerated != accelerated) {
             project.isAccelerated = accelerated
             if (!accelerated) {
@@ -97,15 +113,24 @@ class ResearchManager(
     }
 
     fun getMaxSlots(turn: Int, globalGdpRank: Int = 1): Int {
-        return ResearchSlotGate.calculateUnlockedSlots(turn, completedTechs, globalGdpRank, tree.nodes)
+        return ResearchSlotGate.calculateUnlockedSlots(turn, completed, globalGdpRank, tree.nodes)
     }
 
-    fun getProject(techId: String): ActiveResearchProject? = activeProjects[techId]
+    fun getProject(techId: String): ActiveResearchProject? = projects[techId]
 
     fun getProgressPercent(techId: String): Double {
-        val p = activeProjects[techId] ?: return 0.0
+        val p = projects[techId] ?: return 0.0
         val node = tree.getNode(techId) ?: return 0.0
         return (p.progressMonths / node.baseDurationMonths * 100.0).coerceIn(0.0, 100.0)
+    }
+
+    /** Independent deep copy (completed set + in-flight projects), e.g. for save/load round-trips. */
+    fun deepCopy(): ResearchManager {
+        val copy = ResearchManager(tree, completed)
+        for ((id, p) in projects) {
+            copy.projects[id] = ActiveResearchProject(id, p.progressMonths, p.isAccelerated, p.consecutiveAcceleratedMonths)
+        }
+        return copy
     }
 
     /**
@@ -115,20 +140,22 @@ class ResearchManager(
      * @param treasuryMoney Current national treasury money balance (USD)
      * @param globalGdpRank Current global GDP ranking (1..10)
      * @param rngRolls Optional map of techId to deterministic burnout roll in [0.0, 1.0) for unit tests
-     * @param random Random generator used if rngRolls does not contain the techId
+     * @param random Burnout RNG; defaults to a stream seeded from [turn] so ticks are reproducible
+     * @param speedMultiplier Progress multiplier (e.g. rare-earth shortage penalty), applied after bonuses
      */
     fun tickMonth(
         turn: Int,
         treasuryMoney: Double,
         globalGdpRank: Int = 1,
         rngRolls: Map<String, Double>? = null,
-        random: Random = Random()
+        random: Random = Random(DEFAULT_BURNOUT_SEED + turn),
+        speedMultiplier: Double = 1.0
     ): ResearchTickResult {
         val maxSlots = getMaxSlots(turn, globalGdpRank)
 
         // 1. Calculate accelerated monthly cost and check emergency circuit breaker
         var totalAcceleratedMonthlyCost = 0.0
-        for (project in activeProjects.values) {
+        for (project in projects.values) {
             if (project.isAccelerated) {
                 val node = tree.getNode(project.techId)
                 if (node != null) {
@@ -142,7 +169,7 @@ class ResearchManager(
         if (CrashProgram.shouldTriggerCircuitBreaker(treasuryMoney, totalAcceleratedMonthlyCost)) {
             circuitBreakerFired = true
             // Immediately force-cancel acceleration across all active projects and revert to 1x normal speed
-            for (project in activeProjects.values) {
+            for (project in projects.values) {
                 project.isAccelerated = false
                 project.consecutiveAcceleratedMonths = 0
             }
@@ -154,7 +181,7 @@ class ResearchManager(
         var rareSpent = 0.0
         var steelSpent = 0.0
 
-        for (project in activeProjects.values) {
+        for (project in projects.values) {
             val node = tree.getNode(project.techId) ?: continue
             val moneyMult = if (project.isAccelerated) CrashProgram.TREASURY_COST_SURGE_MULTIPLIER else 1.0
             val resMult = if (project.isAccelerated) CrashProgram.RESOURCE_COST_SURGE_MULTIPLIER else 1.0
@@ -165,7 +192,7 @@ class ResearchManager(
             steelSpent += (node.costSteel.toDouble() / node.baseDurationMonths) * resMult
         }
 
-        val acceleratedProjects = activeProjects.values.filter { it.isAccelerated }
+        val acceleratedProjects = projects.values.filter { it.isAccelerated }
         val stabilityPenalty = acceleratedProjects.size * CrashProgram.STABILITY_DECAY_PER_PROJECT
         val maxConsecutiveMonths = acceleratedProjects.maxOfOrNull { it.consecutiveAcceleratedMonths + 1 } ?: 0
         val crowdingOutDrag = CrashProgram.calculateCrowdingOutDrag(acceleratedProjects.size, maxConsecutiveMonths)
@@ -174,10 +201,9 @@ class ResearchManager(
         val completedThisMonth = mutableListOf<String>()
         val burnoutFailures = mutableListOf<String>()
 
-        val aggregatedModifiers = TechModifierPipeline.aggregateModifiers(completedTechs, tree.nodes)
-        val generalSpeedBonus = aggregatedModifiers.techResearchSpeedBonus
+        val generalSpeedBonus = aggregatedModifiers().techResearchSpeedBonus
 
-        val iterator = activeProjects.values.iterator()
+        val iterator = projects.values.iterator()
         while (iterator.hasNext()) {
             val project = iterator.next()
             val node = tree.getNode(project.techId) ?: continue
@@ -201,12 +227,13 @@ class ResearchManager(
                 project.consecutiveAcceleratedMonths = 0
             }
 
-            val progressDelta = 1.0 * (1.0 + speedBonus + generalSpeedBonus)
+            val progressDelta = 1.0 * (1.0 + speedBonus + generalSpeedBonus) * speedMultiplier
             project.progressMonths += progressDelta
 
             if (project.progressMonths >= node.baseDurationMonths) {
                 completedThisMonth.add(project.techId)
-                completedTechs.add(project.techId)
+                completed.add(project.techId)
+                cachedModifiers = null
                 iterator.remove()
             }
         }
@@ -221,8 +248,21 @@ class ResearchManager(
             crowdingOutDrag = crowdingOutDrag,
             circuitBreakerTriggered = circuitBreakerFired,
             burnoutFailures = burnoutFailures,
-            activeSlotsCount = activeProjects.size,
+            activeSlotsCount = projects.size,
             maxSlotsAvailable = maxSlots
         )
+    }
+
+    companion object {
+        const val DEFAULT_BURNOUT_SEED = 0x7EC4L
+
+        /** Rebuilds a manager from persisted state (save/load); in-flight projects are adopted as given. */
+        fun restore(
+            completedTechs: Set<String>,
+            activeProjects: List<ActiveResearchProject>,
+            tree: TechTree = TechTree()
+        ): ResearchManager = ResearchManager(tree, completedTechs).also { manager ->
+            activeProjects.forEach { manager.projects[it.techId] = it }
+        }
     }
 }

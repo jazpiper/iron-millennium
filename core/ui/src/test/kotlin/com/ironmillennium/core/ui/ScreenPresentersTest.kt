@@ -33,7 +33,7 @@ class ScreenPresentersTest {
 
         assertEquals("2000.03", uiState.header.dateFormatted)
         assertEquals(3, uiState.header.turn)
-        assertEquals(4, uiState.header.defcon) // stability 70.0 < 75.0 -> DEFCON 4
+        assertEquals(5, uiState.header.defcon) // DefconCalculator: stability >= 70.0 -> DEFCON 5
         assertEquals("$80.0B", uiState.header.treasuryDisplay)
         assertEquals("$600.0B", uiState.macro.gdpDisplay)
         assertTrue(uiState.military.combatPowerFormatted.contains("CP"))
@@ -125,11 +125,10 @@ class ScreenPresentersTest {
     fun testCommandConsolePresenterRealismEvaluations() {
         val state = SimulationState(stability = 70.0, publicOpinion = 60.0, techTier = 1)
 
-        // 1. Direct approval command
+        // 1. Undecided command: deferred by the deterministic filter, never approved
         val fbDirect = CommandConsolePresenter.evaluateCommand("전산망 보안 강화 및 공공 데이터망 정비", state)
-        assertEquals("APPROVED_DIRECT", fbDirect.disposition)
-        assertEquals("[즉시 집행 승인]", fbDirect.dispositionBadge)
-        assertTrue(fbDirect.isSuccess)
+        assertNotEquals("APPROVED_DIRECT", fbDirect.disposition)
+        assertFalse(fbDirect.isSuccess)
 
         // 2. Multi-year project adaptation
         val fbAdapted = CommandConsolePresenter.evaluateCommand("차세대 스텔스 전투기 개발 착수", state)

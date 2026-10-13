@@ -1,39 +1,107 @@
 package com.ironmillennium.core.ai.service
 
-import com.ironmillennium.core.ai.command.CommandInterpreterPromptBuilder
+import com.ironmillennium.core.ai.command.FilterVerdict
 import com.ironmillennium.core.ai.command.RealismFilter
+import com.ironmillennium.core.ai.engine.FinishReason
+import com.ironmillennium.core.ai.engine.GrammarType
+import com.ironmillennium.core.ai.engine.InferenceScheduler
+import com.ironmillennium.core.ai.engine.LlmEngine
+import com.ironmillennium.core.ai.engine.MockLlmEngine
+import com.ironmillennium.core.ai.engine.PromptParts
+import com.ironmillennium.core.ai.engine.SamplingProfiles
+import com.ironmillennium.core.ai.engine.TokenCounter
 import com.ironmillennium.core.ai.model.AiPersona
 import com.ironmillennium.core.ai.model.CommandInterpretationResult
 import com.ironmillennium.core.ai.model.TurnNarrativeReport
+import com.ironmillennium.core.ai.parser.CommandParseOutcome
 import com.ironmillennium.core.ai.parser.JsonGuardFallbackParser
+import com.ironmillennium.core.ai.parser.ModifierBounds
 import com.ironmillennium.core.ai.persona.PersonaMetrics
 import com.ironmillennium.core.ai.persona.PersonaOrchestrator
-import com.ironmillennium.core.ai.pregen.CandidateDecision
-import com.ironmillennium.core.ai.pregen.LlmEngineInterface
-import com.ironmillennium.core.ai.pregen.MockLlmEngine
+import com.ironmillennium.core.ai.pregen.Briefing
+import com.ironmillennium.core.ai.pregen.Candidate
+import com.ironmillennium.core.ai.pregen.EnqueueResult
 import com.ironmillennium.core.ai.pregen.SpeculativePreGenQueue
+import com.ironmillennium.core.ai.prompt.BuiltPrompt
+import com.ironmillennium.core.ai.prompt.EngineWorldDigest
 import com.ironmillennium.core.ai.prompt.PromptStateSnapshot
 import com.ironmillennium.core.ai.prompt.SystemPromptBuilder
-import com.ironmillennium.core.ai.prompt.WorldDigest
+import com.ironmillennium.core.ai.prompt.WorldDigestMapper
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExecutorCoroutineDispatcher
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+data class CommandContext(
+    val techTier: Int = 1,
+    val nationId: String = "KOR",
+    val leaderTitle: String = "대통령"
+)
 
 /**
- * High-Level Service coordinating On-Device AI Game Master operations.
- * Implements prompt generation, persona selection, command filtering, recovery,
- * and speculative background pre-generation for 0ms perceptible turn latency.
+ * Facade over the on-device AI Game Master: persona selection, turn prompt construction,
+ * speculative briefing pre-generation and free-text command interpretation.
+ * The [InferenceScheduler] it creates owns [engine] and closes it on [shutdown].
  */
-class AiGameMaster(
-    var activePersona: AiPersona = AiPersona.SATIRICAL_CYNIC,
-    val engine: LlmEngineInterface = MockLlmEngine()
+class AiGameMaster private constructor(
+    engine: LlmEngine,
+    scope: CoroutineScope,
+    private val ownedDispatcher: ExecutorCoroutineDispatcher?,
+    initialPersona: AiPersona,
+    fallbackProvider: (turn: Int, choiceId: String) -> TurnNarrativeReport,
+    private val bounds: ModifierBounds
 ) : AutoCloseable {
 
-    private val promptBuilder = SystemPromptBuilder(activePersona)
-    val preGenQueue: SpeculativePreGenQueue = SpeculativePreGenQueue(engine = engine)
+    /** [scope] must be single-threaded; it runs the inference worker. */
+    constructor(
+        engine: LlmEngine,
+        scope: CoroutineScope,
+        initialPersona: AiPersona = AiPersona.SATIRICAL_CYNIC,
+        fallbackProvider: (turn: Int, choiceId: String) -> TurnNarrativeReport = DEFAULT_FALLBACK,
+        bounds: ModifierBounds = ModifierBounds()
+    ) : this(engine, scope, null, initialPersona, fallbackProvider, bounds)
 
-    /**
-     * Dynamically selects the most fitting persona based on geopolitical context.
-     * Conforms to docs/AI_PROMPT_ENGINEERING.md §3 and delegates continuous weighting
-     * to PersonaOrchestrator.
-     */
+    /** Runs inference on a dedicated daemon thread, released by [shutdown]. */
+    constructor(engine: LlmEngine) : this(engine, newInferenceDispatcher())
+
+    private constructor(engine: LlmEngine, dispatcher: ExecutorCoroutineDispatcher) : this(
+        engine, CoroutineScope(SupervisorJob() + dispatcher), dispatcher,
+        AiPersona.SATIRICAL_CYNIC, DEFAULT_FALLBACK, ModifierBounds()
+    )
+
+    @Deprecated("Inject the engine explicitly: AiGameMaster(engine). This wires the dev-only MockLlmEngine.")
+    constructor() : this(MockLlmEngine())
+
+    private val scheduler = InferenceScheduler(engine, scope)
+    private val closed = AtomicBoolean(false)
+
+    val preGenQueue = SpeculativePreGenQueue(scheduler, fallbackProvider, SamplingProfiles.turnReport())
+
+    @Volatile
+    var activePersona: AiPersona = initialPersona
+        private set
+
+    /** Thermal state MODERATE or worse: shrinks the turn-report output budget for subsequent generations. */
+    @Volatile
+    var thermalDegraded: Boolean = false
+        set(value) {
+            field = value
+            preGenQueue.profile = SamplingProfiles.turnReport(value)
+        }
+
+    fun adaptPersona(metrics: PersonaMetrics): AiPersona {
+        val selected = PersonaOrchestrator.selectPersona(metrics)
+        activePersona = selected
+        return selected
+    }
+
+    /** Legacy positional overload kept for core/ui; prefer [adaptPersona] with [PersonaMetrics]. */
     fun adaptPersona(
         stability: Int,
         defcon: Int,
@@ -43,123 +111,92 @@ class AiGameMaster(
         techFocusActive: Boolean = false,
         tensionIndex: Double = 50.0,
         debtToGdpRatio: Double = 0.50
-    ): AiPersona {
-        if (techFocusActive) {
-            activePersona = AiPersona.TECHNOCRATIC
-            promptBuilder.persona = activePersona
-            return activePersona
-        }
-
-        val metrics = PersonaMetrics(
+    ): AiPersona = adaptPersona(
+        PersonaMetrics(
             tensionIndex = tensionIndex,
             debtToGdpRatio = debtToGdpRatio,
             isAtWar = isAtWar,
             defcon = defcon,
             stability = stability.toDouble(),
             publicOpinion = approvalRating.toDouble(),
-            hasDisaster = hasDisaster
+            hasDisaster = hasDisaster,
+            techFocusActive = techFocusActive
         )
-        return adaptPersona(metrics)
-    }
+    )
+
+    /** Measured with [TokenCounter.HEURISTIC]: the engine is owned by the inference thread and must not be called from here. */
+    fun buildTurnPrompt(state: PromptStateSnapshot, digest: EngineWorldDigest? = null): BuiltPrompt =
+        SystemPromptBuilder.build(state, digest?.let(WorldDigestMapper::toPromptWorld), activePersona, TokenCounter.HEURISTIC)
+
+    fun speculate(turn: Int, candidates: List<Candidate>): EnqueueResult = preGenQueue.beginSpeculation(turn, candidates)
+
+    /** Non-suspending; a miss yields a deterministic fallback with its [com.ironmillennium.core.ai.pregen.MissReason]. */
+    fun briefing(turn: Int, candidate: Candidate): Briefing = preGenQueue.acquire(turn, candidate)
 
     /**
-     * Overload accepting formal PersonaMetrics structure.
+     * Deterministic filter first; undecided commands go to the model on the FOREGROUND lane.
+     * No first token within [COMMAND_TTFT_DEADLINE_MS], no result within [COMMAND_SOFT_CAP_MS] or unusable
+     * output → deferred zero-modifier result.
      */
-    fun adaptPersona(metrics: PersonaMetrics): AiPersona {
-        val selected = PersonaOrchestrator.selectPersona(metrics)
-        activePersona = selected
-        promptBuilder.persona = selected
-        return selected
-    }
+    suspend fun interpretCommand(text: String, ctx: CommandContext = CommandContext()): CommandInterpretationResult =
+        when (val verdict = RealismFilter.screen(text, ctx.techTier, ctx.nationId, ctx.leaderTitle)) {
+            is FilterVerdict.Final -> verdict.result
+            is FilterVerdict.NeedsInterpretation -> interpretWithModel(verdict.prompt, ctx.techTier)
+        }
 
-    /**
-     * Speculative Pre-Generation Queue Operations (0ms Latency Pipeline)
-     */
-    fun enqueueSpeculation(turn: Int, candidateDecisions: List<CandidateDecision>) {
-        preGenQueue.enqueueSpeculation(turn, candidateDecisions)
-    }
-
-    suspend fun acquireOrGenerateBriefing(
-        turn: Int,
-        decision: CandidateDecision,
-        timeoutMs: Long = 100
-    ): TurnNarrativeReport {
-        return preGenQueue.getOrGenerate(turn, decision, timeoutMs)
-    }
-
-    fun cancelActiveGeneration() {
-        preGenQueue.cancelActiveGeneration()
-    }
-
-    fun invalidateTurn(turn: Int) {
-        preGenQueue.invalidateTurn(turn)
-    }
-
-    /**
-     * Checks if Betrayal Hazard Index exceeds threshold (> 75).
-     * BHI = (100 - AlliedMilitaryCommitment) * 0.4 + (RivalTradeVolume * 0.3) + (PlayerWeaknessFactor * 0.3)
-     */
-    fun calculateBhi(
-        alliedMilitaryCommitment: Double,
-        rivalTradeVolume: Double,
-        playerWeaknessFactor: Double
-    ): Double {
-        return (100.0 - alliedMilitaryCommitment) * 0.4 + (rivalTradeVolume * 0.3) + (playerWeaknessFactor * 0.3)
-    }
-
-    fun isBlackSwanCondition(
-        stability: Double,
-        debtToGdp: Double,
-        forexBillions: Double,
-        covertOpExposed: Boolean = false,
-        diplomacyWithRival: Double = 0.0
-    ): Boolean {
-        if (stability < 28.0) return true
-        if (debtToGdp > 130.0 && forexBillions < 10.0) return true
-        if (covertOpExposed && diplomacyWithRival < -70.0) return true
-        return false
-    }
-
-    /**
-     * Builds the system prompt payload within the <400 token ceiling.
-     * Incorporates WorldDigest records and diplomatic dossier if provided.
-     */
-    fun createTurnPrompt(state: PromptStateSnapshot, worldDigest: WorldDigest? = null): String {
-        promptBuilder.persona = activePersona
-        return promptBuilder.buildSystemPrompt(state, worldDigest)
-    }
-
-    fun createTurnPrompt(state: PromptStateSnapshot): String {
-        return createTurnPrompt(state, null)
-    }
-
-    /**
-     * Evaluates a player free-text command using the deterministic realism filter first.
-     */
-    fun evaluatePlayerCommand(command: String, currentTechTier: Int = 1): CommandInterpretationResult {
-        return RealismFilter.evaluate(command, currentTechTier)
-    }
-
-    /**
-     * Builds an SLM prompt for a command that requires full AI interpretation.
-     */
-    fun createCommandPrompt(
-        command: String,
-        nationId: String = "KOR",
-        leaderTitle: String = "대통령",
-        currentTechTier: Int = 1
-    ): String {
-        return CommandInterpreterPromptBuilder.buildPrompt(command, nationId, leaderTitle, currentTechTier)
-    }
-
-    /**
-     * Parses or recovers an AI narrative report from raw LLM output.
-     */
-    fun parseNarrativeReport(rawOutput: String): TurnNarrativeReport {
-        return JsonGuardFallbackParser.parseOrRecover(rawOutput)
-    }
-
-    override fun close() {
+    /** Stops speculation and the inference worker, then closes the engine. Idempotent. */
+    suspend fun shutdown() {
+        if (!closed.compareAndSet(false, true)) return
         preGenQueue.close()
+        scheduler.shutdown()
+        ownedDispatcher?.close()
+    }
+
+    /** Blocking [shutdown]; do not call from the inference scope's own thread. */
+    override fun close() {
+        if (closed.get()) return
+        runBlocking { shutdown() }
+    }
+
+    private suspend fun interpretWithModel(prompt: PromptParts, techTier: Int): CommandInterpretationResult {
+        val handle = scheduler.submit(prompt, GrammarType.COMMAND_INTERPRETER, SamplingProfiles.COMMAND, InferenceScheduler.Lane.FOREGROUND)
+        try {
+            val done = withTimeoutOrNull(COMMAND_SOFT_CAP_MS) {
+                withTimeoutOrNull(COMMAND_TTFT_DEADLINE_MS) { handle.tokens.firstOrNull() ?: "" } ?: return@withTimeoutOrNull null
+                handle.await()
+            }
+            if (done == null) {
+                handle.cancel()
+                return RealismFilter.deferredResult()
+            }
+            // Truncated output is only trusted if it still parses strictly; regex rescue could take cut-off numbers.
+            val strictOnly = when (done.finish) {
+                FinishReason.STOP -> false
+                FinishReason.MAX_TOKENS -> true
+                else -> return RealismFilter.deferredResult()
+            }
+            return when (val outcome = JsonGuardFallbackParser.parseCommand(done.text, bounds, techTier, strictOnly)) {
+                is CommandParseOutcome.Parsed -> outcome.result
+                is CommandParseOutcome.Unusable -> RealismFilter.deferredResult()
+            }
+        } catch (e: CancellationException) {
+            handle.cancel()
+            throw e
+        }
+    }
+
+    companion object {
+        const val COMMAND_TTFT_DEADLINE_MS: Long = 3_000L
+
+        /** Total budget from submit to parsed result (docs/ONDEVICE_RUNTIME_SPEC.md §4.3). */
+        const val COMMAND_SOFT_CAP_MS: Long = 12_000L
+
+        private val DEFAULT_FALLBACK: (Int, String) -> TurnNarrativeReport =
+            { turn, _ -> JsonGuardFallbackParser.createTurnFallbackReport(turn) }
+
+        private fun newInferenceDispatcher(): ExecutorCoroutineDispatcher =
+            Executors.newSingleThreadExecutor { runnable ->
+                Thread(runnable, "ai-inference").apply { isDaemon = true }
+            }.asCoroutineDispatcher()
     }
 }

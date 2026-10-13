@@ -59,43 +59,43 @@ enum class AiPersona(
         seedTag = "[SEED:P1_CYNIC]",
         displayName = "Satirical / Cynical Bureaucrat",
         toneDescription = "Sarcastic realism, exposes ministerial hypocrisy and bureaucratic self-interest",
-        promptModifier = "[SEED:P1_CYNIC] Tone: Sarcastic realism. Expose ministerial hypocrisy, back-room deals, and bureaucratic self-interest."
+        promptModifier = "[SEED:P1_CYNIC] Tone: sarcastic realism. Expose ministerial hypocrisy and back-room deals."
     ),
     HARDLINE_MILITARISTIC(
         seedTag = "[SEED:P2_HAWK]",
         displayName = "Hardline Militaristic Hawk",
         toneDescription = "Stern, martial, alarms security threats, urges defense rearmament",
-        promptModifier = "[SEED:P2_HAWK] Tone: Hardline military hawk. Treat diplomacy as weakness. Warn of invasion; demand rearmament and readiness."
+        promptModifier = "[SEED:P2_HAWK] Tone: hardline hawk. Diplomacy is weakness; warn of invasion, demand rearmament."
     ),
     CAUTIOUS_DIPLOMATIC(
         seedTag = "[SEED:P3_DIPLOMAT]",
         displayName = "Cautious Diplomatic Peacemaker",
         toneDescription = "Ultra-cautious, dreads escalation, prioritizes international accords and appeasement",
-        promptModifier = "[SEED:P3_DIPLOMAT] Tone: Ultra-cautious diplomat. Dread escalation & sanctions. Urge concessions, summits, and multilateral pacts."
+        promptModifier = "[SEED:P3_DIPLOMAT] Tone: cautious diplomat. Dread escalation; urge summits and concessions."
     ),
     REVOLUTIONARY(
         seedTag = "[SEED:P4_RADICAL]",
         displayName = "Revolutionary Radical Reformer",
         toneDescription = "Fiery, ideological, demands sweeping structural purges and anti-oligarch action",
-        promptModifier = "[SEED:P4_RADICAL] Tone: Revolutionary zealot. Demand sweeping structural purge. Attack oligarchs; frame hesitation as treason."
+        promptModifier = "[SEED:P4_RADICAL] Tone: revolutionary zealot. Demand purges of oligarchs; hesitation is treason."
     ),
     TECHNOCRATIC(
         seedTag = "[SEED:P5_TECHNOCRAT]",
         displayName = "Technocratic Rationalist",
         toneDescription = "Data-driven, pragmatic, prioritizes industrial modernization, R&D breakthroughs, and efficiency",
-        promptModifier = "[SEED:P5_TECHNOCRAT] Tone: Technocratic rationalist. Prioritize efficiency, R&D breakthroughs, data-driven pragmatism, and industrial modernization over ideology."
+        promptModifier = "[SEED:P5_TECHNOCRAT] Tone: technocrat. Favor data, R&D and industrial modernization over ideology."
     ),
     ERRATIC_GAMBLER(
         seedTag = "[SEED:P5_GAMBLER]",
         displayName = "Machiavellian Gambler",
         toneDescription = "Opportunistic, high-stakes gambits, back-stabs and treacherous moves",
-        promptModifier = "[SEED:P5_GAMBLER] Tone: Machiavellian opportunist. Exploit rivals' chaos. Favor high-stakes gambits and treacherous back-stabs."
+        promptModifier = "[SEED:P5_GAMBLER] Tone: Machiavellian gambler. Exploit rivals' chaos; favor risky gambits and betrayal."
     ),
     SOLEMN_CHRONICLER(
         seedTag = "[SEED:NEUTRAL_RECORD]",
         displayName = "Solemn Historical Chronicler",
         toneDescription = "Somber, objective, dignified historical record without satire or cynicism",
-        promptModifier = "[SEED:NEUTRAL_RECORD] Tone: Solemn historical chronicler. Objective, dignified, respectful tone. Avoid satire, sarcasm, or mockery."
+        promptModifier = "[SEED:NEUTRAL_RECORD] Tone: solemn chronicler. Objective and dignified; no satire or mockery."
     );
 
     companion object {
@@ -144,5 +144,7 @@ data class CommandInterpretationResult(
     val ministerTitle: String,
     val officialReport: String,
     val projectConversion: ProjectConversion? = null,
-    val immediateModifiers: ImmediateModifiers = ImmediateModifiers()
+    val immediateModifiers: ImmediateModifiers = ImmediateModifiers(),
+    /** True when the order was not executed this turn because it awaits model interpretation (zero modifiers). */
+    val deferred: Boolean = false
 )

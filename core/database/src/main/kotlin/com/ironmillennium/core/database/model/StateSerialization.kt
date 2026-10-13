@@ -1,6 +1,10 @@
 package com.ironmillennium.core.database.model
 
 import com.ironmillennium.core.engine.model.SimulationState
+import com.ironmillennium.core.engine.tech.ActiveResearchProject
+import com.ironmillennium.core.engine.tech.ResearchManager
+import com.ironmillennium.core.engine.tech.TechTree
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -25,22 +29,30 @@ object StateSerialization {
     ): NationStateRecord {
         val resJson = JSONObject().apply {
             put("money", state.money)
-            put("stockpiles", JSONObject(state.stockpiles as Map<*, *>))
+            putOrdered(this, "stockpiles", state.stockpiles)
             put("baseProduction", JSONObject(state.baseProduction as Map<*, *>))
-            put("politicalPower", state.stability * 0.8 + state.publicOpinion * 0.2)
+            put("politicalPower", state.politicalPower)
         }.toString()
 
         val econJson = JSONObject().apply {
+            put("nationIso", state.nationIso)
+            put("turn", state.turn)
             put("gdp", state.gdp)
             put("potentialGdp", state.potentialGdp)
             put("debt", state.debt)
             put("taxRate", state.taxRate)
             put("unemployment", state.unemployment)
             put("inflation", state.inflation)
+            put("baseGrowth", state.baseGrowth)
+            put("naturalUnemployment", state.naturalUnemployment)
+            put("baseTradeBalanceMonthly", state.baseTradeBalanceMonthly)
+            put("bonusGrowthAnnual", state.bonusGrowthAnnual)
+            put("bonusTradeMonthly", state.bonusTradeMonthly)
         }.toString()
 
         val milJson = JSONObject().apply {
-            put("forces", JSONObject(state.forces as Map<*, *>))
+            putOrdered(this, "forces", state.forces)
+            put("unlockedUnitCodes", JSONArray(state.unlockedUnitCodes.sorted()))
             put("supplyLevel", state.supplyLevel)
             put("isAtWar", state.isAtWar)
             put("warMonths", state.warMonths)
@@ -48,11 +60,15 @@ object StateSerialization {
             put("totalCasualties", state.totalCasualties)
             put("victories", state.victories)
             put("defeats", state.defeats)
+            put("bonusCombatPower", state.bonusCombatPower)
+            put("bonusDeterrence", state.bonusDeterrence)
+            put("electronicsShortage", state.electronicsShortage)
         }.toString()
 
         val domJson = JSONObject().apply {
             put("stability", state.stability)
             put("publicOpinion", state.publicOpinion)
+            put("politicalPowerOffset", state.politicalPowerOffset)
             put("riotsCount", state.riotsCount)
             put("corruptionTier", state.corruptionTier)
             put("industrialTier", state.industrialTier)
@@ -103,6 +119,11 @@ object StateSerialization {
         record: NationStateRecord,
         target: SimulationState
     ) {
+        val storedIso = storedNationIso(record)
+        require(storedIso == null || storedIso.equals(target.nationIso, ignoreCase = true)) {
+            "Nation record for $storedIso cannot be restored into a ${target.nationIso} state"
+        }
+
         // 1. Resources
         runCatching {
             val resObj = JSONObject(record.resourcesJson)
@@ -110,11 +131,7 @@ object StateSerialization {
             if (resObj.has("stockpiles")) {
                 val stockObj = resObj.getJSONObject("stockpiles")
                 target.stockpiles.clear()
-                val keys = stockObj.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    target.stockpiles[k] = stockObj.getDouble(k)
-                }
+                for (k in orderedKeys(resObj, "stockpiles")) target.stockpiles[k] = stockObj.getDouble(k)
             }
             if (resObj.has("baseProduction")) {
                 val prodObj = resObj.getJSONObject("baseProduction")
@@ -130,12 +147,18 @@ object StateSerialization {
         // 2. Economy
         runCatching {
             val econObj = JSONObject(record.economyJson)
+            if (econObj.has("turn")) target.turn = econObj.getInt("turn")
             if (econObj.has("gdp")) target.gdp = econObj.getDouble("gdp")
             if (econObj.has("potentialGdp")) target.potentialGdp = econObj.getDouble("potentialGdp")
             if (econObj.has("debt")) target.debt = econObj.getDouble("debt")
             if (econObj.has("taxRate")) target.taxRate = econObj.getDouble("taxRate")
             if (econObj.has("unemployment")) target.unemployment = econObj.getDouble("unemployment")
             if (econObj.has("inflation")) target.inflation = econObj.getDouble("inflation")
+            if (econObj.has("baseGrowth")) target.baseGrowth = econObj.getDouble("baseGrowth")
+            if (econObj.has("naturalUnemployment")) target.naturalUnemployment = econObj.getDouble("naturalUnemployment")
+            if (econObj.has("baseTradeBalanceMonthly")) target.baseTradeBalanceMonthly = econObj.getDouble("baseTradeBalanceMonthly")
+            if (econObj.has("bonusGrowthAnnual")) target.bonusGrowthAnnual = econObj.getDouble("bonusGrowthAnnual")
+            if (econObj.has("bonusTradeMonthly")) target.bonusTradeMonthly = econObj.getDouble("bonusTradeMonthly")
         }
 
         // 3. Military
@@ -144,11 +167,12 @@ object StateSerialization {
             if (milObj.has("forces")) {
                 val forcesObj = milObj.getJSONObject("forces")
                 target.forces.clear()
-                val keys = forcesObj.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    target.forces[k] = forcesObj.getInt(k)
-                }
+                for (k in orderedKeys(milObj, "forces")) target.forces[k] = forcesObj.getInt(k)
+            }
+            if (milObj.has("unlockedUnitCodes")) {
+                val codes = milObj.getJSONArray("unlockedUnitCodes")
+                target.unlockedUnitCodes.clear()
+                for (i in 0 until codes.length()) target.unlockedUnitCodes.add(codes.getString(i))
             }
             if (milObj.has("supplyLevel")) target.supplyLevel = milObj.getDouble("supplyLevel")
             if (milObj.has("isAtWar")) target.isAtWar = milObj.getBoolean("isAtWar")
@@ -157,6 +181,9 @@ object StateSerialization {
             if (milObj.has("totalCasualties")) target.totalCasualties = milObj.getInt("totalCasualties")
             if (milObj.has("victories")) target.victories = milObj.getInt("victories")
             if (milObj.has("defeats")) target.defeats = milObj.getInt("defeats")
+            if (milObj.has("bonusCombatPower")) target.bonusCombatPower = milObj.getDouble("bonusCombatPower")
+            if (milObj.has("bonusDeterrence")) target.bonusDeterrence = milObj.getDouble("bonusDeterrence")
+            if (milObj.has("electronicsShortage")) target.electronicsShortage = milObj.getDouble("electronicsShortage")
         }
 
         // 4. Domestic
@@ -164,6 +191,7 @@ object StateSerialization {
             val domObj = JSONObject(record.domesticJson)
             if (domObj.has("stability")) target.stability = domObj.getDouble("stability")
             if (domObj.has("publicOpinion")) target.publicOpinion = domObj.getDouble("publicOpinion")
+            if (domObj.has("politicalPowerOffset")) target.politicalPowerOffset = domObj.getDouble("politicalPowerOffset")
             if (domObj.has("riotsCount")) target.riotsCount = domObj.getInt("riotsCount")
             if (domObj.has("corruptionTier")) target.corruptionTier = domObj.getInt("corruptionTier")
             if (domObj.has("industrialTier")) target.industrialTier = domObj.getInt("industrialTier")
@@ -191,20 +219,86 @@ object StateSerialization {
         }
     }
 
+    /** Fresh [SimulationState] for the record's nation (`nationIso` is immutable), restored from the record. */
+    fun toSimulationState(record: NationStateRecord): SimulationState =
+        SimulationState(nationIso = (storedNationIso(record) ?: record.nationId).uppercase())
+            .also { deserializeSimulationState(record, it) }
+
+    private fun storedNationIso(record: NationStateRecord): String? =
+        runCatching { JSONObject(record.economyJson).optString("nationIso", "") }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    /** Completed techs plus in-flight projects (progress, crash acceleration) of [manager] as a JSON object string. */
+    fun serializeResearch(manager: ResearchManager): String {
+        val active = JSONArray()
+        // Insertion order is kept: burnout rolls and modifier sums iterate in it, so a reload must replay identically.
+        for (p in manager.activeProjects.values) {
+            active.put(
+                JSONObject()
+                    .put("techId", p.techId)
+                    .put("progressMonths", p.progressMonths)
+                    .put("isAccelerated", p.isAccelerated)
+                    .put("consecutiveAcceleratedMonths", p.consecutiveAcceleratedMonths)
+            )
+        }
+        return JSONObject()
+            .put("completed", JSONArray(manager.completedTechs.toList()))
+            .put("active", active)
+            .toString()
+    }
+
+    /** Inverse of [serializeResearch]; null when [json] is absent or malformed (caller keeps its own manager). */
+    fun deserializeResearch(json: String?, tree: TechTree = TechTree()): ResearchManager? {
+        if (json.isNullOrBlank()) return null
+        return runCatching {
+            val obj = JSONObject(json)
+            val completedArr = obj.getJSONArray("completed")
+            val completed = (0 until completedArr.length()).map { completedArr.getString(it) }.toSet()
+            val activeArr = obj.getJSONArray("active")
+            val active = (0 until activeArr.length()).map { i ->
+                val p = activeArr.getJSONObject(i)
+                ActiveResearchProject(
+                    techId = p.getString("techId"),
+                    progressMonths = p.getDouble("progressMonths"),
+                    isAccelerated = p.optBoolean("isAccelerated", false),
+                    consecutiveAcceleratedMonths = p.optInt("consecutiveAcceleratedMonths", 0)
+                )
+            }
+            ResearchManager.restore(completed, active, tree)
+        }.getOrNull()
+    }
+
+    /** org.json objects are hash-ordered, so the map's key order is stored beside it as "<key>Order". */
+    private fun putOrdered(json: JSONObject, key: String, map: Map<String, Any>) {
+        json.put(key, JSONObject(map))
+        json.put("${key}Order", JSONArray(map.keys.toList()))
+    }
+
+    /** Keys of [json]'s [key] object in saved order; saves without an order array fall back to hash order. */
+    private fun orderedKeys(json: JSONObject, key: String): List<String> {
+        val obj = json.getJSONObject(key)
+        val order = json.optJSONArray("${key}Order")
+            ?.let { arr -> List(arr.length()) { arr.getString(it) } }.orEmpty().filter(obj::has).distinct()
+        return order + (obj.keySet() - order.toSet())
+    }
+
     /**
      * Extracts treasury (in dollars) and domestic stability from [NationStateRecord].
      */
     fun extractTreasuryAndStability(record: NationStateRecord): Pair<Double, Double> {
-        val treasury = runCatching {
-            val resObj = JSONObject(record.resourcesJson)
-            if (resObj.has("money")) resObj.getDouble("money") else 0.0
-        }.getOrDefault(0.0)
+        val (treasury, stability) = extractTreasuryAndStability(record.resourcesJson, record.domesticJson)
+        return Pair(treasury ?: 0.0, stability ?: 0.0)
+    }
 
-        val stability = runCatching {
-            val domObj = JSONObject(record.domesticJson)
-            if (domObj.has("stability")) domObj.getDouble("stability") else 0.0
-        }.getOrDefault(0.0)
-
+    /**
+     * Raw-JSON variant used by slot summaries; a component is null when its JSON is absent, malformed or lacks the key.
+     */
+    fun extractTreasuryAndStability(resourcesJson: String?, domesticJson: String?): Pair<Double?, Double?> {
+        val treasury = resourcesJson?.let { json ->
+            runCatching { JSONObject(json).takeIf { it.has("money") }?.getDouble("money") }.getOrNull()
+        }
+        val stability = domesticJson?.let { json ->
+            runCatching { JSONObject(json).takeIf { it.has("stability") }?.getDouble("stability") }.getOrNull()
+        }
         return Pair(treasury, stability)
     }
 }

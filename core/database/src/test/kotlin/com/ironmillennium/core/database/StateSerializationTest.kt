@@ -2,7 +2,12 @@ package com.ironmillennium.core.database
 
 import com.ironmillennium.core.database.model.NationStateRecord
 import com.ironmillennium.core.database.model.StateSerialization
+import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.SimulationState
+import com.ironmillennium.core.engine.model.TacticalDoctrine
+import com.ironmillennium.core.engine.tech.ActiveResearchProject
+import com.ironmillennium.core.engine.tech.ResearchManager
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
@@ -104,6 +109,123 @@ class StateSerializationTest {
         val (treasury, stability) = StateSerialization.extractTreasuryAndStability(record)
         assertEquals(90_000_000_000.0, treasury, 0.001)
         assertEquals(80.0, stability, 0.001)
+    }
+
+    @Test
+    fun everySimulationStateFieldRoundTrips() {
+        val original = SimulationState(
+            turn = 47,
+            gdp = 4_100_000_000_000.0,
+            debt = 5_000_000_000_000.0,
+            money = 12_345_678.9,
+            stability = 41.5,
+            publicOpinion = 37.25,
+            techTier = 3,
+            isAtWar = true,
+            warMonths = 4,
+            nationIso = "JPN",
+            baseGrowth = 0.012,
+            baseTradeBalanceMonthly = -350_000_000.0,
+            bonusGrowthAnnual = 0.004,
+            bonusCombatPower = 120.0,
+            bonusDeterrence = 0.15,
+            bonusTradeMonthly = 75_000_000.0,
+            electronicsShortage = 0.35,
+            politicalPowerOffset = -12.5
+        )
+        original.forces["CARRIER_STRIKE_GROUP"] = 1
+        original.unlockedUnitCodes.add("CARRIER_STRIKE_GROUP")
+        original.unlockedUnitCodes.remove("INFANTRY_DIV")
+        original.stockpiles["electronics"] = 3.5
+
+        val record = StateSerialization.serializeSimulationState(
+            slotId = 4, state = original, nationId = "JPN", nationName = "일본",
+            leaderName = "오부치 게이조", ideology = "민주주의", defconLevel = 3
+        )
+        val restored = StateSerialization.toSimulationState(record)
+
+        // Data-class equality covers every constructor field, so a newly added field that is not persisted fails here.
+        assertEquals(original, restored)
+        assertEquals(original.politicalPower, restored.politicalPower, 1e-9)
+    }
+
+    @Test
+    fun restoringIntoAnotherNationIsRejected() {
+        val record = StateSerialization.serializeSimulationState(
+            slotId = 1, state = SimulationState(nationIso = "USA"), nationId = "USA",
+            nationName = "미국", leaderName = "빌 클린턴", ideology = "민주주의", defconLevel = 5
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            StateSerialization.deserializeSimulationState(record, SimulationState(nationIso = "KOR"))
+        }
+    }
+
+    @Test
+    fun researchManagerRoundTrips() {
+        val manager = ResearchManager(initialCompletedTechs = setOf("tech_it_t1_gigabit_fiber"))
+        assertTrue(manager.startResearch("tech_mil_t1_jdam", turn = 1))
+        manager.setAccelerated("tech_mil_t1_jdam", true)
+        manager.tickMonth(turn = 1, treasuryMoney = 1e12)
+        manager.tickMonth(turn = 2, treasuryMoney = 1e12)
+        val project = manager.activeProjects.getValue("tech_mil_t1_jdam")
+
+        val restored = StateSerialization.deserializeResearch(StateSerialization.serializeResearch(manager))!!
+
+        assertEquals(manager.completedTechs, restored.completedTechs)
+        val restoredProject = restored.activeProjects.getValue("tech_mil_t1_jdam")
+        assertEquals(project.progressMonths, restoredProject.progressMonths, 1e-9)
+        assertTrue(restoredProject.isAccelerated)
+        assertEquals(project.consecutiveAcceleratedMonths, restoredProject.consecutiveAcceleratedMonths)
+        assertNull(StateSerialization.deserializeResearch("{broken"))
+        assertNull(StateSerialization.deserializeResearch(null))
+    }
+
+    @Test
+    fun saveLoadRoundTripReplaysIdenticalTurns() {
+        val policy = PolicyControls(
+            defenseShare = 0.22, infraShare = 0.22, rdShare = 0.18, socialShare = 0.24,
+            targetDoctrine = TacticalDoctrine.MANEUVER, oilImportTarget = 125.0, steelImportTarget = 25.0
+        )
+        fun freshEngine(): IronMillenniumEngine {
+            // Two crash programs inserted against alphabetical order, so a sorted reload would swap their burnout rolls.
+            val research = ResearchManager.restore(
+                IronMillenniumEngine.initialTechsFor("KOR"),
+                listOf(
+                    ActiveResearchProject("tech_mil_t4_railgun_proto", isAccelerated = true),
+                    ActiveResearchProject("tech_aero_t4_hypersonic_glide", isAccelerated = true)
+                )
+            )
+            return IronMillenniumEngine(SimulationState(money = 1e13), research).apply {
+                state.forces["STEALTH_STRIKE_WING"] = 1 // appended after the defaults; reload must keep that order
+            }
+        }
+
+        val continuous = freshEngine()
+        repeat(30) { continuous.step(policy) }
+
+        val firstHalf = freshEngine()
+        repeat(10) { firstHalf.step(policy) }
+        val record = StateSerialization.serializeSimulationState(
+            slotId = 1, state = firstHalf.state, nationId = "KOR", nationName = "대한민국",
+            leaderName = "김대중", ideology = "민주주의", defconLevel = 3
+        )
+        val reloaded = IronMillenniumEngine(
+            StateSerialization.toSimulationState(record),
+            StateSerialization.deserializeResearch(StateSerialization.serializeResearch(firstHalf.research))!!
+        )
+        assertEquals(firstHalf.state.forces.keys.toList(), reloaded.state.forces.keys.toList())
+        assertEquals(firstHalf.state.stockpiles.keys.toList(), reloaded.state.stockpiles.keys.toList())
+        assertEquals(firstHalf.research.activeProjects.keys.toList(), reloaded.research.activeProjects.keys.toList())
+        assertEquals(firstHalf.research.completedTechs.toList(), reloaded.research.completedTechs.toList())
+        repeat(20) { reloaded.step(policy) }
+
+        assertEquals(continuous.history.drop(10), reloaded.history)
+        assertEquals(continuous.state, reloaded.state)
+        assertEquals(continuous.research.completedTechs.toList(), reloaded.research.completedTechs.toList())
+        assertEquals(
+            continuous.research.activeProjects.values.map { it.techId to it.progressMonths },
+            reloaded.research.activeProjects.values.map { it.techId to it.progressMonths }
+        )
     }
 
     @Test

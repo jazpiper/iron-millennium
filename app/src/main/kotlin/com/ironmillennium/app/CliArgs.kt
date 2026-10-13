@@ -1,0 +1,68 @@
+package com.ironmillennium.app
+
+/** Validated command-line options. [turns] or [playthrough] selects the headless run. */
+data class CliArgs(
+    val nation: String = "KOR",
+    val turns: Int? = null,
+    val playthrough: Boolean = false,
+    val debug: Boolean = false,
+    val dbPath: String? = null,
+    val resume: Boolean = false,
+    val mockLlm: Boolean = false,
+    val help: Boolean = false
+) {
+    val headless: Boolean get() = playthrough || turns != null
+
+    /** Turns to run headless: `--turns=N`, else the full campaign. */
+    val headlessTurns: Int get() = turns ?: MAX_TURNS
+
+    sealed interface ParseResult {
+        data class Ok(val args: CliArgs) : ParseResult
+
+        /** [message] is printed to stderr and the process exits with [EXIT_USAGE]. */
+        data class Error(val message: String) : ParseResult
+    }
+
+    companion object {
+        const val EXIT_USAGE = 2
+        const val MAX_TURNS = 120
+
+        /** [validNations]: playable nation codes (upper case); `--nation` must be one of them. */
+        fun parse(args: List<String>, validNations: Collection<String>): ParseResult {
+            var result = CliArgs()
+            for (raw in args) {
+                val arg = raw.trim()
+                result = when {
+                    arg == "--help" || arg == "-h" -> result.copy(help = true)
+                    arg == "--playthrough" -> result.copy(playthrough = true)
+                    arg == "--debug" -> result.copy(debug = true)
+                    arg == "--resume" -> result.copy(resume = true)
+                    arg == "--mock-llm" -> result.copy(mockLlm = true)
+                    arg.startsWith("--nation=") -> {
+                        val code = arg.removePrefix("--nation=").trim().uppercase()
+                        if (code !in validNations) {
+                            return ParseResult.Error(
+                                "알 수 없는 국가 코드 '$code'. 가능한 코드: ${validNations.sorted().joinToString(", ")}"
+                            )
+                        }
+                        result.copy(nation = code)
+                    }
+                    arg.startsWith("--turns=") -> {
+                        val n = arg.removePrefix("--turns=").trim().toIntOrNull()
+                        if (n == null || n !in 1..MAX_TURNS) {
+                            return ParseResult.Error("--turns 값은 1..$MAX_TURNS 정수여야 합니다: '${arg.removePrefix("--turns=")}'")
+                        }
+                        result.copy(turns = n)
+                    }
+                    arg.startsWith("--db=") -> {
+                        val path = arg.removePrefix("--db=").trim()
+                        if (path.isEmpty()) return ParseResult.Error("--db 경로가 비어 있습니다.")
+                        result.copy(dbPath = path)
+                    }
+                    else -> return ParseResult.Error("알 수 없는 옵션 '$arg'. --help 로 사용법을 확인하세요.")
+                }
+            }
+            return ParseResult.Ok(result)
+        }
+    }
+}

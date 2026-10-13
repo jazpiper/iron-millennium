@@ -30,6 +30,12 @@ interface AudioEngineService {
     var volume: Float
 
     /**
+     * When true, [playSfx] and [playLoop] still record the dispatch but never touch audio hardware
+     * (e.g. during fast-forward). Defaults to false.
+     */
+    var suppressPlayback: Boolean
+
+    /**
      * Triggers playback of a one-shot procedural sound effect by ID.
      */
     fun playSfx(clip: AudioClipId)
@@ -62,28 +68,35 @@ interface AudioEngineService {
 
 /**
  * Factory creating the default audio engine service instance.
- * Automatically detects whether hardware audio mixers are available:
+ * - Returns [NoOpAudioEngineService] when the system property `ironmillennium.audio` is `off`.
  * - If mixers are present and operational, instantiates [JavaSoundAudioEngineService].
  * - If running in a headless Linux server or container without audio lines,
  *   gracefully returns [MockAudioEngineService] to prevent runtime crashes.
  */
 fun createDefaultAudioService(baseAssetDir: File? = null): AudioEngineService {
-    val mixersAvailable = try {
+    if (System.getProperty("ironmillennium.audio") == "off") {
+        return NoOpAudioEngineService()
+    }
+    return if (probeAudioHardware()) {
+        JavaSoundAudioEngineService(baseAssetDir, hardwareAvailable = true)
+    } else {
+        MockAudioEngineService()
+    }
+}
+
+/**
+ * Probes whether the host has an operational audio mixer able to open a [javax.sound.sampled.Clip].
+ */
+internal fun probeAudioHardware(): Boolean {
+    return try {
         val mixers = AudioSystem.getMixerInfo()
         if (mixers.isNullOrEmpty()) {
             false
         } else {
-            val clip = AudioSystem.getClip()
-            clip.close()
+            AudioSystem.getClip().close()
             true
         }
     } catch (_: Throwable) {
         false
-    }
-
-    return if (mixersAvailable) {
-        JavaSoundAudioEngineService(baseAssetDir)
-    } else {
-        MockAudioEngineService()
     }
 }

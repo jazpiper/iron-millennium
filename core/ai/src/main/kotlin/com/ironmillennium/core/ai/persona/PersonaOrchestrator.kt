@@ -14,7 +14,8 @@ data class PersonaMetrics(
     val defcon: Int = 4,
     val stability: Double = 70.0,
     val publicOpinion: Double = 60.0,
-    val hasDisaster: Boolean = false
+    val hasDisaster: Boolean = false,
+    val techFocusActive: Boolean = false
 )
 
 /**
@@ -41,7 +42,7 @@ data class PersonaWeights(
  * - W_BUREAUCRAT / RADICAL (Ideological purge, state authority)
  * - W_GAMBLER (Machiavellian opportunism, high-risk gambits)
  *
- * Implements hard tragedy override to SOLEMN_CHRONICLER on disasters.
+ * Override order: disaster (SOLEMN_CHRONICLER) → tech focus (TECHNOCRATIC) → weights.
  * Supports canonical and alias seed names ([SEED:P3_DOVE], [SEED:P4_BUREAUCRAT], etc.).
  */
 object PersonaOrchestrator {
@@ -76,14 +77,15 @@ object PersonaOrchestrator {
         val warMultiplier = if (metrics.isAtWar) 1.0 else 0.0
         val defconInverted = (5 - defcon).coerceIn(0, 4)
 
-        // Continuous Dynamic Weighting Formulas:
-        val hawkWeight = 10.0 + (defconInverted * 12.0) + (tension * 0.50) + (warMultiplier * 50.0)
+        // Continuous Dynamic Weighting Formulas (spec §3.1: DEFCON 3 or higher alert favours the Hawk):
+        val hawkWeight = 10.0 + (defconInverted * 12.0) + (if (defcon <= 3) 30.0 else 0.0) +
+                (tension * 0.50) + (warMultiplier * 50.0)
 
         val cynicWeight = 25.0 + (debtStress * 0.50) +
                 ((50.0 - abs(stability - 50.0)).coerceAtLeast(0.0) * 0.40) -
                 (warMultiplier * 30.0)
 
-        val doveWeight = 20.0 + (if (defcon == 3) 30.0 else 0.0) +
+        val doveWeight = 20.0 +
                 ((100.0 - tension) * 0.35) +
                 (stability * 0.15) -
                 (warMultiplier * 50.0)
@@ -108,7 +110,11 @@ object PersonaOrchestrator {
             AiPersona.SATIRICAL_CYNIC to cynicWeight
         )
 
-        val winner = candidates.maxByOrNull { it.second }?.first ?: AiPersona.SATIRICAL_CYNIC
+        val winner = if (metrics.techFocusActive) {
+            AiPersona.TECHNOCRATIC
+        } else {
+            candidates.maxByOrNull { it.second }?.first ?: AiPersona.SATIRICAL_CYNIC
+        }
 
         return PersonaWeights(
             hawk = hawkWeight,

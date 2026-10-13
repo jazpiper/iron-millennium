@@ -106,6 +106,10 @@ object HistoricalBaselines {
         val years = (turn - 1) / 12.0
         return base * Math.pow(1.0 + growth, years)
     }
+
+    /** One-month step of the same trajectory: getHistoricalGdp(n, t) * factor == getHistoricalGdp(n, t + 1). */
+    fun monthlyGrowthFactor(nation: NationId): Double =
+        Math.pow(1.0 + (ANNUAL_GROWTH[nation] ?: 0.03), 1.0 / 12.0)
 }
 
 /**
@@ -125,12 +129,13 @@ object DivergenceTracker {
         currentRelations: Map<Pair<NationId, NationId>, Double>,
         currentGdp: Map<NationId, Double>,
         anchors: List<HistoricalAnchor>,
-        activeLeaders: Map<NationId, String>
+        activeLeaders: Map<NationId, String>,
+        playerNation: NationId? = null
     ): Double {
         val dRel = calculateRelationsDivergence(turn, currentRelations)
         val dPow = calculatePowerDivergence(turn, currentGdp)
         val dEvt = calculateEventDivergence(turn, anchors)
-        val dLead = calculateLeadershipDivergence(turn, activeLeaders)
+        val dLead = calculateLeadershipDivergence(turn, activeLeaders, playerNation)
 
         val total = 0.35 * dRel + 0.25 * dPow + 0.25 * dEvt + 0.15 * dLead
         return total.coerceIn(0.0, 1.0)
@@ -202,12 +207,14 @@ object DivergenceTracker {
 
     /**
      * Leadership divergence measuring the fraction of major NPC nations whose ruling leader differs from history.
+     * The player's own nation is excluded when given (§3.2 D_lead counts NPCs only).
      */
     fun calculateLeadershipDivergence(
         turn: Int,
-        activeLeaders: Map<NationId, String>
+        activeLeaders: Map<NationId, String>,
+        playerNation: NationId? = null
     ): Double {
-        val npcMajors = NationId.MAJOR_NATIONS.filter { it != NationId.KOR } // Default assumption: KOR is player or evaluated separately
+        val npcMajors = NationId.MAJOR_NATIONS.filter { it != playerNation }
         if (npcMajors.isEmpty()) return 0.0
 
         var nonHistoricalCount = 0

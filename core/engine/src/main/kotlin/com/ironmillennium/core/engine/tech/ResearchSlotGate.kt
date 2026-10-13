@@ -92,12 +92,26 @@ object ResearchSlotGate {
         globalGdpRank: Int = 1,
         catalog: Map<String, TechNode> = TechCatalog.ALL_NODES
     ): Int {
-        val slot2Unlocked = checkSlot2(turn, completedTechs, catalog).isUnlocked
-        if (!slot2Unlocked) return 1
-
-        val slot3Unlocked = checkSlot3(turn, completedTechs, globalGdpRank, catalog).isUnlocked
-        return if (slot3Unlocked) 3 else 2
+        if (!isSlot2Open(turn, completedTechs, catalog)) return 1
+        return if (isSlot3Open(turn, completedTechs, globalGdpRank, catalog)) 3 else 2
     }
+
+    // Boolean-only fast paths: same rules as checkSlot2/checkSlot3 without building diagnostic messages.
+    private fun isSlot2Open(turn: Int, completedTechs: Set<String>, catalog: Map<String, TechNode>): Boolean =
+        turn >= SLOT_2_MIN_TURN &&
+            completedTechs.contains(SLOT_2_REQUIRED_TECH) &&
+            completedTechs.count { id -> catalog[id]?.tier == TechTier.TIER_1 } >= SLOT_2_MIN_T1_COUNT
+
+    private fun isSlot3Open(
+        turn: Int,
+        completedTechs: Set<String>,
+        globalGdpRank: Int,
+        catalog: Map<String, TechNode>
+    ): Boolean =
+        turn >= SLOT_3_MIN_TURN &&
+            globalGdpRank <= SLOT_3_MAX_GDP_RANK &&
+            completedTechs.contains(SLOT_3_REQUIRED_TECH) &&
+            completedTechs.count { id -> catalog[id]?.tier == TechTier.TIER_2 } >= SLOT_3_MIN_T2_COUNT
 
     /**
      * Checks if a specific slot index (1..3) is unlocked.

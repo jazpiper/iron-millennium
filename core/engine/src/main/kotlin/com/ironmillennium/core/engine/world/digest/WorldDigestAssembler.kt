@@ -24,17 +24,11 @@ object WorldDigestAssembler {
         val visibility: Visibility = Visibility.PUBLIC,
         val magnitude: Int = 1,
         val rationale: List<RationaleTag> = emptyList(),
-        val rationaleTags: List<RationaleTag> = rationale,
-        val leader: String = "",
-        val leaderName: String = leader,
+        val leaderName: String = "",
         val quoteSeed: String = ""
     ) {
         val effectiveActionType: String
             get() = if (actionType.isNotBlank()) actionType else actionKey.name
-        val effectiveRationale: List<RationaleTag>
-            get() = if (rationale.isNotEmpty()) rationale else rationaleTags
-        val effectiveLeader: String
-            get() = if (leaderName.isNotBlank()) leaderName else leader
     }
 
     /**
@@ -43,20 +37,15 @@ object WorldDigestAssembler {
     fun assemble(
         turn: Int,
         observerNation: NationId = NationId.KOR,
-        playerNation: NationId = observerNation,
         candidateRecords: List<CandidateDigestRecord> = emptyList(),
-        candidates: List<CandidateDigestRecord> = candidateRecords,
         alliedBhi: Double = 0.0,
         bhiCounterpart: NationId? = null,
         isBhiIntercepted: Boolean = false,
         globalGravity: Double = 1.0,
         playerAllies: Set<NationId> = emptySet()
     ): WorldDigest {
-        val effectiveObserver = if (observerNation != NationId.KOR) observerNation else playerNation
-        val records = if (candidates.isNotEmpty()) candidates else candidateRecords
-
         // Step 1 & 2: Information Firewall - Strictly keep only PUBLIC or INTERCEPTED actions
-        val visibleCandidates = records.filter {
+        val visibleCandidates = candidateRecords.filter {
             it.visibility == Visibility.PUBLIC || it.visibility == Visibility.INTERCEPTED
         }
 
@@ -67,7 +56,7 @@ object WorldDigestAssembler {
         val sorted = visibleCandidates.sortedWith(
             compareByDescending<CandidateDigestRecord> { it.magnitude }
                 .thenByDescending {
-                    (it.actor == effectiveObserver || it.target == effectiveObserver || (it.target != null && it.target in playerAllies))
+                    (it.actor == observerNation || it.target == observerNation || (it.target != null && it.target in playerAllies))
                 }
         )
 
@@ -81,8 +70,8 @@ object WorldDigestAssembler {
                 isHistorical = it.isHistorical,
                 visibility = it.visibility,
                 magnitude = it.magnitude,
-                rationale = it.effectiveRationale.take(2),
-                leader = it.effectiveLeader,
+                rationale = it.rationale.take(2),
+                leader = it.leaderName,
                 quoteSeed = it.quoteSeed
             )
         }
@@ -90,7 +79,7 @@ object WorldDigestAssembler {
         // Step 5: Diplomatic Dossier (only if BHI > 75 AND intercepted)
         val dossier = if (alliedBhi > 75.0 && isBhiIntercepted && bhiCounterpart != null) {
             DiplomaticDossier(
-                actor = effectiveObserver.name,
+                actor = observerNation.name,
                 counterpart = bhiCounterpart.name,
                 formalRelation = 60,
                 bhi = alliedBhi,

@@ -42,6 +42,9 @@ object InstitutionVoting {
     ): VoteChoice {
         val target = resolution.target
 
+        // 0. A sponsor never vetoes its own resolution
+        if (p5 == resolution.sponsor) return VoteChoice.YES
+
         // 1. Target is self -> Veto (NO)
         if (target == p5) return VoteChoice.NO
 
@@ -81,11 +84,13 @@ object InstitutionVoting {
     /**
      * Conducts a full UNSC vote on an introduced resolution.
      * Passes iff Total YES >= 9 AND P5 Vetoes == 0.
+     * [p5Overrides] replaces the AI vote of a P5 member (the player's own choice when it holds a permanent seat).
      */
     fun voteUnsc(
         resolution: UnResolution,
         turn: Int,
-        relations: Map<Pair<NationId, NationId>, Double>
+        relations: Map<Pair<NationId, NationId>, Double>,
+        p5Overrides: Map<NationId, VoteChoice> = emptyMap()
     ): VoteOutcome {
         val e10Yes = calculateE10YesVotes(resolution.sponsor, relations)
         val e10No = 10 - e10Yes
@@ -97,7 +102,7 @@ object InstitutionVoting {
         var p5Abstain = 0
 
         for (p5 in NationId.P5_NATIONS) {
-            val choice = evaluateP5Vote(p5, resolution, turn, relations)
+            val choice = p5Overrides[p5] ?: evaluateP5Vote(p5, resolution, turn, relations)
             p5Votes[p5] = choice
             when (choice) {
                 VoteChoice.YES -> p5Yes++

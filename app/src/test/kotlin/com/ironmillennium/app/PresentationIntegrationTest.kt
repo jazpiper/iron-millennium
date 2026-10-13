@@ -40,7 +40,7 @@ class PresentationIntegrationTest {
         val consoleText = renderer.renderCommandConsole(controller.commandState.value)
         assertTrue(consoleText.contains("국무회의 콘솔"))
 
-        val feedback = controller.submitPlayerCommand("전국 초고속 통신망 조기 확충 사업 지원")
+        val feedback = controller.submitPlayerCommand("전국 초고속 인터넷망 조기 확충 사업 지원")
         assertTrue(feedback.isSuccess)
         assertNotNull(feedback.officialReport)
 

@@ -1,6 +1,7 @@
 package com.ironmillennium.core.engine.world.state
 
 import com.ironmillennium.core.engine.world.*
+import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
 import com.ironmillennium.core.engine.world.diplomacy.Treaty
 import com.ironmillennium.core.engine.world.diplomacy.TreatyType
 import com.ironmillennium.core.engine.world.diplomacy.WarState
@@ -36,16 +37,27 @@ data class WorldState(
     val flags: Set<String> = emptySet(),
     val globalGravity: Double = 1.0,
     val regionalGravity: Map<Region, Double> = Region.entries.associateWith { 1.0 },
-    val lastDigest: WorldDigest? = null
+    val lastDigest: WorldDigest? = null,
+    /** Ruling leader name per major nation; compared against the catalog for D_lead (§3.2). */
+    val leaders: Map<NationId, String> = emptyMap()
 ) {
     fun getRelation(a: NationId, b: NationId): Double {
         if (a == b) return 100.0
         return relations[a to b] ?: relations[b to a] ?: 0.0
     }
 
-    fun getEquilibriumRelation(a: NationId, b: NationId): Double {
-        if (a == b) return 100.0
-        return equilibriumRelations[a to b] ?: equilibriumRelations[b to a] ?: 0.0
+    /** Nations bound to [nation] by an unexpired DEFENSE_PACT. */
+    fun defensePactPartners(nation: NationId): Set<NationId> =
+        activeTreaties
+            .filter { it.type == TreatyType.DEFENSE_PACT && it.involves(nation) && !it.isExpired(turn) }
+            .flatMapTo(mutableSetOf()) { it.parties }
+            .apply { remove(nation) }
+
+    /** USA when it is a defense partner, otherwise the militarily strongest partner; null without allies. */
+    fun mainAlly(nation: NationId): NationId? {
+        val partners = defensePactPartners(nation)
+        if (NationId.USA in partners) return NationId.USA
+        return partners.maxByOrNull { militaryStrengths[it] ?: 0.0 }
     }
 
     fun getNetwork(instigator: NationId, target: NationId): Int {
@@ -68,14 +80,12 @@ data class WorldState(
                 initialEqRelations[pair.second to pair.first] = rel
             }
 
-            // Cross-populate all major nation pairs
+            // Cross-populate all remaining pairs (core pairs above already cover USA's allies and RUS–CHN)
             for (a in NationId.entries) {
                 for (b in NationId.entries) {
                     if (a != b && !initialRelations.containsKey(a to b)) {
                         val defaultRel = when {
-                            (a == NationId.USA && b in setOf(NationId.GBR, NationId.JPN, NationId.DEU, NationId.FRA, NationId.KOR)) -> 60.0
                             (a == NationId.CHN && b == NationId.PRK) -> 50.0
-                            (a == NationId.RUS && b == NationId.CHN) -> 45.0
                             (a == NationId.USA && b == NationId.PRK) -> -60.0
                             (a == NationId.USA && b == NationId.IRQ) -> -70.0
                             (a == NationId.USA && b == NationId.IRN) -> -65.0
@@ -111,10 +121,10 @@ data class WorldState(
 
             // Starting Treaties
             val treaties = listOf(
-                Treaty("TRT_US_KOR_MUTUAL_DEFENSE", TreatyType.DEFENSE_PACT, setOf(NationId.USA, NationId.KOR), 1),
-                Treaty("TRT_US_JPN_SECURITY", TreatyType.DEFENSE_PACT, setOf(NationId.USA, NationId.JPN), 1),
-                Treaty("TRT_NATO_ALLIANCE", TreatyType.DEFENSE_PACT, setOf(NationId.USA, NationId.GBR, NationId.FRA, NationId.DEU), 1),
-                Treaty("TRT_KOR_PRK_ARMISTICE", TreatyType.ARMISTICE, setOf(NationId.KOR, NationId.PRK), 1)
+                Treaty("TRT_US_KOR_MUTUAL_DEFENSE", TreatyType.DEFENSE_PACT, setOf(NationId.USA, NationId.KOR), 1, isHistoricalBaseline = true),
+                Treaty("TRT_US_JPN_SECURITY", TreatyType.DEFENSE_PACT, setOf(NationId.USA, NationId.JPN), 1, isHistoricalBaseline = true),
+                Treaty("TRT_NATO_ALLIANCE", TreatyType.DEFENSE_PACT, setOf(NationId.USA, NationId.GBR, NationId.FRA, NationId.DEU), 1, isHistoricalBaseline = true),
+                Treaty("TRT_KOR_PRK_ARMISTICE", TreatyType.ARMISTICE, setOf(NationId.KOR, NationId.PRK), 1, isHistoricalBaseline = true)
             )
 
             // Starting Networks
@@ -139,7 +149,7 @@ data class WorldState(
                 relations = initialRelations,
                 equilibriumRelations = initialEqRelations,
                 militaryStrengths = ms,
-                gdp = HistoricalBaselines.BASE_GDP_2000,
+                gdp = NationId.MAJOR_NATIONS.associateWith { HistoricalBaselines.getHistoricalGdp(it, startTurn) },
                 treasury = NationId.MAJOR_NATIONS.associateWith { 50.0 },
                 politicalPower = NationId.MAJOR_NATIONS.associateWith { 100 },
                 stability = NationId.MAJOR_NATIONS.associateWith { 75.0 },
@@ -156,7 +166,8 @@ data class WorldState(
                 flags = emptySet(),
                 globalGravity = 1.0,
                 regionalGravity = Region.entries.associateWith { 1.0 },
-                lastDigest = null
+                lastDigest = null,
+                leaders = NationId.MAJOR_NATIONS.associateWith { LeaderProfileCatalog.getProfile(it, startTurn).name }
             )
         }
     }

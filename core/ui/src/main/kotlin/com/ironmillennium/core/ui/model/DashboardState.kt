@@ -18,7 +18,8 @@ data class DashboardHeaderState(
     val politicalPower: Double,
     val nationId: String = "KOR",
     val nationName: String = "대한민국",
-    val leaderName: String = "김대중"
+    val leaderName: String = "김대중",
+    val theaterLabel: String = "동아시아"
 )
 
 data class ResourceGaugeState(

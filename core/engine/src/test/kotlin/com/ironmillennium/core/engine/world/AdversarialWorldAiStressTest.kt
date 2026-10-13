@@ -247,8 +247,8 @@ class AdversarialWorldAiStressTest {
             turn = 50,
             profile = hawkProfile,
             relation = -100.0,
-            consecutiveTurnsCrisis = 10,
-            aggression = 100.0
+            consecutiveCrisisTurns = 10,
+            aggression = 1.0
         )
         assertFalse(korPrkWar, "KOR must never trigger war declaration on PRK via War Gate")
 
@@ -258,7 +258,7 @@ class AdversarialWorldAiStressTest {
             turn = 50,
             profile = hawkProfile,
             relation = -90.0,
-            consecutiveTurnsCrisis = 5,
+            consecutiveCrisisTurns = 5,
             predictedCombatGain = 0.50,
             defensePactCountOfDefender = 3,
             p5InterventionRisk = 0.80

@@ -192,7 +192,7 @@ class AudioEngineServiceTest {
     @Test
     fun testJavaSoundAudioEngineServiceHeadlessSafety() {
         val sfxDir = resolveSfxDirectory()
-        val service = JavaSoundAudioEngineService(sfxDir)
+        val service = JavaSoundAudioEngineService(sfxDir, hardwareAvailable = false)
 
         assertNotNull(service.assetDirectory)
         assertTrue(service.assetDirectory!!.exists())
@@ -237,10 +237,85 @@ class AudioEngineServiceTest {
             service.stopAll()
         }
 
-        assertEquals(3, service.playedHistory.size)
-        assertEquals(AudioClipId.RADIO_CHIRP, service.playedHistory[0])
-        assertEquals(AudioClipId.CLASSIFIED_STAMP, service.playedHistory[1])
-        assertEquals(AudioClipId.BUNKER_AMBIENT, service.playedHistory[2])
+        if (System.getProperty("ironmillennium.audio") == "off") {
+            assertTrue(service is NoOpAudioEngineService, "audio=off must yield the no-op service")
+            assertTrue(service.playedHistory.isEmpty())
+        } else {
+            assertEquals(3, service.playedHistory.size)
+            assertEquals(AudioClipId.RADIO_CHIRP, service.playedHistory[0])
+            assertEquals(AudioClipId.CLASSIFIED_STAMP, service.playedHistory[1])
+            assertEquals(AudioClipId.BUNKER_AMBIENT, service.playedHistory[2])
+        }
+    }
+
+    @Test
+    fun testFactoryReturnsNoOpWhenAudioPropertyOff() {
+        val previous = System.getProperty("ironmillennium.audio")
+        try {
+            System.setProperty("ironmillennium.audio", "off")
+            assertTrue(createDefaultAudioService() is NoOpAudioEngineService)
+        } finally {
+            if (previous == null) System.clearProperty("ironmillennium.audio")
+            else System.setProperty("ironmillennium.audio", previous)
+        }
+    }
+
+    @Test
+    fun testJavaSoundHistoryIsCappedButDispatchCountIsNot() {
+        val service = JavaSoundAudioEngineService(resolveSfxDirectory(), hardwareAvailable = false)
+        repeat(1000) { service.playSfx(AudioClipId.TELETYPE_KEY) }
+        service.playSfx(AudioClipId.ALERT_KLAXON)
+
+        assertEquals(1001L, service.dispatchCount)
+        assertEquals(256, service.playedHistory.size)
+        assertEquals(AudioClipId.ALERT_KLAXON, service.playedHistory.last())
+        assertEquals(AudioClipId.ALERT_KLAXON, service.lastPlayedClip)
+    }
+
+    @Test
+    fun testSuppressPlaybackStillRecordsDispatches() {
+        val service = JavaSoundAudioEngineService(resolveSfxDirectory(), hardwareAvailable = true)
+        try {
+            assertFalse(service.suppressPlayback)
+            service.suppressPlayback = true
+            service.playSfx(AudioClipId.RADAR_PING)
+            service.playLoop(AudioClipId.BUNKER_AMBIENT)
+
+            assertEquals(2L, service.dispatchCount)
+            assertEquals(listOf(AudioClipId.RADAR_PING, AudioClipId.BUNKER_AMBIENT), service.playedHistory)
+            assertEquals(AudioClipId.BUNKER_AMBIENT, service.currentLoopClip)
+        } finally {
+            service.close()
+        }
+    }
+
+    @Test
+    fun testLoopSurvivesMuteAndUnmute() {
+        val service = JavaSoundAudioEngineService(resolveSfxDirectory(), hardwareAvailable = false)
+        service.isMuted = true
+        service.playLoop(AudioClipId.BUNKER_AMBIENT)
+        assertEquals(AudioClipId.BUNKER_AMBIENT, service.currentLoopClip, "Muted playLoop must remember the loop")
+        assertTrue(service.playedHistory.isEmpty(), "Muted dispatch is not recorded")
+
+        service.isMuted = false
+        assertEquals(AudioClipId.BUNKER_AMBIENT, service.currentLoopClip)
+
+        service.stopLoop()
+        assertNull(service.currentLoopClip)
+        service.isMuted = true
+        service.isMuted = false
+        assertNull(service.currentLoopClip, "Stopped loop must not restart on unmute")
+    }
+
+    @Test
+    fun testCloseIsIdempotentAndSafeWithoutHardware() {
+        val service = JavaSoundAudioEngineService(resolveSfxDirectory(), hardwareAvailable = false)
+        service.playSfx(AudioClipId.TELETYPE_KEY)
+        assertDoesNotThrow {
+            service.close()
+            service.close()
+            service.playSfx(AudioClipId.TELETYPE_KEY)
+        }
     }
 
     @Test
@@ -286,5 +361,26 @@ class AudioEngineServiceTest {
 
         assertNull(noOp.lastPlayedClip)
         assertTrue(noOp.playedHistory.isEmpty())
+    }
+
+    @Test
+    fun pooledClipStaysBusyForItsLengthEvenBeforeIsRunningFlips() {
+        // A line whose isRunning still reports false right after start() (the lag that caused clip reuse).
+        val line = java.lang.reflect.Proxy.newProxyInstance(
+            javax.sound.sampled.Clip::class.java.classLoader,
+            arrayOf(javax.sound.sampled.Clip::class.java)
+        ) { _, method, _ ->
+            when (method.name) {
+                "isRunning" -> false
+                "getMicrosecondLength" -> 500_000L
+                else -> null
+            }
+        } as javax.sound.sampled.Clip
+        val pooled = JavaSoundAudioEngineService.PooledClip(line)
+
+        assertTrue(pooled.isIdle(0L), "never-started clip is idle")
+        pooled.markStarted(1_000L)
+        assertFalse(pooled.isIdle(1_000L + 1_000_000L), "1 ms after start a 500 ms clip is still playing")
+        assertTrue(pooled.isIdle(1_000L + 500_000_000L), "idle once its length has elapsed")
     }
 }

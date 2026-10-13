@@ -106,11 +106,11 @@ class GameSessionControllerTest {
     fun testSubmitCommandExecution() {
         val initialStab = controller.engine.state.stability
 
-        // Submit approved direct command
+        // Undecided command: the deterministic filter defers it (never approves) with zero modifiers
         val fb = controller.submitPlayerCommand("공공 정보통신망 사이버 보안 강화")
-        assertEquals("APPROVED_DIRECT", fb.disposition)
-        assertTrue(fb.isSuccess)
-        assertTrue(controller.engine.state.stability >= initialStab)
+        assertNotEquals("APPROVED_DIRECT", fb.disposition)
+        assertFalse(fb.isSuccess)
+        assertEquals(initialStab, controller.engine.state.stability)
         assertEquals(1, controller.sessionState.value.totalDirectivesIssued)
 
         // Submit multi-year project command
@@ -234,16 +234,20 @@ class GameSessionControllerTest {
         controller.engine.state.money = initialMoney
 
         // Add 2-month project with $500M monthly upkeep
-        controller.activeProjects.add(
-            com.ironmillennium.core.ui.model.NationalProjectState(
-                projectId = "proj_test_01",
-                projectName = "차세대 통신망 R&D",
-                durationMonths = 2,
-                remainingMonths = 2,
-                monthlyCost = 500_000_000.0,
-                requiredTechTier = 2,
-                progressPercent = 0
-            )
+        controller.projects.restore(
+            listOf(
+                com.ironmillennium.core.ui.model.NationalProjectState(
+                    projectId = "proj_test_01",
+                    projectName = "차세대 통신망 R&D",
+                    durationMonths = 2,
+                    remainingMonths = 2,
+                    monthlyCost = 500_000_000.0,
+                    requiredTechTier = 2,
+                    progressPercent = 0
+                )
+            ),
+            emptySet(),
+            0
         )
 
         // Month 1

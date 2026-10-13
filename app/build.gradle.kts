@@ -20,6 +20,7 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("ironmillennium.audio", "off")
 }
 
 tasks.named<JavaExec>("run") {

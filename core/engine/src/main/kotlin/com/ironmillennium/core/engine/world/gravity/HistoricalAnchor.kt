@@ -59,30 +59,23 @@ data class HistoricalAnchor(
         return r * baseScore
     }
 
-    private fun isSameDirection(a: ActionKey, targetAction: ActionKey): Boolean {
-        val pressureActions = setOf(
-            ActionKey.SUSPEND_AID, ActionKey.SANCTIONS_TARGETED, ActionKey.SANCTIONS_COMPREHENSIVE,
-            ActionKey.DENOUNCE, ActionKey.EXPEL_DIPLOMATS, ActionKey.EMBARGO_RESOURCE, ActionKey.DECLARE_WAR
-        )
-        val engagementActions = setOf(
-            ActionKey.ENVOY, ActionKey.SUMMIT, ActionKey.ECONOMIC_AID, ActionKey.HOST_MULTILATERAL_TALKS,
-            ActionKey.FTA, ActionKey.CURRENCY_SWAP, ActionKey.CIVIL_NUCLEAR_TREATY
-        )
-        return (a in pressureActions && targetAction in pressureActions) ||
-                (a in engagementActions && targetAction in engagementActions)
-    }
+    private fun isSameDirection(a: ActionKey, targetAction: ActionKey): Boolean =
+        (a in PRESSURE_ACTIONS && targetAction in PRESSURE_ACTIONS) ||
+            (a in ENGAGEMENT_ACTIONS && targetAction in ENGAGEMENT_ACTIONS)
 
-    private fun isOppositeDirection(a: ActionKey, targetAction: ActionKey): Boolean {
-        val pressureActions = setOf(
+    private fun isOppositeDirection(a: ActionKey, targetAction: ActionKey): Boolean =
+        (a in PRESSURE_ACTIONS && targetAction in ENGAGEMENT_ACTIONS) ||
+            (a in ENGAGEMENT_ACTIONS && targetAction in PRESSURE_ACTIONS)
+
+    private companion object {
+        val PRESSURE_ACTIONS: Set<ActionKey> = setOf(
             ActionKey.SUSPEND_AID, ActionKey.SANCTIONS_TARGETED, ActionKey.SANCTIONS_COMPREHENSIVE,
             ActionKey.DENOUNCE, ActionKey.EXPEL_DIPLOMATS, ActionKey.EMBARGO_RESOURCE, ActionKey.DECLARE_WAR
         )
-        val engagementActions = setOf(
+        val ENGAGEMENT_ACTIONS: Set<ActionKey> = setOf(
             ActionKey.ENVOY, ActionKey.SUMMIT, ActionKey.ECONOMIC_AID, ActionKey.HOST_MULTILATERAL_TALKS,
             ActionKey.FTA, ActionKey.CURRENCY_SWAP, ActionKey.CIVIL_NUCLEAR_TREATY
         )
-        return (a in pressureActions && targetAction in engagementActions) ||
-                (a in engagementActions && targetAction in pressureActions)
     }
 }
 
@@ -150,7 +143,7 @@ object HistoricalAnchorRegistry {
             actors = setOf(NationId.JPN, NationId.DEU, NationId.IND, NationId.BRA),
             target = null,
             action = ActionKey.UN_REFORM_BID,
-            window = 50..56,
+            window = 61..67,
             strength = 0.8,
             region = Region.EAST_ASIA
         ),

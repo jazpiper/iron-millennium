@@ -13,28 +13,43 @@ import kotlin.math.exp
  */
 object DashboardPresenter {
 
+    /** Dashboard card for a still-pending crisis modal. */
+    fun crisisDisplay(cm: CrisisModalState): ActiveCrisisDisplay = ActiveCrisisDisplay(
+        id = cm.eventId,
+        title = cm.title,
+        category = cm.category,
+        description = cm.description,
+        choices = cm.choices.map { c ->
+            CrisisChoiceItem(
+                choiceId = c.choiceId,
+                label = c.label,
+                expectedImpact = c.expectedImpact,
+                isAffordable = c.isAffordable,
+                costSummary = c.costSummary,
+                stateModifiers = c.rawModifiers
+            )
+        },
+        imageAssetPath = cm.imageAssetPath ?: "",
+        fallbackKey = cm.imageFallbackKey ?: "fallback_general",
+        sfxCue = cm.sfxCue ?: "alarm_siren"
+    )
+
     fun present(
         state: SimulationState,
         activeCrisis: ActiveCrisisDisplay? = null,
         reducedFlashMode: Boolean = false,
         nationId: String = "KOR",
         nationName: String = "대한민국",
-        leaderName: String = "김대중"
+        leaderName: String = "김대중",
+        theaterLabel: String = "동아시아"
     ): DashboardUiState {
-        val year = 2000 + (state.turn - 1) / 12
-        val month = ((state.turn - 1) % 12) + 1
-        val dateFormatted = String.format(Locale.US, "%04d.%02d", year, month)
+        val (year, month) = TurnClock.yearMonth(state.turn)
+        val dateFormatted = TurnClock.dotted(state.turn)
 
-        val defcon = when {
-            state.isAtWar -> 1
-            state.stability < 35.0 -> 2
-            state.stability < 55.0 -> 3
-            state.stability < 75.0 -> 4
-            else -> 5
-        }
+        val defcon = DefconCalculator.of(state)
 
         val treasuryFormatted = formatCurrency(state.money)
-        val politicalPower = state.stability * 0.8 + state.publicOpinion * 0.2
+        val politicalPower = state.politicalPower
 
         val header = DashboardHeaderState(
             year = year,
@@ -49,7 +64,8 @@ object DashboardPresenter {
             politicalPower = politicalPower,
             nationId = nationId,
             nationName = nationName,
-            leaderName = leaderName
+            leaderName = leaderName,
+            theaterLabel = theaterLabel
         )
 
         val resources = listOf(

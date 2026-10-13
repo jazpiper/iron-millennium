@@ -15,4 +15,5 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("ironmillennium.audio", "off")
 }

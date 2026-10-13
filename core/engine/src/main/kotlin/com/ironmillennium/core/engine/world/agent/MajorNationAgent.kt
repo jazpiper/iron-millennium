@@ -133,9 +133,8 @@ class MajorNationAgent(
 
         // 6. Strategic Goals alignment: sum_g omega_g * f_{goal,g}
         var goalScore = 0.0
-        val omegaWeights = listOf(1.0, 0.7, 0.5, 0.3)
         for ((idx, goal) in profile.goals.take(4).withIndex()) {
-            val weight = omegaWeights.getOrElse(idx) { 0.2 }
+            val weight = GOAL_OMEGA_WEIGHTS.getOrElse(idx) { 0.2 }
             val match = evaluateGoalMatch(action.key, target, goal, turn)
             goalScore += weight * match
         }
@@ -217,35 +216,35 @@ class MajorNationAgent(
         return when (goal) {
             StrategicGoal.NONPROLIFERATION -> {
                 if (target == NationId.PRK || target == NationId.IRN) {
-                    if (action in setOf(ActionKey.SUSPEND_AID, ActionKey.SANCTIONS_TARGETED, ActionKey.UN_RESOLUTION, ActionKey.HOST_MULTILATERAL_TALKS)) 0.80 else 0.0
+                    if (action in NONPROLIF_ACTIONS) 0.80 else 0.0
                 } else 0.0
             }
             StrategicGoal.COUNTER_TERROR -> {
-                if (turn >= 21 && action in setOf(ActionKey.DECLARE_WAR, ActionKey.EXPEDITIONARY_CONTRIBUTION, ActionKey.CYBER_INTRUSION)) 0.90 else 0.0
+                if (turn >= 21 && action in COUNTER_TERROR_ACTIONS) 0.90 else 0.0
             }
             StrategicGoal.REGIME_CHANGE_IRQ -> {
                 if (target == NationId.IRQ && action == ActionKey.DECLARE_WAR) 1.0 else 0.0
             }
             StrategicGoal.TAIWAN_DETERRENCE -> {
-                if (target == NationId.TWN && action in setOf(ActionKey.DENOUNCE, ActionKey.POSTURE_MOBILIZED)) 0.80 else 0.0
+                if (target == NationId.TWN && action in TAIWAN_DETERRENCE_ACTIONS) 0.80 else 0.0
             }
             StrategicGoal.US_ALLIANCE -> {
-                if (target == NationId.USA && action in setOf(ActionKey.SUMMIT, ActionKey.JOINT_STATEMENT, ActionKey.DEFENSE_PACT, ActionKey.EXPEDITIONARY_CONTRIBUTION)) 0.80 else 0.0
+                if (target == NationId.USA && action in US_ALLIANCE_ACTIONS) 0.80 else 0.0
             }
             StrategicGoal.EU_INTEGRATION -> {
-                if (target in setOf(NationId.DEU, NationId.FRA, NationId.GBR) && action in setOf(ActionKey.FTA, ActionKey.SUMMIT, ActionKey.JOINT_STATEMENT)) 0.70 else 0.0
+                if (target in EU_CORE && action in EU_INTEGRATION_ACTIONS) 0.70 else 0.0
             }
             StrategicGoal.NEAR_ABROAD -> {
-                if (target == NationId.GEO && action in setOf(ActionKey.DECLARE_WAR, ActionKey.EMBARGO_RESOURCE, ActionKey.DENOUNCE)) 0.80 else 0.0
+                if (target == NationId.GEO && action in NEAR_ABROAD_ACTIONS) 0.80 else 0.0
             }
             StrategicGoal.ENERGY_LEVERAGE -> {
                 if (action == ActionKey.EMBARGO_RESOURCE) 0.80 else 0.0
             }
             StrategicGoal.SUNSHINE_ENGAGEMENT -> {
-                if (target == NationId.PRK && action in setOf(ActionKey.SUMMIT, ActionKey.ECONOMIC_AID, ActionKey.ENVOY)) 0.90 else 0.0
+                if (target == NationId.PRK && action in SUNSHINE_ACTIONS) 0.90 else 0.0
             }
             StrategicGoal.FREE_TRADE, StrategicGoal.ECON_RISE -> {
-                if (action in setOf(ActionKey.FTA, ActionKey.CURRENCY_SWAP)) 0.70 else 0.0
+                if (action in FREE_TRADE_ACTIONS) 0.70 else 0.0
             }
             else -> 0.10
         }
@@ -282,19 +281,19 @@ class MajorNationAgent(
      * War Decision Gate (NPC War Gate).
      * Strictly limits war declarations using fogged utility evaluation.
      * Reference: docs/WORLD_AI_DIPLOMACY_INTEL.md §2.9.
+     *
+     * @param aggression Aggression_{n->j} normalized to [0, 1] (calculateAggression / 100); gate 4 fires at >= 0.80.
      */
     fun evaluateWarGate(
         target: NationId,
         turn: Int,
         profile: LeaderProfile,
         relation: Double,
-        consecutiveTurnsCrisis: Int = 3,
-        consecutiveCrisisTurns: Int = consecutiveTurnsCrisis,
+        consecutiveCrisisTurns: Int = 3,
         activeWarAnchor: Boolean = (turn in 38..41 && target == NationId.IRQ),
         isAllianceObligation: Boolean = false,
         isTargetNuclearArmed: Boolean? = null,
-        aggression: Double = 50.0,
-        aggressionScore: Double = aggression,
+        aggression: Double = 0.50,
         predictedCombatGain: Double = 0.50,
         defensePactCountOfDefender: Int = 0,
         p5InterventionRisk: Double = 0.20,
@@ -308,20 +307,17 @@ class MajorNationAgent(
             return false
         }
 
-        val effectiveCrisisTurns = max(consecutiveTurnsCrisis, consecutiveCrisisTurns)
-        val effectiveAggression = max(aggression, aggressionScore)
-
         // Condition Check: At least one gate trigger must be true
-        val gateTriggered = (relation <= -70.0 && effectiveCrisisTurns >= 3) ||
+        val gateTriggered = (relation <= -70.0 && consecutiveCrisisTurns >= 3) ||
                 activeWarAnchor ||
                 isAllianceObligation ||
-                (effectiveAggression >= 80.0 && target.isMinor)
+                (aggression >= 0.80 && target.isMinor)
 
         if (!gateTriggered) return false
 
         // Nuclear state deterrence penalty:
         // NukePenalty = 2.50 for established nuclear powers
-        val isNuclearState = isTargetNuclearArmed ?: (target in setOf(NationId.USA, NationId.RUS, NationId.CHN, NationId.GBR, NationId.FRA, NationId.IND, NationId.PAK))
+        val isNuclearState = isTargetNuclearArmed ?: (target in NUCLEAR_STATES)
         val nukePenalty = when {
             isNuclearState -> 2.50
             target == NationId.PRK -> if (turn >= 82) 1.50 else 0.80
@@ -338,5 +334,27 @@ class MajorNationAgent(
         val thresholdWar = 1.50 + 1.00 * (1.0 - profile.personality.aggression) - (if (turn >= 105) 0.50 else 0.0)
 
         return uWar >= thresholdWar
+    }
+
+    private companion object {
+        val GOAL_OMEGA_WEIGHTS: List<Double> = listOf(1.0, 0.7, 0.5, 0.3)
+        val NONPROLIF_ACTIONS: Set<ActionKey> = setOf(
+            ActionKey.SUSPEND_AID, ActionKey.SANCTIONS_TARGETED, ActionKey.UN_RESOLUTION, ActionKey.HOST_MULTILATERAL_TALKS
+        )
+        val COUNTER_TERROR_ACTIONS: Set<ActionKey> = setOf(
+            ActionKey.DECLARE_WAR, ActionKey.EXPEDITIONARY_CONTRIBUTION, ActionKey.CYBER_INTRUSION
+        )
+        val TAIWAN_DETERRENCE_ACTIONS: Set<ActionKey> = setOf(ActionKey.DENOUNCE, ActionKey.POSTURE_MOBILIZED)
+        val US_ALLIANCE_ACTIONS: Set<ActionKey> = setOf(
+            ActionKey.SUMMIT, ActionKey.JOINT_STATEMENT, ActionKey.DEFENSE_PACT, ActionKey.EXPEDITIONARY_CONTRIBUTION
+        )
+        val EU_CORE: Set<NationId> = setOf(NationId.DEU, NationId.FRA, NationId.GBR)
+        val EU_INTEGRATION_ACTIONS: Set<ActionKey> = setOf(ActionKey.FTA, ActionKey.SUMMIT, ActionKey.JOINT_STATEMENT)
+        val NEAR_ABROAD_ACTIONS: Set<ActionKey> = setOf(ActionKey.DECLARE_WAR, ActionKey.EMBARGO_RESOURCE, ActionKey.DENOUNCE)
+        val SUNSHINE_ACTIONS: Set<ActionKey> = setOf(ActionKey.SUMMIT, ActionKey.ECONOMIC_AID, ActionKey.ENVOY)
+        val FREE_TRADE_ACTIONS: Set<ActionKey> = setOf(ActionKey.FTA, ActionKey.CURRENCY_SWAP)
+        val NUCLEAR_STATES: Set<NationId> = setOf(
+            NationId.USA, NationId.RUS, NationId.CHN, NationId.GBR, NationId.FRA, NationId.IND, NationId.PAK
+        )
     }
 }

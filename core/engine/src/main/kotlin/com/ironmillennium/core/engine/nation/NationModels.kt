@@ -63,7 +63,19 @@ data class NationDefinition(
     val activeOperations: List<ActiveOperation>,
     val allies: List<String>,
     val enemies: List<String>,
-    val relations: Map<String, Double>
+    val relations: Map<String, Double>,
+    /** Optional `cabinet` array of the nation file; empty when the file defines none. */
+    val cabinet: List<CabinetMemberDefinition> = emptyList()
+)
+
+data class CabinetMemberDefinition(
+    val ministryKey: String,
+    val ministryTitle: String,
+    val ministerName: String,
+    val quote: String,
+    val loyalty: Int,
+    val stance: String,
+    val personaSeed: String
 )
 
 data class MacroeconomicBaseline(

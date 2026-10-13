@@ -27,6 +27,9 @@ enum class NationId(val displayName: String, val region: Region) {
     val isMajor: Boolean get() = ordinal <= 9
     val isMinor: Boolean get() = ordinal > 9
     val isP5: Boolean get() = this == USA || this == CHN || this == RUS || this == GBR || this == FRA
+    /** Authoritarian / communist regimes: counter-intel RegimeBonus +0.5 (§6.1). */
+    val isAuthoritarian: Boolean
+        get() = this == CHN || this == RUS || this == PRK || this == IRQ || this == IRN || this == PAK
 
     companion object {
         val MAJOR_NATIONS: List<NationId> = entries.filter { it.isMajor }

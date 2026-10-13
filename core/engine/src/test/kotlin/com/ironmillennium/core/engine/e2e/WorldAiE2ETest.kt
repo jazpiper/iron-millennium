@@ -115,7 +115,7 @@ class WorldAiE2ETest {
             relation = -75.0,
             consecutiveCrisisTurns = 3,
             isTargetNuclearArmed = true, // Russia is nuclear armed
-            aggression = 85.0,
+            aggression = 0.85,
             rng = rng
         )
         assertFalse(warDecisionOnRussia, "War Gate must reject declaration of war against nuclear-armed Russia")
@@ -128,7 +128,7 @@ class WorldAiE2ETest {
             relation = -85.0,
             consecutiveCrisisTurns = 4,
             isTargetNuclearArmed = false,
-            aggression = 95.0,
+            aggression = 0.95,
             rng = rng
         )
         assertTrue(warDecisionOnNonNuke, "War Gate permits action against non-nuclear state with extreme aggression")
@@ -509,8 +509,8 @@ class WorldAiE2ETest {
                 target = NationId.PRK,
                 isSuccess = true,
                 visibility = Visibility.PUBLIC,
-                rationaleTags = listOf(RationaleTag.NONPROLIF, RationaleTag.REGIONAL_STABILITY),
-                leader = "빌 클린턴",
+                rationale = listOf(RationaleTag.NONPROLIF, RationaleTag.REGIONAL_STABILITY),
+                leaderName = "빌 클린턴",
                 magnitude = 2
             ),
             WorldDigestAssembler.CandidateDigestRecord(
@@ -519,17 +519,17 @@ class WorldAiE2ETest {
                 target = NationId.RUS,
                 isSuccess = true,
                 visibility = Visibility.SECRET, // Unintercepted secret!
-                rationaleTags = listOf(RationaleTag.TRADE),
-                leader = "장쩌민",
+                rationale = listOf(RationaleTag.TRADE),
+                leaderName = "장쩌민",
                 magnitude = 3
             )
         )
 
         val digest = WorldDigestAssembler.assemble(
             turn = 10,
-            candidates = records,
-            globalGravity = 0.85,
-            playerNation = NationId.KOR
+            observerNation = NationId.KOR,
+            candidateRecords = records,
+            globalGravity = 0.85
         )
 
         assertEquals(10, digest.turn)

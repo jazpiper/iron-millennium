@@ -1,119 +1,131 @@
 package com.ironmillennium.core.ui.session
 
-import com.ironmillennium.core.ai.command.RealismFilter
-import com.ironmillennium.core.ai.model.CommandDisposition
+import com.ironmillennium.core.ai.engine.MockLlmEngine
 import com.ironmillennium.core.ai.service.AiGameMaster
-import com.ironmillennium.core.database.model.*
+import com.ironmillennium.core.database.model.AiReportReason
+import com.ironmillennium.core.database.model.HistoricalEvent
+import com.ironmillennium.core.database.model.SaveGameRecord
+import com.ironmillennium.core.database.model.StateSerialization
+import com.ironmillennium.core.database.model.TurnHistoryRecord
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
-import com.ironmillennium.core.engine.model.*
+import com.ironmillennium.core.engine.model.PolicyControls
+import com.ironmillennium.core.engine.model.TacticalDoctrine
+import com.ironmillennium.core.engine.model.TurnSnapshot
+import com.ironmillennium.core.engine.model.WarTarget
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.project.CanonicalNationalProject
-import com.ironmillennium.core.engine.project.NationalProjectCatalog
-import com.ironmillennium.core.ui.audio.AudioClipId
+import com.ironmillennium.core.engine.world.ActionKey
+import com.ironmillennium.core.engine.world.CandidateAction
+import com.ironmillennium.core.engine.world.DecisionSlot
+import com.ironmillennium.core.engine.world.NationId
+import com.ironmillennium.core.engine.world.PlayerOrders
+import com.ironmillennium.core.engine.world.TurnEngine
+import com.ironmillennium.core.engine.world.TurnEngineResult
+import com.ironmillennium.core.engine.world.WorldPhaseResult
+import com.ironmillennium.core.engine.world.diplomacy.DiplomaticActionCatalog
+import com.ironmillennium.core.engine.world.state.WorldState
 import com.ironmillennium.core.ui.audio.AudioEngineService
-import com.ironmillennium.core.ui.audio.createDefaultAudioService
+import com.ironmillennium.core.ui.audio.NoOpAudioEngineService
 import com.ironmillennium.core.ui.model.*
 import com.ironmillennium.core.ui.wireframe.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
-import kotlin.math.max
-import kotlin.math.min
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.random.Random
 
-/**
- * Detailed metadata of a save game slot for Situation Room persistence listings.
- * Conforms to PROJECT.md §2 and docs/DATABASE_SCHEMA.md.
- */
-data class SaveSlotMetadata(
-    val slotId: Int,
-    val saveName: String,
-    val savedAtTimestamp: Long,
-    val nationCode: String,
-    val turnNumber: Int,
-    val defconLevel: Int,
-    val treasuryBillions: Double,
-    val domesticStability: Double
-) {
-    val isAutosave: Boolean get() = slotId == 0
-    val currentTurn: Int get() = turnNumber
-    val dateFormatted: String get() {
-        val y = 2000 + (turnNumber - 1) / 12
-        val m = ((turnNumber - 1) % 12) + 1
-        return String.format(java.util.Locale.US, "%04d.%02d", y, m)
-    }
-    val timestampFormatted: String get() {
-        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
-        return sdf.format(java.util.Date(savedAtTimestamp))
-    }
-}
-
-/**
- * Controller API contract for slot 0..10 save/load management.
- * Conforms to PROJECT.md §2.
- */
-interface SaveLoadControllerApi {
-    fun listSaveSlots(): List<SaveSlotMetadata>
-    fun saveSession(slotId: Int, saveName: String): Boolean
-    fun loadSession(slotId: Int): Boolean
-    fun deleteSession(slotId: Int): Boolean
-}
+/** Result of a player action that can be refused; [message] is user-facing (Korean). */
+data class ActionResult(val success: Boolean, val message: String)
 
 /**
  * Interactive Game Session Controller and Presentation Orchestrator.
- * Fully integrates :core:ui, :core:engine, :core:ai, and :core:database across the 120-turn lifecycle.
- * Strictly adheres to docs/ARCHITECTURE.md §2 and docs/UI_UX_SPEC.md §5 & §6.
+ * Drives the 120-turn loop through [TurnEngine] (domestic + world AI) and publishes the screen StateFlows.
+ * Persistence, projects, crises, covert ops, research, AI briefings and audio are delegated to [SaveSlotService],
+ * [NationalProjectManager], [CrisisDirector], [CovertOpsManager], [ResearchCoordinator], [AiBriefingCoordinator]
+ * and [SessionAudioDirector]. Not thread-safe: call from one thread (or one coroutine context).
  */
 class GameSessionController(
-    var engine: IronMillenniumEngine = IronMillenniumEngine(),
+    engine: IronMillenniumEngine = IronMillenniumEngine(),
     val eventRepository: EventRepository = EventRepository(),
-    val gameStateRepository: GameStateRepository = GameStateRepository("jdbc:sqlite::memory:"),
-    val aiGameMaster: AiGameMaster = AiGameMaster(),
-    val audioService: AudioEngineService = createDefaultAudioService()
-) : SaveLoadControllerApi {
+    val gameStateRepository: GameStateRepository = GameStateRepository(GameStateRepository.IN_MEMORY_URL),
+    val aiGameMaster: AiGameMaster = AiGameMaster(MockLlmEngine()),
+    val audioService: AudioEngineService = NoOpAudioEngineService()
+) : SaveLoadControllerApi, AutoCloseable {
 
     companion object {
-        const val MAX_CONCURRENT_PROJECTS = 3
+        const val MAX_CONCURRENT_PROJECTS = NationalProjectManager.MAX_CONCURRENT_PROJECTS
+        const val MAX_TURNS = 120
+        const val ENGINE_MODE = "SLM_FAST"
+
+        /** Turn reached after a commit → read-only act checkpoint slot. */
+        val ACT_CHECKPOINTS: Map<Int, Int> = mapOf(37 to 11, 73 to 12, 105 to 13)
     }
 
-    // Active Policy Controls
-    var activePolicy: PolicyControls = PolicyControls(
-        defenseShare = 0.25,
-        infraShare = 0.20,
-        rdShare = 0.15,
-        socialShare = 0.20,
-        targetDoctrine = TacticalDoctrine.MANEUVER,
-        oilImportTarget = 150.0,
-        steelImportTarget = 35.0
-    )
+    var engine: IronMillenniumEngine = engine
+        private set
 
-    // Active War Target (if wartime combat is ongoing)
+    var turnEngine: TurnEngine = newTurnEngine(engine, WorldState.initial(engine.state.turn), Random.nextLong())
+        private set
+
+    val gameSeed: Long get() = turnEngine.gameSeed
+    val worldState: WorldState get() = turnEngine.worldState
+
+    /** World phase of the most recently completed turn (null before the first turn of a session). */
+    var lastWorldPhase: WorldPhaseResult? = null
+        private set
+
+    /** Diplomatic/covert orders queued for the next [advanceTurn]; reset after each step. */
+    var pendingOrders: PlayerOrders = PlayerOrders()
+        private set
+
+    var activePolicy: PolicyControls = DefaultPolicy.BASE
+        private set
+
+    /** Active war target (if wartime combat is ongoing). */
     var activeWarTarget: WarTarget? = null
 
-    // Active National Ideology
     var activeIdeology: String = "민주주의"
+        private set
 
-    // Multi-year Projects
-    val activeProjects: MutableList<NationalProjectState> = mutableListOf()
-    val completedProjectIds: MutableSet<String> = mutableSetOf()
+    /** Outcome of this session's latest autosave commit; null until a turn has been committed. */
+    var lastCommitSucceeded: Boolean? = null
+        private set
 
-    // Active flags triggered throughout the campaign
-    val activeEventFlags: MutableSet<String> = mutableSetOf()
+    internal val projects = NationalProjectManager()
+    internal val crisis = CrisisDirector(eventRepository)
+    private val covert = CovertOpsManager()
+    private val research = ResearchCoordinator()
+    private val briefings = AiBriefingCoordinator(aiGameMaster, ENGINE_MODE)
+    private val directives = CommandDirector(aiGameMaster, projects)
+    private val audio = SessionAudioDirector(audioService)
+    private val saves = SaveSlotService(gameStateRepository)
 
-    // Track executed/resolved events to prevent repeat triggers of generic crises
-    val resolvedEventIds: MutableSet<String> = mutableSetOf()
+    val activeProjects: List<NationalProjectState> get() = projects.activeProjects
+    val completedProjectIds: Set<String> get() = projects.completedProjectIds
+    val activeEventFlags: Set<String> get() = crisis.eventFlags
+    val resolvedEventIds: Set<String> get() = crisis.resolvedEventIds
+    val activeCovertOps: List<ActiveCovertOpItem> get() = covert.activeOps
+    val crashProgramActive: Boolean get() = research.crashProgramActive
 
-    // Track previous DEFCON level to detect threat escalations
-    private var previousDefcon: Int = 5
+    private var identity = NationIdentity.DEFAULT
 
-    // Current pending crisis event
-    private var currentCrisisEvent: HistoricalEvent? = null
+    /** True from startSession until the new campaign's first commit wipes slot-0 histories of the old one. */
+    private var newCampaignPending = false
 
-    // Flow states for reactive presentation
+    /** Slot the running session was last loaded from or saved to (0 = autosave); used for content reports. */
+    private var activeSlotId = SaveGameRecord.AUTOSAVE_SLOT
+
+    /** Turn whose crisis [crisisState] shows; persisted with it so only a same-turn load restores it. */
+    private var crisisTurn = -1
+
+    /** Why the last [loadSession] was refused, or what it had to rebuild (Korean, user-facing); null if clean. */
+    var lastLoadNotice: String? = null
+        private set
+
     private val _sessionState = MutableStateFlow(SessionState())
     val sessionState: StateFlow<SessionState> = _sessionState.asStateFlow()
 
@@ -132,348 +144,198 @@ class GameSessionController(
     init {
         // Automatically load events from data/events only if repository is currently empty
         if (eventRepository.getEventCount() == 0) {
-            val eventsDir = listOf(
-                File("data/events"),
-                File("../data/events"),
-                File("../../data/events")
-            ).firstOrNull { it.exists() && it.isDirectory }
-
-            if (eventsDir != null) {
-                val count = eventRepository.loadFromDirectory(eventsDir)
-                if (count > 0) {
-                    gameStateRepository.seedHistoricalEvents(eventRepository.getAllEvents())
-                }
+            val eventsDir = listOf(File("data/events"), File("../data/events"), File("../../data/events"))
+                .firstOrNull { it.exists() && it.isDirectory }
+            if (eventsDir != null && eventRepository.loadFromDirectory(eventsDir) > 0) {
+                gameStateRepository.seedHistoricalEvents(eventRepository.getAllEvents())
             }
         }
     }
 
+    // ---- Session lifecycle ----
+
     /**
-     * Initializes or restarts a campaign session for a specific nation.
+     * Initializes or restarts a campaign session. Nothing is persisted until the first [advanceTurn], so an
+     * existing autosave stays loadable until the new campaign actually commits.
      */
     fun startSession(
         nationId: String = "KOR",
         nationName: String? = null,
-        leaderName: String? = null
+        leaderName: String? = null,
+        gameSeed: Long = Random.nextLong()
     ) {
         val iso = nationId.trim().uppercase()
-        val simulationState = NationStateFactory.createSimulationState(iso)
-        engine = IronMillenniumEngine(simulationState)
-
+        val newEngine = IronMillenniumEngine(NationStateFactory.createSimulationState(iso))
+        val nationDef = NationIdentity.loadDefinition(iso)
         val nationSummary = NationStateFactory.listPlayableNations().firstOrNull { it.id.equals(iso, ignoreCase = true) }
-        val nationDef = try { NationStateFactory.loadNationDefinition(iso) } catch (_: Exception) { null }
 
         val resolvedNationName = nationName.takeIf { !it.isNullOrBlank() }
-            ?: nationDef?.name
+            ?: nationDef?.name?.takeIf { it.isNotBlank() }
             ?: nationSummary?.name
-            ?: when (iso) {
-                "USA" -> "미국"
-                "JPN" -> "일본"
-                "CHN" -> "중국"
-                "RUS" -> "러시아"
-                "DEU" -> "독일"
-                "GBR" -> "영국"
-                "FRA" -> "프랑스"
-                "IND" -> "인도"
-                "BRA" -> "브라질"
-                else -> "대한민국"
-            }
-
+            ?: NationId.fromString(iso)?.displayName
+            ?: "대한민국"
         val resolvedLeaderName = leaderName.takeIf { !it.isNullOrBlank() }
-            ?: nationDef?.leader
+            ?: nationDef?.leader?.takeIf { it.isNotBlank() }
             ?: nationSummary?.leader
-            ?: when (iso) {
-                "USA" -> "빌 클린턴"
-                "JPN" -> "오부치 게이조"
-                "CHN" -> "장쩌민"
-                "RUS" -> "블라디미르 푸틴 (대행)"
-                "DEU" -> "게르하르트 슈뢰더"
-                "GBR" -> "토니 블레어"
-                "FRA" -> "자크 시라크"
-                "IND" -> "아탈 비하리 바지파이"
-                "BRA" -> "페르난두 엔히키 카르도주"
-                else -> "김대중"
-            }
+            ?: "김대중"
+        activeIdeology = nationDef?.ideology?.takeIf { it.isNotBlank() } ?: nationSummary?.ideology ?: "민주주의"
 
-        activeIdeology = nationDef?.ideology ?: nationSummary?.ideology ?: "민주주의"
+        engine = newEngine
+        turnEngine = newTurnEngine(newEngine, WorldState.initial(newEngine.state.turn), gameSeed)
+        identity = NationIdentity.of(iso, resolvedNationName, nationDef)
 
-        // Scale strategic resource import targets according to national consumption
-        val monthlyGdpB = (engine.state.gdp / 12.0) / 1e9
-        val civOil = 0.12 * monthlyGdpB
-        val civSteel = 0.08 * engine.state.industrialTier * monthlyGdpB
-        var milOil = 0.0
-        var milSteel = 0.0
-        for ((code, count) in engine.state.forces) {
-            val u = UnitRegistry.REGISTRY[code]
-            if (u != null && count > 0) {
-                milOil += u.oilUpkeep * count
-                milSteel += u.steelUpkeep * count
-            }
-        }
-        val baseOilProd = engine.state.baseProduction.getOrDefault("oil", 0.0)
-        val baseSteelProd = engine.state.baseProduction.getOrDefault("steel", 0.0)
-        val neededOil = max(150.0, (civOil + milOil - baseOilProd) * 1.1)
-        val neededSteel = max(35.0, (civSteel + milSteel - baseSteelProd) * 1.1)
-        activePolicy = activePolicy.copy(
-            oilImportTarget = neededOil,
-            steelImportTarget = neededSteel
-        )
+        activePolicy = DefaultPolicy.forEngine(newEngine)
+        activeWarTarget = null
+        research.restore(crashProgram = false)
+        projects.clear()
+        crisis.restore(emptySet(), emptySet())
+        covert.clear()
+        resetTransientTurnState()
+        newCampaignPending = true
+        lastCommitSucceeded = null
+        activeSlotId = SaveGameRecord.AUTOSAVE_SLOT
+        audio.resetDefcon(calculateDefcon())
 
-        activeProjects.clear()
-        completedProjectIds.clear()
-        activeEventFlags.clear()
-        resolvedEventIds.clear()
-        previousDefcon = calculateDefcon()
-
+        _crisisState.value = null
+        _commandState.value = CommandConsolePresenter.present(newEngine.state, activePolicy, ministers = identity.ministers)
         _sessionState.value = SessionState(
             activeView = WarRoomScreenView.BRIEFING,
-            currentTurn = 1,
-            maxTurns = 120,
+            currentTurn = newEngine.state.turn,
+            maxTurns = MAX_TURNS,
             playerNationId = iso,
             playerNationName = resolvedNationName,
             playerLeaderName = resolvedLeaderName,
             isGameOver = false,
             finalScorecard = null,
-            eventFlags = activeEventFlags
+            eventFlags = crisis.eventFlags
         )
 
-        // Initial autosave slot setup
-        saveAutosave("$resolvedNationName-2000-Autosave")
-
-        audioService.playLoop(AudioClipId.BUNKER_AMBIENT)
+        audio.startAmbient()
         prepareTurn()
     }
 
+    /** Shuts down the AI worker and releases the audio service. Idempotent. */
+    override fun close() {
+        aiGameMaster.close()
+        audio.close()
+    }
+
+    // ---- Turn flow ----
+
     /**
-     * Prepares turn content (evaluates crisis events, AI briefing, updates screen states).
+     * Prepares turn content (crisis selection, AI persona and briefing, screen states), then queues the
+     * speculative AI briefing of the crisis' most likely choice. A [saved] crisis of this same turn (mid-turn
+     * save) is restored instead of selecting again.
      */
-    private fun prepareTurn() {
-        val turn = engine.state.turn
-        val year = 2000 + (turn - 1) / 12
-        val month = ((turn - 1) % 12) + 1
+    private fun prepareTurn(saved: TurnCrisis? = null) {
+        val state = engine.state
+        val turn = state.turn
         val nationId = _sessionState.value.playerNationId
 
-        // Dispatch teletype audio cue on briefing dossier arrival
-        audioService.playSfx(AudioClipId.TELETYPE_KEY)
+        audio.briefingArrived()
 
-        // 1. Adapt AI Persona based on geopolitical environment
-        val currentDefcon = calculateDefcon()
-        val persona = aiGameMaster.adaptPersona(
-            stability = engine.state.stability.toInt(),
-            defcon = currentDefcon,
-            isAtWar = engine.state.isAtWar,
-            approvalRating = engine.state.publicOpinion.toInt()
+        val defcon = calculateDefcon()
+        val kept = saved?.takeIf { it.turn == turn }
+        val event: HistoricalEvent?
+        val resolvedChoiceId: String?
+        if (kept != null) {
+            event = kept.eventId?.let(crisis::eventById)
+            resolvedChoiceId = kept.resolvedChoiceId?.takeIf { event != null }
+            crisis.restoreCurrent(if (resolvedChoiceId == null) event else null)
+        } else {
+            val triggerFlags = crisis.eventFlags + crisis.deriveDynamicStateFlags(state, defcon) + worldState.flags
+            event = crisis.selectEvent(turn, nationId, triggerFlags)
+            resolvedChoiceId = null
+        }
+        crisisTurn = turn
+        val persona = briefings.adaptPersona(engine, defcon, event, crashProgramActive)
+
+        audio.turnPrepared(event, defcon)
+
+        _briefingState.value = briefings.briefing(
+            turn = turn,
+            engine = engine,
+            persona = persona,
+            templateHeadline = {
+                (event ?: crisis.scheduledEvent(turn))?.let { "${it.title}: ${it.description}" }
+                    ?: BriefingReportPresenter.defaultWorldNewsForTurn(turn)
+            },
+            lastWorldPhase = lastWorldPhase,
+            lastActionSummary = lastActionSummary(),
+            sealLabel = identity.sealLabel
         )
+        _crisisState.value = event?.let { CrisisModalPresenter.present(it, state, selectedChoiceId = resolvedChoiceId) }
+        _sessionState.value = _sessionState.value.copy(currentTurn = turn, eventFlags = crisis.eventFlags)
+        publishAll()
 
-        // 2. Query matching crisis events including dynamic state flags
-        val dynamicFlags = deriveDynamicStateFlags(engine.state, currentDefcon)
-        val allFlags = activeEventFlags + dynamicFlags
-
-        val candidateEvents = eventRepository.getEventsMatchingTriggers(
-            year = year,
-            month = month,
-            nationId = nationId,
-            activeFlags = allFlags
-        ).filter { !resolvedEventIds.contains(it.id) }
-
-        // Prioritize nation-specific events, then scheduled historical, then generic
-        currentCrisisEvent = candidateEvents.sortedByDescending { ev ->
-            when {
-                ev.trigger.targetCountry?.equals(nationId, ignoreCase = true) == true -> 3
-                ev.trigger.year != null -> 2
-                else -> 1
-            }
-        }.firstOrNull()
-
-        // Audio dispatching for crisis presentation & DEFCON worsening
-        val defconWorsened = (previousDefcon > currentDefcon) && (currentDefcon <= 2)
-        previousDefcon = currentDefcon
-
-        val crisis = currentCrisisEvent
-        if (crisis != null) {
-            if (currentDefcon <= 2 || crisis.isBlackSwan || defconWorsened) {
-                audioService.playSfx(AudioClipId.ALERT_KLAXON)
-            } else {
-                audioService.playSfx(AudioClipId.fromCue(crisis.sfxCue))
-            }
-        } else if (defconWorsened) {
-            audioService.playSfx(AudioClipId.ALERT_KLAXON)
+        val choice = event?.let { ev ->
+            ev.choices.firstOrNull { it.choiceId == resolvedChoiceId } ?: CrisisDirector.likelyChoice(ev, state)
         }
+        briefings.speculate(turn, MAX_TURNS, event, choice, engine, _sessionState.value, worldState, lastWorldPhase)
+        resolvedChoiceId?.let(briefings::choiceResolved)
+    }
 
-        // 3. Update Briefing State with historical headlines or previous turn audit
-        val scheduledEvent = currentCrisisEvent ?: eventRepository.getEventsForTurn(year, month).firstOrNull()
-        val scheduledNews = scheduledEvent?.let { ev ->
-            "${ev.title}: ${ev.description}"
-        }
-
+    private fun lastActionSummary(): String? {
         val lastCmd = _commandState.value.lastFeedback?.let {
             "- 직전 통치 명령: \"${it.rawCommand}\" (${it.dispositionBadge}) 행정 반영 완료."
         }
-        val lastChoice = _crisisState.value?.selectedChoiceId?.let {
-            "- 직전 위기 결단: $it 조치 채택 및 현장 집행 착수."
+        val lastChoice = _crisisState.value?.takeIf { it.isResolved }?.let { modal ->
+            val label = modal.choices.firstOrNull { it.choiceId == modal.selectedChoiceId }?.label ?: modal.selectedChoiceId
+            "- 직전 위기 결단: $label 조치 채택 및 현장 집행 착수."
         }
-        val lastActionSummary = listOfNotNull(lastCmd, lastChoice).joinToString("\n").ifBlank { null }
-
-        _briefingState.value = BriefingReportPresenter.present(
-            state = engine.state,
-            report = null,
-            persona = persona,
-            isSigned = false,
-            scheduledEventNews = scheduledNews,
-            lastActionSummary = lastActionSummary
-        )
-
-        // 4. Update Crisis Modal State
-        val crisisModal = currentCrisisEvent?.let { ev ->
-            CrisisModalPresenter.present(ev, engine.state)
-        }
-        _crisisState.value = crisisModal
-
-        // 5. Update Dashboard State
-        val activeCrisisDisplay = crisisModal?.let { cm ->
-            ActiveCrisisDisplay(
-                id = cm.eventId,
-                title = cm.title,
-                category = cm.category,
-                description = cm.description,
-                choices = cm.choices.map { c ->
-                    CrisisChoiceItem(
-                        choiceId = c.choiceId,
-                        label = c.label,
-                        expectedImpact = c.expectedImpact,
-                        isAffordable = c.isAffordable,
-                        costSummary = c.costSummary,
-                        stateModifiers = c.rawModifiers
-                    )
-                },
-                imageAssetPath = cm.imageAssetPath ?: "",
-                fallbackKey = cm.imageFallbackKey ?: "fallback_general",
-                sfxCue = cm.sfxCue ?: "alarm_siren"
-            )
-        }
-        _dashboardState.value = DashboardPresenter.present(
-            state = engine.state,
-            activeCrisis = activeCrisisDisplay,
-            nationId = _sessionState.value.playerNationId,
-            nationName = _sessionState.value.playerNationName,
-            leaderName = _sessionState.value.playerLeaderName
-        )
-
-        // 6. Update Command Console State
-        _commandState.value = CommandConsolePresenter.present(
-            state = engine.state,
-            policyControls = activePolicy,
-            selectedMinistry = _commandState.value.selectedMinistry,
-            activeProjects = activeProjects
-        )
-
-        // 7. Update Session State
-        _sessionState.value = _sessionState.value.copy(
-            currentTurn = turn,
-            eventFlags = allFlags
-        )
+        return listOfNotNull(lastCmd, lastChoice).joinToString("\n").ifBlank { null }
     }
 
-    /**
-     * Signs and acknowledges the monthly confidential briefing dossier.
-     */
+    /** Signs and acknowledges the monthly confidential briefing dossier. */
     fun signBriefing() {
-        audioService.playSfx(AudioClipId.CLASSIFIED_STAMP)
+        audio.stamp()
         _briefingState.value = _briefingState.value.copy(isSigned = true)
-        // If an unresolved crisis is active, navigate to crisis modal; otherwise to dashboard
-        if (_crisisState.value != null && _crisisState.value?.isResolved == false) {
-            _sessionState.value = _sessionState.value.copy(activeView = WarRoomScreenView.CRISIS_MODAL)
-        } else {
-            _sessionState.value = _sessionState.value.copy(activeView = WarRoomScreenView.DASHBOARD)
-        }
+        val pending = _crisisState.value
+        val next = if (pending != null && !pending.isResolved) WarRoomScreenView.CRISIS_MODAL else WarRoomScreenView.DASHBOARD
+        _sessionState.value = _sessionState.value.copy(activeView = next)
     }
 
     /**
-     * Selects and resolves a crisis event choice (Option A, B, C, etc.).
+     * Resolves the pending crisis with [choiceId]. Refused (false, no state change) when there is no crisis,
+     * it is already resolved, the choice is unknown, or the choice is unaffordable.
      */
     fun selectCrisisChoice(choiceId: String): Boolean {
-        val event = currentCrisisEvent ?: return false
-        val choice = event.choices.firstOrNull { it.choiceId.equals(choiceId, ignoreCase = true) } ?: return false
+        val modal = _crisisState.value
+        if (modal == null || modal.isResolved) return false
+        val resolution = crisis.resolve(choiceId, engine.state)
+        if (resolution !is CrisisResolution.Applied) return false
 
-        audioService.playSfx(AudioClipId.CLASSIFIED_STAMP)
-
-        // Mark event as resolved to prevent recurring loops
-        resolvedEventIds.add(event.id)
-
-        // Apply state modifiers
-        applyStateModifiers(choice.stateModifiers)
-
-        // Update crisis modal state to resolved
-        _crisisState.value = _crisisState.value?.copy(
-            selectedChoiceId = choice.choiceId,
-            isResolved = true
-        )
-
-        // Update session stats
-        val wasBlackSwan = event.isBlackSwan
+        audio.stamp()
+        briefings.choiceResolved(resolution.choice.choiceId)
+        _crisisState.value = modal.copy(selectedChoiceId = resolution.choice.choiceId, isResolved = true)
         _sessionState.value = _sessionState.value.copy(
             totalCrisesResolved = _sessionState.value.totalCrisesResolved + 1,
-            totalBlackSwansEncountered = if (wasBlackSwan) _sessionState.value.totalBlackSwansEncountered + 1 else _sessionState.value.totalBlackSwansEncountered
+            totalBlackSwansEncountered = _sessionState.value.totalBlackSwansEncountered + if (resolution.event.isBlackSwan) 1 else 0,
+            eventFlags = crisis.eventFlags
         )
-
-        // Refresh dashboard state
-        _dashboardState.value = DashboardPresenter.present(
-            state = engine.state,
-            activeCrisis = null,
-            nationId = _sessionState.value.playerNationId,
-            nationName = _sessionState.value.playerNationName,
-            leaderName = _sessionState.value.playerLeaderName
-        )
-
+        publishAll()
         return true
     }
 
     /**
-     * Evaluates a player free-text command using RealismFilter, applies immediate effects,
-     * and provides instant ministerial response.
+     * Interprets a free-text directive (deterministic filter, then the on-device model) and applies it.
+     * Blocks up to [AiGameMaster.COMMAND_TTFT_DEADLINE_MS] plus generation time via runBlocking: on Android
+     * call it from a background coroutine (e.g. Dispatchers.Default), never from the main thread.
      */
     fun submitPlayerCommand(commandText: String): CommandFeedbackState {
-        audioService.playSfx(AudioClipId.CLASSIFIED_STAMP)
-        val feedback = CommandConsolePresenter.evaluateCommand(commandText, engine.state)
-        val result = RealismFilter.evaluate(commandText, engine.state.techTier)
-        val im = result.immediateModifiers
+        audio.stamp()
+        val outcome = directives.execute(commandText, engine.state, _sessionState.value.playerNationId)
+        val feedback = outcome.feedback
+        if (outcome.modelWritten) briefings.commandFeedbackShown("${feedback.ministerTitle}: ${feedback.officialReport}")
 
-        engine.state.stability = max(0.0, min(100.0, engine.state.stability + im.stabilityDelta))
-        engine.state.money = max(0.0, engine.state.money + im.moneyDelta)
-        if (im.politicalPowerDelta != 0) {
-            engine.state.publicOpinion = max(0.0, min(100.0, engine.state.publicOpinion + (im.politicalPowerDelta * 0.5)))
-        }
-
-        // If converted to multi-year national project, add to active projects
-        if (result.disposition == CommandDisposition.ADAPTED_PROJECT && feedback.convertedProject != null) {
-            activeProjects.add(feedback.convertedProject)
-        }
-
-        // Update command console state
-        _commandState.value = _commandState.value.copy(
-            lastFeedback = feedback,
-            activeProjects = activeProjects.toList()
-        )
-
-        // Update session stats
         _sessionState.value = _sessionState.value.copy(
             totalDirectivesIssued = _sessionState.value.totalDirectivesIssued + 1
         )
-
-        // Refresh dashboard state
-        _dashboardState.value = DashboardPresenter.present(
-            state = engine.state,
-            activeCrisis = null,
-            nationId = _sessionState.value.playerNationId,
-            nationName = _sessionState.value.playerNationName,
-            leaderName = _sessionState.value.playerLeaderName
-        )
-
+        publishAll(lastFeedback = feedback)
         return feedback
     }
 
-    /**
-     * Selects active ministry tab in the Command Console (View 4).
-     */
+    /** Selects active ministry tab in the Command Console (View 4). */
     fun selectMinistry(ministryKey: String) {
         val validKey = when (ministryKey.uppercase()) {
             "1", "DEFENSE", "DEF" -> "DEFENSE"
@@ -483,14 +345,12 @@ class GameSessionController(
             "5", "SCIENCE_TECH", "SCI", "TECH" -> "SCIENCE_TECH"
             else -> ministryKey.uppercase()
         }
-        if (CommandConsolePresenter.DEFAULT_MINISTERS.containsKey(validKey)) {
+        if (identity.ministers.containsKey(validKey)) {
             _commandState.value = _commandState.value.copy(selectedMinistry = validKey)
         }
     }
 
-    /**
-     * Updates policy controls (budget allocation shares, import targets, doctrine).
-     */
+    /** Updates policy controls (budget allocation shares, import targets, doctrine). */
     fun updatePolicy(
         defenseShare: Double = activePolicy.defenseShare,
         infraShare: Double = activePolicy.infraShare,
@@ -500,523 +360,453 @@ class GameSessionController(
         steelImport: Double = activePolicy.steelImportTarget,
         doctrine: TacticalDoctrine = activePolicy.targetDoctrine
     ) {
-        activePolicy = PolicyControls(
+        activePolicy = activePolicy.copy(
             defenseShare = defenseShare,
             infraShare = infraShare,
             rdShare = rdShare,
             socialShare = socialShare,
             targetDoctrine = doctrine,
             oilImportTarget = oilImport,
-            steelImportTarget = steelImport,
-            recruitUnits = activePolicy.recruitUnits,
-            disarmUnits = activePolicy.disarmUnits
+            steelImportTarget = steelImport
         )
-
-        _commandState.value = _commandState.value.copy(
-            policy = PolicyAdjustmentState(
-                defenseShare = defenseShare,
-                infraShare = infraShare,
-                rdShare = rdShare,
-                socialShare = socialShare,
-                oilImportTarget = oilImport,
-                steelImportTarget = steelImport,
-                targetDoctrine = doctrine.name
-            )
-        )
+        publishAll()
     }
 
     /**
-     * Advances to the next monthly turn (1..120), executing simulation formulas,
-     * deducting active project costs, committing to SQLite database, and preparing the next turn.
+     * Advances one month: projects and covert ops are billed, the domestic + world turn is stepped
+     * (research costs are deducted inside the engine step), the result is committed to the autosave slot
+     * with its history row in one transaction, and the next turn is prepared. If billing or the step throws,
+     * the simulation is rolled back to the turn's start (no double billing on retry) and the error rethrown.
      */
     fun advanceTurn(): TurnSnapshot {
         val completedTurn = engine.state.turn
-        val completedYear = 2000 + (completedTurn - 1) / 12
-        val completedMonth = ((completedTurn - 1) % 12) + 1
         val wasRegimeCollapsed = engine.state.stability <= 0.0
 
-        // 1. Advance multi-year projects & deduct monthly maintenance
-        for (i in activeProjects.indices.reversed()) {
-            val proj = activeProjects[i]
-            val newRemaining = proj.remainingMonths - 1
-            engine.state.money = max(0.0, engine.state.money - proj.monthlyCost)
-            if (newRemaining <= 0) {
-                // Project completed!
-                activeProjects.removeAt(i)
-                completedProjectIds.add(proj.projectId)
-                val canonical = NationalProjectCatalog.getById(proj.projectId)
-                if (canonical != null) {
-                    val flagsList = mutableListOf<String>()
-                    NationalProjectCatalog.applyRewards(canonical, engine.state, flagsList)
-                    activeEventFlags.addAll(flagsList)
-                } else {
-                    engine.state.techTier = max(engine.state.techTier, proj.requiredTechTier)
-                    engine.state.unlockedTechs += 1
-                    engine.state.stability = min(100.0, engine.state.stability + 3.0)
-                }
-            } else {
-                val progress = ((proj.durationMonths - newRemaining) * 100) / proj.durationMonths
-                activeProjects[i] = proj.copy(
-                    remainingMonths = newRemaining,
-                    progressPercent = progress
-                )
-            }
+        val rollback = saves.capture(snapshot())
+        val result = try {
+            stepSimulation()
+        } catch (e: Throwable) {
+            rollback?.let { capture -> runCatching { rollBackTo(capture) }.exceptionOrNull()?.let(e::addSuppressed) }
+            throw e
         }
-        _commandState.value = _commandState.value.copy(activeProjects = activeProjects.toList())
-
-        // 2. Step engine simulation (pure deterministic mathematics)
-        var snapshot = engine.step(activePolicy, activeWarTarget)
+        var snapshot = result.snapshot
         if (wasRegimeCollapsed) {
             engine.state.stability = 0.0
             snapshot = snapshot.copy(stability = 0.0)
         }
 
-        // 3. Persist turn history and save record into SQLite DB
-        val historyRecord = TurnHistoryRecord(
-            slotId = 0,
-            turnNumber = completedTurn,
-            year = completedYear,
-            month = completedMonth,
-            worldNews = _briefingState.value.worldNews,
-            previousTurnEval = _briefingState.value.previousTurnAudit,
-            activeCrisisId = currentCrisisEvent?.id,
-            activeCrisisTitle = currentCrisisEvent?.title,
-            selectedChoiceId = _crisisState.value?.selectedChoiceId,
-            selectedChoiceLabel = _crisisState.value?.selectedChoiceId,
-            eventFlags = activeEventFlags.toList(),
-            customPlayerCommand = _commandState.value.lastFeedback?.rawCommand
-        )
-        gameStateRepository.recordTurnHistory(historyRecord)
-
-        val nextTurn = engine.state.turn
-        val nextYear = 2000 + (nextTurn - 1) / 12
-        saveAutosave("${_sessionState.value.playerNationName}-$nextYear-Autosave")
-
-        // 4. Check for campaign finish (turn > 120) or defeat (stability <= 0)
-        if (completedTurn >= 120 || wasRegimeCollapsed || engine.state.stability <= 0.0 || snapshot.stability <= 0.0) {
-            audioService.stopAll()
-            val scorecard = engine.getEndingScorecard()
-            _sessionState.value = _sessionState.value.copy(
+        // 3. Campaign end (turn 120 done) or regime collapse, decided before the commit so the autosave records it
+        val turnsCompleted = completedTurn
+        val campaignOver = completedTurn >= MAX_TURNS || wasRegimeCollapsed ||
+            engine.state.stability <= 0.0 || snapshot.stability <= 0.0
+        _sessionState.value = if (campaignOver) {
+            _sessionState.value.copy(
                 activeView = WarRoomScreenView.SCORECARD,
                 isGameOver = true,
-                finalScorecard = scorecard,
-                turnsCompleted = completedTurn
+                finalScorecard = engine.getEndingScorecard(),
+                turnsCompleted = turnsCompleted
             )
+        } else {
+            _sessionState.value.copy(turnsCompleted = turnsCompleted)
+        }
+
+        // 4. Commit autosave + history (single transaction)
+        commitCompletedTurn(completedTurn)
+        if (campaignOver) {
+            audio.stopAll()
             return snapshot
         }
 
-        // 5. Prepare next monthly turn
-        _sessionState.value = _sessionState.value.copy(
-            activeView = WarRoomScreenView.BRIEFING,
-            turnsCompleted = completedTurn
-        )
+        // 5. Next turn
+        _sessionState.value = _sessionState.value.copy(activeView = WarRoomScreenView.BRIEFING)
         prepareTurn()
-
+        // The last command was already summarised into the new briefing.
+        _commandState.value = _commandState.value.copy(lastFeedback = null)
         return snapshot
     }
 
-    /**
-     * Navigates between the 4 Situation Room views.
-     */
+    /** Steps 1-2 of [advanceTurn]: project / covert-op billing, then the domestic + world step. */
+    private fun stepSimulation(): TurnEngineResult {
+        val state = engine.state
+        if (crisis.addFlags(projects.advanceMonth(state))) publishSessionFlags()
+        val completedOps = covert.advanceMonth(state, playerNation())
+        if (completedOps.isNotEmpty()) {
+            pendingOrders = pendingOrders.copy(covertOperations = pendingOrders.covertOperations + completedOps)
+        }
+        afterBillingHook?.invoke()
+
+        research.sync(engine)
+        val result = turnEngine.step(activePolicy, pendingOrders, activeWarTarget)
+        pendingOrders = PlayerOrders()
+        lastWorldPhase = result.worldPhaseResult
+        research.afterStep(engine)
+        return result
+    }
+
+    private fun commitCompletedTurn(completedTurn: Int) {
+        val modal = _crisisState.value
+        val selectedLabel = modal?.choices?.firstOrNull { it.choiceId == modal.selectedChoiceId }?.label
+        val history = TurnHistoryRecord(
+            slotId = SaveGameRecord.AUTOSAVE_SLOT,
+            turnNumber = completedTurn,
+            year = TurnClock.year(completedTurn),
+            month = TurnClock.month(completedTurn),
+            worldNews = _briefingState.value.worldNews,
+            previousTurnEval = _briefingState.value.previousTurnAudit,
+            activeCrisisId = modal?.eventId,
+            activeCrisisTitle = modal?.title,
+            selectedChoiceId = modal?.selectedChoiceId,
+            selectedChoiceLabel = selectedLabel,
+            eventFlags = crisis.eventFlags.sorted(),
+            customPlayerCommand = _commandState.value.lastFeedback?.rawCommand
+        )
+        val committed = saves.commitTurn(autosaveName(), snapshot(), history).isSuccess
+        lastCommitSucceeded = committed
+        if (!committed) return
+        newCampaignPending = false
+        activeSlotId = SaveGameRecord.AUTOSAVE_SLOT
+
+        // Act checkpoint: the only writer of slots 11..13; a failure here never interrupts the turn.
+        val reachedTurn = engine.state.turn
+        ACT_CHECKPOINTS[reachedTurn]?.let { slot ->
+            val actNumber = slot - 9
+            saves.saveWithHistories(slot, "Act $actNumber 개시 (${TurnClock.dotted(reachedTurn)})", snapshot(), SaveGameRecord.AUTOSAVE_SLOT)
+        }
+    }
+
+    /** Navigates between the Situation Room views. */
     fun navigateTo(view: WarRoomScreenView) {
         _sessionState.value = _sessionState.value.copy(activeView = view)
     }
 
-    fun deriveDynamicStateFlags(state: SimulationState, defcon: Int): Set<String> {
-        val flags = mutableSetOf<String>()
-        if (state.stability < 40.0) flags.add("state_stability_low")
-        if (defcon <= 3) flags.add("state_defcon_le_3")
-        if (state.inflation > 0.06) flags.add("state_inflation_high")
-        if (state.gdp > 0 && (state.debt / state.gdp) > 0.60) flags.add("state_debt_ratio_high")
-        if (state.publicOpinion < 35.0 || state.riotsCount > 0) flags.add("state_unrest_high")
-        val pp = state.stability * 0.8 + state.publicOpinion * 0.2
-        if (pp < 30.0) flags.add("state_pp_low")
-        if (state.bilateralRelations < 30.0) flags.add("state_relation_crisis")
-        if (state.borderProvocations > 0 || state.isAtWar) flags.add("state_border_tension_high")
-        if (state.coercionEvents > 0) flags.add("state_intel_exposed")
-        if (state.techTier >= 2) flags.add("state_covert_active")
-        return flags
+    fun deriveDynamicStateFlags(state: com.ironmillennium.core.engine.model.SimulationState, defcon: Int): Set<String> =
+        crisis.deriveDynamicStateFlags(state, defcon)
+
+    fun calculateDefcon(): Int = DefconCalculator.of(engine.state)
+
+    /** Test hook: runs between billing and the engine step (fault injection for the rollback path). */
+    internal var afterBillingHook: (() -> Unit)? = null
+
+    /** Test/debug hook: raises campaign event flags and republishes them. */
+    internal fun addEventFlags(flags: Collection<String>) {
+        crisis.addFlags(flags)
+        publishSessionFlags()
     }
 
-    fun calculateDefcon(): Int {
-        return when {
-            engine.state.isAtWar -> 1
-            engine.state.stability < 35.0 -> 2
-            engine.state.stability < 55.0 -> 3
-            engine.state.stability < 75.0 -> 4
-            else -> 5
-        }
-    }
+    // ---- National projects ----
 
-    private fun applyStateModifiers(modifiers: Map<String, Any>) {
-        val stab = (modifiers["stability_delta"] as? Number)?.toDouble() ?: 0.0
-        val money = (modifiers["money_delta"] as? Number)?.toDouble() ?: 0.0
-        val pp = (modifiers["political_power_delta"] as? Number)?.toDouble() ?: 0.0
-        val op = (modifiers["opinion_delta"] as? Number)?.toDouble() ?: 0.0
-        val readiness = (modifiers["military_readiness_delta"] as? Number)?.toDouble() ?: 0.0
-        val flag = modifiers["add_flag"] as? String
+    fun getAvailableProjects(): List<CanonicalNationalProject> = projects.available(engine.state)
 
-        if (stab != 0.0) {
-            engine.state.stability = max(0.0, min(100.0, engine.state.stability + stab))
-        }
-        if (money != 0.0) {
-            engine.state.money = max(0.0, engine.state.money + money)
-        }
-        if (pp != 0.0) {
-            engine.state.publicOpinion = max(0.0, min(100.0, engine.state.publicOpinion + pp))
-        }
-        if (op != 0.0) {
-            engine.state.publicOpinion = max(0.0, min(100.0, engine.state.publicOpinion + op))
-        }
-        if (readiness != 0.0) {
-            engine.state.supplyLevel = max(0.0, min(100.0, engine.state.supplyLevel + readiness))
-        }
-        if (!flag.isNullOrBlank()) {
-            activeEventFlags.add(flag)
-        }
-    }
-
-    /**
-     * Returns canonical projects from catalog eligible for current tech tier and not active/completed.
-     */
-    fun getAvailableProjects(): List<CanonicalNationalProject> {
-        return NationalProjectCatalog.getAll().filter { proj ->
-            proj.requiredTier <= engine.state.techTier &&
-            activeProjects.none { it.projectId.equals(proj.id, ignoreCase = true) } &&
-            !completedProjectIds.contains(proj.id)
-        }
-    }
-
-    /**
-     * Initiates a national project checking tech tier requirements, treasury funds, and concurrency cap.
-     */
     fun startProject(projectId: String): Boolean {
-        val project = NationalProjectCatalog.getById(projectId) ?: return false
-        if (activeProjects.size >= MAX_CONCURRENT_PROJECTS) return false
-        if (engine.state.techTier < project.requiredTier) return false
-        if (engine.state.money < project.monthlyCost) return false
-        if (activeProjects.any { it.projectId.equals(project.id, ignoreCase = true) }) return false
-        if (completedProjectIds.contains(project.id)) return false
+        val started = projects.start(projectId, engine.state) == ProjectStartResult.STARTED
+        if (started) publishAll()
+        return started
+    }
 
-        val instance = NationalProjectState(
-            projectId = project.id,
-            projectName = project.name,
-            durationMonths = project.durationMonths,
-            remainingMonths = project.durationMonths,
-            monthlyCost = project.monthlyCost,
-            requiredTechTier = project.requiredTier,
-            progressPercent = 0
+    /** Cancels the active project with exactly [projectId], applying the partial refund. */
+    fun cancelProject(projectId: String): Boolean {
+        val cancelled = projects.cancel(projectId, engine.state)
+        if (cancelled) publishAll()
+        return cancelled
+    }
+
+    // ---- Research (engine-owned ResearchManager; costs are billed inside the engine step) ----
+
+    /** Starts research on [techId] (exact id, or id without the `tech_` prefix, case-insensitive). */
+    fun startResearch(techId: String): ActionResult = research.startResearch(engine, techId)
+
+    /** Toggles the crash program; it applies to current research and to research started later. */
+    fun setCrashProgram(active: Boolean) = research.setCrashProgram(engine, active)
+
+    fun techTreeState(): TechTreeUiState = research.techTreeState(engine)
+
+    // ---- Covert operations & diplomacy (World AI player orders) ----
+
+    /** Concurrent covert operation cap (current tech tier, 1..5). */
+    val maxConcurrentCovertOps: Int get() = CovertOpsManager.maxConcurrent(engine.state)
+
+    /**
+     * Launches a multi-month covert operation of [tier] (1..5) against [target]: upfront cost now, monthly
+     * cost while running; on completion the matching world-AI action is resolved by the world phase.
+     */
+    fun launchCovertOp(target: String, tier: Int): ActionResult {
+        val result = covert.launch(engine.state, _sessionState.value.playerNationId, target, tier)
+        if (result.success) publishAll()
+        return result
+    }
+
+    /** Queues a covert [op] against [target] for the next world phase. */
+    fun queueCovertOp(target: NationId, op: ActionKey): Boolean {
+        val action = CovertOpsManager.order(target, op, playerNation()) ?: return false
+        pendingOrders = pendingOrders.copy(covertOperations = pendingOrders.covertOperations + action)
+        return true
+    }
+
+    /** Queues a catalog diplomatic [action] toward [target] for the next world phase. */
+    fun queueDiplomaticAction(target: NationId, action: ActionKey): Boolean {
+        val meta = DiplomaticActionCatalog.CATALOG[action] ?: return false
+        if (target == playerNation()) return false
+        val proposal = CandidateAction(
+            key = action,
+            target = target,
+            slot = DecisionSlot.DIPLOMACY,
+            ppCost = meta.ppCost,
+            moneyCost = meta.moneyCost,
+            duration = meta.duration
         )
-        activeProjects.add(instance)
-        _commandState.value = _commandState.value.copy(activeProjects = activeProjects.toList())
+        pendingOrders = pendingOrders.copy(diplomaticProposals = pendingOrders.diplomaticProposals + proposal)
+        return true
+    }
+
+    fun covertOpsState(): CovertOpsUiState = WorldScreensPresenter.presentCovertOps(
+        world = worldState,
+        player = playerNation(),
+        activeOps = activeCovertOps,
+        maxConcurrentOps = maxConcurrentCovertOps,
+        isSweepActive = "state_intel_exposed" in crisis.eventFlags ||
+            crisis.deriveDynamicStateFlags(engine.state, calculateDefcon()).contains("state_intel_exposed")
+    )
+
+    fun diplomacyState(): DiplomacyMatrixUiState = WorldScreensPresenter.presentDiplomacy(
+        world = worldState,
+        player = playerNation(),
+        playerNationName = _sessionState.value.playerNationName,
+        turn = engine.state.turn,
+        lastUnOutcomes = lastWorldPhase?.unResolutionOutcomes.orEmpty()
+    )
+
+    // ---- AI content reports ----
+
+    /** Reports the most recent AI-generated text; null when nothing AI-generated has been shown yet. */
+    fun reportGeneratedContent(reason: AiReportReason, note: String? = null): Long? =
+        briefings.report(gameStateRepository.aiContentReports, activeSlotId, engine.state.turn, reason, note)
+
+    /** Writes every stored report as JSONL to [path]; returns the number of reports written. */
+    fun exportContentReports(path: Path): Int {
+        path.toAbsolutePath().parent?.let { Files.createDirectories(it) }
+        return Files.newBufferedWriter(path).use { gameStateRepository.aiContentReports.exportJsonl(it) }
+    }
+
+    // ---- Persistence & Multi-Slot Save/Load API (0 autosave, 1..10 manual, 11..13 read-only act checkpoints) ----
+
+    override fun listSaveSlots(): List<SaveSlotMetadata> = saves.listSlots()
+
+    /**
+     * Saves into manual slot 1..10 with the autosave's turn histories, in one transaction. Before a new
+     * campaign's first commit slot 0 still holds the previous campaign's histories, so none are copied.
+     */
+    override fun saveSession(slotId: Int, saveName: String): Boolean {
+        if (slotId !in SaveGameRecord.MANUAL_SLOTS) return false
+        val resolvedName = saveName.trim().ifBlank {
+            "${_sessionState.value.playerNationName}-Turn${engine.state.turn}-Slot$slotId"
+        }
+        val historiesFrom = if (newCampaignPending) null else SaveGameRecord.AUTOSAVE_SLOT
+        if (!saves.saveWithHistories(slotId, resolvedName, snapshot(), historiesFrom)) return false
+        activeSlotId = slotId
         return true
     }
 
     /**
-     * Cancels an active project and applies partial political power / treasury refund.
+     * Restores [slotId] into a freshly built engine (correct scorecard baselines), mirrors it into the autosave
+     * (histories included) and prepares the restored turn — or opens the scorecard of a finished campaign.
+     * A world state that is unreadable or off-turn is refused (see [lastLoadNotice]); a pre-v2 save without one
+     * loads with a rebuilt initial world and a notice.
      */
-    fun cancelProject(projectId: String): Boolean {
-        val index = activeProjects.indexOfFirst { it.projectId.equals(projectId, ignoreCase = true) }
-        if (index == -1) return false
-        val active = activeProjects[index]
-        val canonical = NationalProjectCatalog.getById(active.projectId)
-
-        val monthsElapsed = active.durationMonths - active.remainingMonths
-        val spentMoney = monthsElapsed * active.monthlyCost
-        val treasuryRefundRate = canonical?.treasuryRefundRate ?: 0.0
-        val ppRefundRate = canonical?.politicalPowerRefundRate ?: 0.50
-
-        val treasuryRefund = spentMoney * treasuryRefundRate
-        if (treasuryRefund > 0.0) {
-            engine.state.money += treasuryRefund
+    override fun loadSession(slotId: Int): Boolean {
+        lastLoadNotice = null
+        if (slotId !in SaveGameRecord.ALL_SLOTS) return false
+        val loaded = saves.load(slotId) ?: return false
+        val meta = loaded.save
+        val iso = meta.playerNationId.uppercase()
+        val restored = saves.restoreEngine(loaded) ?: return refuseLoad("슬롯 $slotId 의 국가 상태를 복원할 수 없습니다.")
+        val savedWorld = loaded.worldState
+        val world = when {
+            savedWorld != null && savedWorld.turn == restored.state.turn -> savedWorld
+            savedWorld != null || !meta.worldStateJson.isNullOrBlank() -> return refuseLoad(
+                "슬롯 $slotId 의 세계 정세 데이터가 손상되었거나 턴이 맞지 않아(국가 턴 ${restored.state.turn}) 불러오지 않았습니다."
+            )
+            else -> {
+                lastLoadNotice = "슬롯 $slotId 에 세계 정세 데이터가 없어 초기 정세로 다시 구성했습니다."
+                WorldState.initial(restored.state.turn)
+            }
         }
-        val ppRefund = ppRefundRate * 10.0
-        engine.state.publicOpinion = min(100.0, engine.state.publicOpinion + ppRefund)
 
-        activeProjects.removeAt(index)
-        _commandState.value = _commandState.value.copy(activeProjects = activeProjects.toList())
+        val extras = loaded.extras
+        resetTransientTurnState()
+        restoreSimulation(loaded, restored, world, current = null)
+        activeIdeology = meta.ideology
+        identity = NationIdentity.of(iso, meta.playerNationName, NationIdentity.loadDefinition(iso))
+        newCampaignPending = false
+        lastCommitSucceeded = null
+        crisisTurn = -1
+        audio.resetDefcon(calculateDefcon())
+
+        val gameOver = extras?.gameOver == true
+        val stats = extras?.stats ?: SessionStats(turnsCompleted = meta.currentTurn - 1)
+        _crisisState.value = null
+        _commandState.value = CommandConsolePresenter.present(
+            engine.state, activePolicy, selectedMinistry = _commandState.value.selectedMinistry, ministers = identity.ministers
+        )
+        _sessionState.value = SessionState(
+            activeView = if (gameOver) WarRoomScreenView.SCORECARD else WarRoomScreenView.BRIEFING,
+            currentTurn = meta.currentTurn,
+            maxTurns = MAX_TURNS,
+            playerNationId = iso,
+            playerNationName = meta.playerNationName,
+            playerLeaderName = meta.playerLeader,
+            isGameOver = gameOver,
+            finalScorecard = if (gameOver) engine.getEndingScorecard() else null,
+            turnsCompleted = stats.turnsCompleted,
+            totalDirectivesIssued = stats.directivesIssued,
+            totalCrisesResolved = stats.crisesResolved,
+            totalBlackSwansEncountered = stats.blackSwansEncountered,
+            eventFlags = crisis.eventFlags
+        )
+        activeSlotId = slotId
+
+        if (gameOver) {
+            audio.stopAll()
+        } else {
+            audio.startAmbient()
+            prepareTurn(extras?.turnCrisis)
+            _sessionState.value = _sessionState.value.copy(activeView = WarRoomScreenView.BRIEFING)
+        }
+        if (slotId != SaveGameRecord.AUTOSAVE_SLOT) {
+            // Autosave mirrors the loaded slot (after prepareTurn, so it records this turn's crisis) and its history.
+            saves.saveWithHistories(SaveGameRecord.AUTOSAVE_SLOT, autosaveName(), snapshot(), slotId)
+        }
         return true
     }
 
-    // -------------------------------------------------------------------------
-    // Persistence & Multi-Slot Save/Load API (Slots 0..10)
-    // -------------------------------------------------------------------------
-
-    override fun listSaveSlots(): List<SaveSlotMetadata> {
-        val saves = gameStateRepository.listSaveGames()
-        return saves.map { save ->
-            val full = gameStateRepository.loadSaveGame(save.slotId)
-            val nationRecord = full?.nations?.firstOrNull { it.isPlayer }
-                ?: full?.nations?.firstOrNull { it.nationId.equals(save.playerNationId, ignoreCase = true) }
-                ?: full?.nations?.firstOrNull()
-
-            val defcon = nationRecord?.defconLevel ?: 4
-            val (money, stability) = nationRecord?.let { StateSerialization.extractTreasuryAndStability(it) }
-                ?: Pair(0.0, 0.0)
-            val treasuryB = money / 1_000_000_000.0
-
-            SaveSlotMetadata(
-                slotId = save.slotId,
-                saveName = save.saveName,
-                savedAtTimestamp = save.updatedAt,
-                nationCode = save.playerNationId,
-                turnNumber = save.currentTurn,
-                defconLevel = defcon,
-                treasuryBillions = treasuryB,
-                domesticStability = stability
-            )
-        }.sortedBy { it.slotId }
+    /** Deletes slot 0..10; act checkpoints 11..13 are read-only and only the act-checkpoint writer touches them. */
+    override fun deleteSession(slotId: Int): Boolean {
+        if (slotId !in SaveGameRecord.ALL_SLOTS || slotId in SaveGameRecord.ACT_CHECKPOINT_SLOTS) return false
+        saves.delete(slotId)
+        return true
     }
 
-    override fun saveSession(slotId: Int, saveName: String): Boolean {
-        if (slotId !in 1..10) {
-            return false
-        }
-        val resolvedName = if (saveName.isBlank()) {
-            "${_sessionState.value.playerNationName}-Turn${engine.state.turn}-Slot$slotId"
-        } else {
-            saveName.trim()
-        }
-        return saveSessionInternal(slotId, resolvedName)
+    private fun refuseLoad(reason: String): Boolean {
+        lastLoadNotice = reason
+        return false
     }
 
-    override fun loadSession(slotId: Int): Boolean {
-        if (slotId !in 0..10) {
-            return false
-        }
-        val fullSave = gameStateRepository.loadSaveGame(slotId) ?: return false
-        val saveMeta = fullSave.saveGame
-        val playerNationRecord = fullSave.nations.firstOrNull { it.isPlayer }
-            ?: fullSave.nations.firstOrNull { it.nationId.equals(saveMeta.playerNationId, ignoreCase = true) }
-            ?: fullSave.nations.firstOrNull()
+    /** Installs [loaded]'s engine, world, managers and queued orders; screens and session stats are left alone. */
+    private fun restoreSimulation(loaded: LoadedSession, restored: IronMillenniumEngine, world: WorldState, current: HistoricalEvent?) {
+        val extras = loaded.extras
+        engine = restored
+        turnEngine = newTurnEngine(restored, world, extras?.gameSeed ?: Random.nextLong())
+        projects.restore(loaded.activeProjects, loaded.completedProjectIds, extras?.commandProjectSequence ?: 0)
+        crisis.restore(loaded.save.eventFlags, loaded.resolvedEventIds, current)
+        activePolicy = extras?.policy ?: DefaultPolicy.BASE
+        activeWarTarget = extras?.warTarget
+        research.restore(extras?.crashProgramActive ?: false)
+        covert.restore(extras?.covertOps.orEmpty())
+        pendingOrders = extras?.pendingOrders ?: PlayerOrders()
+        lastWorldPhase = loaded.lastWorldPhase
+    }
 
-        // 1. Restore SimulationState
-        if (playerNationRecord != null) {
-            StateSerialization.deserializeSimulationState(playerNationRecord, engine.state)
-        }
-        engine.state.turn = saveMeta.currentTurn
+    /** Undoes a failed [advanceTurn] from the turn-start capture, keeping the still-open crisis. */
+    private fun rollBackTo(capture: LoadedSession) {
+        val restored = saves.restoreEngine(capture) ?: return
+        restoreSimulation(capture, restored, capture.worldState ?: worldState, crisis.currentEvent)
+        publishSessionFlags()
+        publishAll()
+    }
 
-        // 2. Restore Tech progress & active projects
-        val techRecord = fullSave.techProgress.firstOrNull { it.nationId.equals(saveMeta.playerNationId, ignoreCase = true) }
-            ?: fullSave.techProgress.firstOrNull()
+    /** Writes the current state to the autosave slot without a history entry. */
+    fun saveAutosave(saveName: String? = null): Boolean =
+        saves.save(SaveGameRecord.AUTOSAVE_SLOT, saveName?.takeIf { it.isNotBlank() } ?: autosaveName(), snapshot())
 
-        if (techRecord != null) {
-            engine.state.techTier = techRecord.techTier
-            activeProjects.clear()
-            activeProjects.addAll(deserializeActiveProjects(techRecord.activeProjectsJson))
-            completedProjectIds.clear()
-            completedProjectIds.addAll(deserializeCompletedProjectIds(techRecord.unlockedTechsJson))
-        }
+    fun hasAutosave(): Boolean = saves.hasSave(SaveGameRecord.AUTOSAVE_SLOT)
 
-        // 3. Restore event flags
-        activeEventFlags.clear()
-        activeEventFlags.addAll(saveMeta.eventFlags)
+    fun getSaveSlot(slotId: Int): SaveSlotMetadata? =
+        if (slotId in SaveGameRecord.ALL_SLOTS) saves.slot(slotId) else null
 
-        // 4. Update session state
-        activeIdeology = saveMeta.ideology
-        val defcon = calculateDefcon()
-        previousDefcon = defcon
-        _sessionState.value = _sessionState.value.copy(
-            currentTurn = saveMeta.currentTurn,
-            playerNationId = saveMeta.playerNationId,
-            playerNationName = saveMeta.playerNationName,
-            playerLeaderName = saveMeta.playerLeader,
-            activeView = WarRoomScreenView.DASHBOARD,
-            isGameOver = false,
-            finalScorecard = null,
-            eventFlags = activeEventFlags.toSet()
+    private fun autosaveName(): String =
+        "${_sessionState.value.playerNationName}-${TurnClock.year(engine.state.turn).coerceAtMost(2009)}-Autosave"
+
+    private fun snapshot(): SessionSnapshot {
+        val session = _sessionState.value
+        val modal = _crisisState.value
+        return SessionSnapshot(
+            state = engine.state,
+            research = engine.research,
+            nationId = session.playerNationId,
+            nationName = session.playerNationName,
+            leaderName = session.playerLeaderName,
+            ideology = activeIdeology,
+            eventFlags = crisis.eventFlags,
+            resolvedEventIds = crisis.resolvedEventIds,
+            activeProjects = projects.activeProjects,
+            completedProjectIds = projects.completedProjectIds,
+            worldState = worldState,
+            extras = SessionExtras(
+                gameSeed = gameSeed,
+                policy = activePolicy,
+                warTarget = activeWarTarget,
+                stats = SessionStats(
+                    directivesIssued = session.totalDirectivesIssued,
+                    crisesResolved = session.totalCrisesResolved,
+                    blackSwansEncountered = session.totalBlackSwansEncountered,
+                    turnsCompleted = session.turnsCompleted
+                ),
+                covertOps = covert.activeOps,
+                crashProgramActive = crashProgramActive,
+                commandProjectSequence = projects.commandSequence,
+                researchJson = StateSerialization.serializeResearch(engine.research),
+                gameOver = session.isGameOver,
+                engineHistory = engine.history.toList(),
+                turnCrisis = TurnCrisis(crisisTurn, modal?.eventId, modal?.selectedChoiceId),
+                pendingOrders = pendingOrders,
+                worldFeedback = lastWorldPhase?.playerFeedbackMessages,
+                unOutcomes = lastWorldPhase?.unResolutionOutcomes.orEmpty()
+            ),
+            cabinet = if (identity.persistCabinet) identity.ministers.values else null
+        )
+    }
+
+    // ---- Internals ----
+
+    private fun playerNation(): NationId = NationId.fromString(_sessionState.value.playerNationId) ?: NationId.KOR
+
+    private fun newTurnEngine(engine: IronMillenniumEngine, world: WorldState, seed: Long): TurnEngine =
+        TurnEngine(
+            playerEngine = engine,
+            worldState = world,
+            gameSeed = seed,
+            playerNation = NationId.fromString(engine.state.nationIso) ?: NationId.KOR
         )
 
-        // 5. Refresh presentation flows
+    private fun resetTransientTurnState() {
+        pendingOrders = PlayerOrders()
+        lastWorldPhase = null
+        briefings.reset()
+        _commandState.value = _commandState.value.copy(lastFeedback = null)
+    }
+
+    private fun publishSessionFlags() {
+        _sessionState.value = _sessionState.value.copy(eventFlags = crisis.eventFlags)
+    }
+
+    /** Republishes dashboard and command console from the live state, keeping a still-pending crisis visible. */
+    private fun publishAll(lastFeedback: CommandFeedbackState? = _commandState.value.lastFeedback) {
+        val session = _sessionState.value
+        val pending = _crisisState.value?.takeIf { !it.isResolved }
         _dashboardState.value = DashboardPresenter.present(
             state = engine.state,
-            activeCrisis = null,
-            nationId = saveMeta.playerNationId,
-            nationName = saveMeta.playerNationName,
-            leaderName = saveMeta.playerLeader
+            activeCrisis = pending?.let(DashboardPresenter::crisisDisplay),
+            nationId = session.playerNationId,
+            nationName = session.playerNationName,
+            leaderName = session.playerLeaderName,
+            theaterLabel = identity.theaterLabel
         )
-
         _commandState.value = CommandConsolePresenter.present(
             state = engine.state,
             policyControls = activePolicy,
             selectedMinistry = _commandState.value.selectedMinistry,
-            activeProjects = activeProjects
+            lastFeedback = lastFeedback,
+            activeProjects = projects.activeProjects,
+            ministers = identity.ministers
         )
-
-        _crisisState.value = null
-        _briefingState.value = BriefingReportPresenter.present(
-            state = engine.state,
-            report = null,
-            persona = aiGameMaster.activePersona,
-            isSigned = true
-        )
-
-        return true
-    }
-
-    override fun deleteSession(slotId: Int): Boolean {
-        if (slotId !in 0..10) {
-            return false
-        }
-        gameStateRepository.deleteSaveGame(slotId)
-        return true
-    }
-
-    fun saveAutosave(saveName: String? = null): Boolean {
-        val name = saveName?.takeIf { it.isNotBlank() }
-            ?: "${_sessionState.value.playerNationName}-${2000 + (engine.state.turn - 1) / 12}-Autosave"
-        return saveSessionInternal(0, name)
-    }
-
-    fun hasAutosave(): Boolean {
-        return gameStateRepository.loadSaveGame(0) != null
-    }
-
-    fun getSaveSlot(slotId: Int): SaveSlotMetadata? {
-        if (slotId !in 0..10) return null
-        return listSaveSlots().firstOrNull { it.slotId == slotId }
-    }
-
-    private fun saveSessionInternal(slotId: Int, saveName: String): Boolean {
-        return try {
-            val turn = engine.state.turn
-            val year = (2000 + (turn - 1) / 12).coerceIn(2000, 2009)
-            val month = (((turn - 1) % 12) + 1).coerceIn(1, 12)
-            val nationId = _sessionState.value.playerNationId
-            val nationName = _sessionState.value.playerNationName
-            val leaderName = _sessionState.value.playerLeaderName
-            val ideology = activeIdeology
-            val defcon = calculateDefcon()
-
-            val saveRecord = SaveGameRecord(
-                slotId = slotId,
-                saveName = saveName,
-                currentYear = year,
-                currentMonth = month,
-                currentTurn = turn.coerceIn(1, 120),
-                playerNationId = nationId,
-                playerNationName = nationName,
-                playerLeader = leaderName,
-                ideology = ideology,
-                eventFlags = activeEventFlags.toList(),
-                updatedAt = System.currentTimeMillis()
-            )
-
-            val nationRecord = StateSerialization.serializeSimulationState(
-                slotId = slotId,
-                state = engine.state,
-                nationId = nationId,
-                nationName = nationName,
-                leaderName = leaderName,
-                ideology = ideology,
-                defconLevel = defcon,
-                isPlayer = true
-            )
-
-            val techRecord = TechProgressRecord(
-                slotId = slotId,
-                nationId = nationId,
-                techTier = engine.state.techTier,
-                researchSlotsUnlocked = 1,
-                activeProjectsJson = serializeActiveProjects(activeProjects),
-                unlockedTechsJson = serializeCompletedProjectIds(completedProjectIds),
-                updatedAt = System.currentTimeMillis()
-            )
-
-            val cabinetRecords = CommandConsolePresenter.DEFAULT_MINISTERS.values.map { m ->
-                CabinetMinisterRecord(
-                    slotId = slotId,
-                    nationId = nationId,
-                    ministerId = m.ministryKey,
-                    name = m.ministerName,
-                    role = m.ministryTitle,
-                    loyalty = m.loyalty,
-                    personaSeed = m.personaSeed,
-                    updatedAt = System.currentTimeMillis()
-                )
-            }
-
-            gameStateRepository.saveGame(
-                save = saveRecord,
-                nations = listOf(nationRecord),
-                cabinet = cabinetRecords,
-                tech = listOf(techRecord)
-            )
-            true
-        } catch (e: Exception) {
-            false
-        }
-    }
-
-    private fun serializeActiveProjects(projects: List<NationalProjectState>): String {
-        val arr = JSONArray()
-        for (p in projects) {
-            val obj = JSONObject()
-            obj.put("projectId", p.projectId)
-            obj.put("projectName", p.projectName)
-            obj.put("durationMonths", p.durationMonths)
-            obj.put("remainingMonths", p.remainingMonths)
-            obj.put("monthlyCost", p.monthlyCost)
-            obj.put("requiredTechTier", p.requiredTechTier)
-            obj.put("progressPercent", p.progressPercent)
-            arr.put(obj)
-        }
-        return arr.toString()
-    }
-
-    private fun deserializeActiveProjects(json: String?): List<NationalProjectState> {
-        if (json.isNullOrBlank()) return emptyList()
-        val list = mutableListOf<NationalProjectState>()
-        runCatching {
-            val arr = JSONArray(json)
-            for (i in 0 until arr.length()) {
-                val obj = arr.getJSONObject(i)
-                list.add(
-                    NationalProjectState(
-                        projectId = obj.getString("projectId"),
-                        projectName = obj.optString("projectName", ""),
-                        durationMonths = obj.optInt("durationMonths", 1),
-                        remainingMonths = obj.optInt("remainingMonths", 1),
-                        monthlyCost = obj.optDouble("monthlyCost", 0.0),
-                        requiredTechTier = obj.optInt("requiredTechTier", 1),
-                        progressPercent = obj.optInt("progressPercent", 0)
-                    )
-                )
-            }
-        }
-        return list
-    }
-
-    private fun serializeCompletedProjectIds(ids: Set<String>): String {
-        return JSONArray(ids.toList()).toString()
-    }
-
-    private fun deserializeCompletedProjectIds(json: String?): Set<String> {
-        if (json.isNullOrBlank()) return emptySet()
-        val set = mutableSetOf<String>()
-        runCatching {
-            val arr = JSONArray(json)
-            for (i in 0 until arr.length()) {
-                set.add(arr.getString(i))
-            }
-        }
-        return set
     }
 }
-
-/**
- * Extension helper bridging NationalProjectCatalog.applyRewards with Set<String> session state.
- */
-fun NationalProjectCatalog.applyRewards(
-    project: CanonicalNationalProject,
-    state: SimulationState,
-    eventFlags: Set<String>
-) {
-    val list = mutableListOf<String>()
-    applyRewards(project, state, list)
-    if (eventFlags is MutableSet<*>) {
-        @Suppress("UNCHECKED_CAST")
-        (eventFlags as MutableSet<String>).addAll(list)
-    }
-}
-

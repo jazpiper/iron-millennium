@@ -1,0 +1,224 @@
+package com.ironmillennium.core.ui.session
+
+import com.ironmillennium.core.ai.model.AiPersona
+import com.ironmillennium.core.ai.persona.PersonaMetrics
+import com.ironmillennium.core.ai.pregen.Briefing
+import com.ironmillennium.core.ai.pregen.Candidate
+import com.ironmillennium.core.ai.prompt.PromptStateSnapshot
+import com.ironmillennium.core.ai.service.AiGameMaster
+import com.ironmillennium.core.database.model.AiContentKind
+import com.ironmillennium.core.database.model.AiContentReport
+import com.ironmillennium.core.database.model.AiReportReason
+import com.ironmillennium.core.database.model.EventChoice
+import com.ironmillennium.core.database.model.HistoricalEvent
+import com.ironmillennium.core.database.repository.AiContentReportRepository
+import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.model.UnitRegistry
+import com.ironmillennium.core.engine.world.NationId
+import com.ironmillennium.core.engine.world.Visibility
+import com.ironmillennium.core.engine.world.WorldPhaseResult
+import com.ironmillennium.core.engine.world.state.WorldState
+import com.ironmillennium.core.ui.model.BriefingReportState
+import com.ironmillennium.core.ui.model.SessionState
+import com.ironmillennium.core.ui.model.TurnClock
+import com.ironmillennium.core.ui.wireframe.BriefingReportPresenter
+
+/**
+ * Glue between the session and the on-device AI Game Master: persona selection, speculative next-turn
+ * briefings keyed by crisis choice, AI-or-template briefing assembly, and the last AI text shown (for reports).
+ */
+class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val engineMode: String) {
+
+    private data class AiContent(val kind: AiContentKind, val text: String)
+
+    private var speculationTurn = -1
+    private var speculatedCandidates: Map<String, Candidate> = emptyMap()
+    private var resolvedChoiceId: String? = null
+    private var lastAiContent: AiContent? = null
+
+    fun reset() {
+        speculationTurn = -1
+        speculatedCandidates = emptyMap()
+        resolvedChoiceId = null
+        lastAiContent = null
+    }
+
+    fun adaptPersona(engine: IronMillenniumEngine, defcon: Int, event: HistoricalEvent?, techFocusActive: Boolean): AiPersona {
+        val state = engine.state
+        return aiGameMaster.adaptPersona(
+            PersonaMetrics(
+                tensionIndex = tensionIndex(engine),
+                debtToGdpRatio = if (state.gdp > 0) state.debt / state.gdp else 0.0,
+                isAtWar = state.isAtWar,
+                defcon = defcon,
+                stability = state.stability,
+                publicOpinion = state.publicOpinion,
+                hasDisaster = event?.isBlackSwan == true,
+                techFocusActive = techFocusActive
+            )
+        )
+    }
+
+    /** The briefing for [turn]: the pre-generated AI report of the resolved choice if cached, else the template. */
+    fun briefing(
+        turn: Int,
+        engine: IronMillenniumEngine,
+        persona: AiPersona,
+        templateHeadline: () -> String,
+        lastWorldPhase: WorldPhaseResult?,
+        lastActionSummary: String?,
+        sealLabel: String
+    ): BriefingReportState {
+        val generated = acquireGenerated(turn)
+        if (generated != null) {
+            lastAiContent = AiContent(
+                AiContentKind.WORLD_NEWS,
+                listOf(generated.report.worldNews, generated.report.previousTurnEvaluation).filter { it.isNotBlank() }.joinToString("\n")
+            )
+            return BriefingReportPresenter.present(
+                state = engine.state,
+                report = generated.report,
+                persona = persona,
+                lastActionSummary = lastActionSummary,
+                isAiGenerated = true,
+                sealLabel = sealLabel
+            )
+        }
+        val news = listOfNotNull(templateHeadline(), worldNewsDigest(lastWorldPhase)).joinToString("\n")
+        return BriefingReportPresenter.present(
+            state = engine.state,
+            report = null,
+            persona = persona,
+            scheduledEventNews = news,
+            lastActionSummary = lastActionSummary,
+            isAiGenerated = false,
+            sealLabel = sealLabel
+        )
+    }
+
+    /** The resolved choice's speculative briefing is served next turn and generated first if still queued. */
+    fun choiceResolved(choiceId: String) {
+        resolvedChoiceId = choiceId
+        aiGameMaster.preGenQueue.prioritize(choiceId)
+    }
+
+    /**
+     * Queues the next-turn briefing for [choice] of [event] only (ONDEVICE_RUNTIME_SPEC §4.1: one most likely
+     * branch); nothing after the final turn. Another resolved choice falls back to the template briefing.
+     */
+    fun speculate(
+        turn: Int,
+        maxTurns: Int,
+        event: HistoricalEvent?,
+        choice: EventChoice?,
+        engine: IronMillenniumEngine,
+        session: SessionState,
+        world: WorldState,
+        lastWorldPhase: WorldPhaseResult?
+    ) {
+        if (event == null || choice == null || turn >= maxTurns) return
+        val nextTurn = turn + 1
+        val snapshot = promptSnapshot(nextTurn, choice.label, event.isBlackSwan, engine, session, world)
+        val candidate = Candidate(choice.choiceId, aiGameMaster.buildTurnPrompt(snapshot, lastWorldPhase?.worldDigest).parts)
+        aiGameMaster.speculate(nextTurn, listOf(candidate))
+        speculationTurn = nextTurn
+        speculatedCandidates = mapOf(candidate.choiceId to candidate)
+    }
+
+    /** Records model-written command feedback as the latest reportable AI content. */
+    fun commandFeedbackShown(text: String) {
+        lastAiContent = AiContent(AiContentKind.COMMAND_FEEDBACK, text)
+    }
+
+    /** Reports the most recent AI-generated text; null when nothing AI-generated has been shown yet. */
+    fun report(repository: AiContentReportRepository, slotId: Int, turn: Int, reason: AiReportReason, note: String?): Long? {
+        val content = lastAiContent ?: return null
+        return repository.submit(
+            AiContentReport(
+                slotId = slotId,
+                turnNumber = turn,
+                contentKind = content.kind,
+                contentExcerpt = content.text,
+                reason = reason,
+                userNote = note?.takeIf { it.isNotBlank() },
+                engineMode = engineMode
+            )
+        )
+    }
+
+    private fun acquireGenerated(turn: Int): Briefing.Generated? {
+        val candidate = resolvedChoiceId?.let { speculatedCandidates[it] }
+        val briefing = if (speculationTurn == turn && candidate != null) aiGameMaster.briefing(turn, candidate) else null
+        speculatedCandidates = emptyMap()
+        speculationTurn = -1
+        resolvedChoiceId = null
+        return briefing as? Briefing.Generated
+    }
+
+    /** Public world-digest records and the player's order feedback of the last world phase. */
+    private fun worldNewsDigest(phase: WorldPhaseResult?): String? {
+        if (phase == null) return null
+        val records = phase.worldDigest.records
+            .filter { it.visibility != Visibility.SECRET }
+            .take(3)
+            .map { r -> "• ${r.actor} ${r.actionType}${r.target?.let { " → $it" } ?: ""}" }
+        val feedback = phase.playerFeedbackMessages.take(3).map { "• $it" }
+        val lines = records + feedback
+        return if (lines.isEmpty()) null else "[국제 동향]\n" + lines.joinToString("\n")
+    }
+
+    private fun promptSnapshot(
+        turn: Int,
+        lastOrder: String,
+        blackSwan: Boolean,
+        engine: IronMillenniumEngine,
+        session: SessionState,
+        world: WorldState
+    ): PromptStateSnapshot {
+        val s = engine.state
+        val last = engine.history.lastOrNull()
+        val player = NationId.fromString(session.playerNationId) ?: NationId.KOR
+        fun count(category: String) = s.forces.entries.sumOf { (code, n) ->
+            if (UnitRegistry.REGISTRY[code]?.category == category) n else 0
+        }
+        return PromptStateSnapshot(
+            year = TurnClock.year(turn),
+            month = TurnClock.month(turn),
+            turnNumber = turn,
+            nationId = session.playerNationId,
+            leaderName = session.playerLeaderName,
+            moneyBillions = s.money / 1e9,
+            monthlyIncomeBillions = (last?.taxRevenue ?: 0.0) / 1e9,
+            politicalPower = s.politicalPower.toInt(),
+            oilStockpile = (s.stockpiles["oil"] ?: 0.0).toInt(),
+            steelStockpile = (s.stockpiles["steel"] ?: 0.0).toInt(),
+            elecStockpile = (s.stockpiles["electronics"] ?: 0.0).toInt(),
+            gdpGrowthPercent = (last?.annualizedGrowth ?: s.baseGrowth) * 100.0,
+            inflationPercent = s.inflation * 100.0,
+            unemploymentPercent = s.unemployment,
+            tradeBalanceBillions = (s.baseTradeBalanceMonthly + s.bonusTradeMonthly) / 1e9,
+            armyDivisions = count("Land"),
+            navyFleets = count("Sea"),
+            airWings = count("Air"),
+            specialBrigades = count("Asymmetric"),
+            supplyPercent = s.supplyLevel.toInt(),
+            stabilityPercent = s.stability.toInt(),
+            approvalPercent = s.publicOpinion.toInt(),
+            oppositionPercent = (100 - s.publicOpinion.toInt()).coerceIn(0, 100),
+            policyFocus = "",
+            diplomaticRelations = (NationId.MAJOR_NATIONS.take(5) + NationId.PRK).filter { it != player }
+                .associate { it.name to world.getRelation(player, it).toInt() },
+            lastPlayerOrder = lastOrder,
+            isBlackSwanTriggered = blackSwan,
+            debtToGdpRatio = if (s.gdp > 0) s.debt / s.gdp else 0.0,
+            forexBillions = s.money / 1e9
+        )
+    }
+
+    /** 0..100 tension: 100 at war, otherwise last month's coercion probability. */
+    private fun tensionIndex(engine: IronMillenniumEngine): Double {
+        if (engine.state.isAtWar) return 100.0
+        val coercion = engine.history.lastOrNull()?.coercionProbability ?: 0.3
+        return (coercion * 100.0).coerceIn(0.0, 100.0)
+    }
+}

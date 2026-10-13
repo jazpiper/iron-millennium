@@ -1,19 +1,27 @@
 package com.ironmillennium.core.engine
 
 import com.ironmillennium.core.engine.model.*
+import com.ironmillennium.core.engine.nation.NationMacroeconomicTable
 import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.rules.SimulationFormulas
+import com.ironmillennium.core.engine.tech.AutoResearchPolicy
+import com.ironmillennium.core.engine.tech.InitialTechMatrix
+import com.ironmillennium.core.engine.tech.ResearchManager
+import com.ironmillennium.core.engine.tech.TechModifierPipeline
+import com.ironmillennium.core.engine.world.math.DeterministicRng
 import java.util.Random
 import kotlin.math.*
 
 class IronMillenniumEngine(
-    val state: SimulationState = SimulationState()
+    val state: SimulationState = SimulationState(),
+    val research: ResearchManager = ResearchManager(initialCompletedTechs = initialTechsFor(state.nationIso))
 ) {
     val initialGdp: Double = state.gdp
     val initialMoney: Double = state.money
     val initialDebtRatio: Double = state.debt / state.gdp
     val history: MutableList<TurnSnapshot> = mutableListOf()
-    val rng: Random = Random(SimulationConstants.EXTERNAL_PRESSURE_SEED)
+    private val startingTechGrowthBonus: Double =
+        TechModifierPipeline.aggregateModifiers(initialTechsFor(state.nationIso)).gdpGrowthBonus
 
     fun getCurrentAct(): Act {
         val t = state.turn
@@ -36,17 +44,23 @@ class IronMillenniumEngine(
         return totalMp
     }
 
-    fun calculateCombatPower(doctrine: TacticalDoctrine): Double {
+    /** Force strength × tech bonus + project bonus, without the supply sigmoid (combat exchange applies it once). */
+    fun calculateRawCombatPower(): Double {
+        val elecFactor = 1.0 - SimulationConstants.ELEC_SHORTAGE_AIR_NAVAL_PENALTY * state.electronicsShortage
         var rawPower = 0.0
         for ((code, count) in state.forces) {
             val u = UnitRegistry.REGISTRY[code]
             if (u != null) {
-                rawPower += u.baseStr * count
+                val shortageFactor = if (UnitRegistry.isAirOrNaval(u)) elecFactor else 1.0
+                rawPower += u.baseStr * count * shortageFactor
             }
         }
         val techBonus = 1.0 + 0.15 * state.techTier
-        val fSupply = 1.0 / (1.0 + exp(-0.08 * (state.supplyLevel - 45.0)))
-        return rawPower * techBonus * fSupply
+        return rawPower * techBonus + state.bonusCombatPower
+    }
+
+    fun calculateCombatPower(doctrine: TacticalDoctrine): Double {
+        return calculateRawCombatPower() * supplySigmoid(state.supplyLevel)
     }
 
     fun step(policy: PolicyControls, activeWarTarget: WarTarget? = null): TurnSnapshot {
@@ -60,14 +74,16 @@ class IronMillenniumEngine(
         // ----------------------------------------------------------------------
         var crisisShock = 0.0
         var oilShockFactor = 0.0
-        var tradeBalance = 1200000000.0 // Base trade surplus $1.2B/mo
+        val openingMonthlyGdp = state.gdp / 12.0
+        var tradeBalance = state.baseTradeBalanceMonthly + state.bonusTradeMonthly
 
         // Act 1 Shocks
         if (turn in 6..14) {
             crisisShock += 0.002
-            tradeBalance -= 400000000.0
+            tradeBalance -= SimulationConstants.SHOCK_DOTCOM_GDP_FRACTION * openingMonthlyGdp
         }
-        if (turn == 6) {
+        if (turn == 6 && state.nationIso == "KOR") {
+            // Inter-Korean summit
             state.stability = min(100.0, state.stability + 4.0)
             state.publicOpinion = min(100.0, state.publicOpinion + 5.0)
         }
@@ -92,11 +108,11 @@ class IronMillenniumEngine(
         // Act 3 Shocks
         if (turn in 75..85) {
             oilShockFactor = 0.50
-            tradeBalance -= 600000000.0
+            tradeBalance -= SimulationConstants.SHOCK_COMMODITY_GDP_FRACTION * openingMonthlyGdp
         }
         if (turn in 85..95) {
             crisisShock += 0.002
-            tradeBalance -= 400000000.0
+            tradeBalance -= SimulationConstants.SHOCK_SUBPRIME_GDP_FRACTION * openingMonthlyGdp
         }
         if (turn == 104) {
             oilShockFactor = max(oilShockFactor, 0.20)
@@ -105,7 +121,7 @@ class IronMillenniumEngine(
         // Act 4 Shocks
         if (turn in 105..113) {
             crisisShock += 0.006
-            tradeBalance -= 1200000000.0
+            tradeBalance -= SimulationConstants.SHOCK_GFC_GDP_FRACTION * openingMonthlyGdp
         }
         if (turn in 112..113) {
             crisisShock -= 0.003
@@ -115,7 +131,7 @@ class IronMillenniumEngine(
         // Step B: Adjust Force Inventory
         // ----------------------------------------------------------------------
         for ((code, addCount) in policy.recruitUnits) {
-            if (UnitRegistry.REGISTRY.containsKey(code) && addCount > 0) {
+            if (UnitRegistry.REGISTRY.containsKey(code) && code in state.unlockedUnitCodes && addCount > 0) {
                 state.forces[code] = state.forces.getOrDefault(code, 0) + addCount
             }
         }
@@ -130,13 +146,12 @@ class IronMillenniumEngine(
         // Step B2: External Pressure & Deterrence
         // ----------------------------------------------------------------------
         val rivalThreat = SimulationFormulas.calculateRivalThreatIndex(turn)
-        var ownCp = calculateCombatPower(policy.targetDoctrine)
         val deterrenceRatio = SimulationFormulas.calculateDeterrenceRatio(
-            combatPower = ownCp,
+            combatPower = calculateCombatPower(policy.targetDoctrine),
             alliesCount = state.alliesCount,
             bilateralRelations = state.bilateralRelations,
             rivalThreat = rivalThreat
-        )
+        ) + state.bonusDeterrence
         val pCoercion = SimulationFormulas.calculateCoercionProbability(deterrenceRatio)
 
         if (deterrenceRatio < 1.0) {
@@ -148,8 +163,10 @@ class IronMillenniumEngine(
             state.severeGapMonths += 1
         }
 
-        val rollEvent = rng.nextDouble()
-        val rollType = rng.nextDouble()
+        // Exactly two draws per turn from a (seed, turn) stream: identical after save/load.
+        val pressureRng = DeterministicRng.fromSeed(SimulationConstants.EXTERNAL_PRESSURE_SEED, turn.toLong())
+        val rollEvent = pressureRng.nextDouble()
+        val rollType = pressureRng.nextDouble()
         var coercionEvent = ""
 
         if (rollEvent < pCoercion) {
@@ -165,7 +182,7 @@ class IronMillenniumEngine(
             } else if (rollType >= 0.45) {
                 coercionEvent = "TRADE_EXTORTION"
                 state.tradeExtortions += 1
-                tradeBalance -= 1500000000.0
+                tradeBalance -= SimulationConstants.SHOCK_EXTORTION_GDP_FRACTION * openingMonthlyGdp
                 crisisShock += 0.002
                 val tribute = min(max(0.0, state.money), 0.004 * state.gdp)
                 state.money -= tribute
@@ -183,6 +200,9 @@ class IronMillenniumEngine(
             -100.0,
             state.bilateralRelations + SimulationFormulas.calculateSecurityDilemmaDrift(deterrenceRatio)
         )
+
+        // War status must be known before wartime upkeep (Step C) and supply decay (Step D) are billed.
+        state.isAtWar = activeWarTarget != null
 
         // ----------------------------------------------------------------------
         // Step C: Strategic Resource Balances
@@ -211,32 +231,55 @@ class IronMillenniumEngine(
             }
         }
 
-        val totalDemandOil = civOil + milOil
-        val totalDemandSteel = civSteel + milSteel
+        val oilDeficitRatio = settleResource(
+            "oil", state.baseProduction.getOrDefault("oil", 0.0) + policy.oilImportTarget, civOil + milOil
+        )
+        val steelDeficitRatio = settleResource(
+            "steel", state.baseProduction.getOrDefault("steel", 0.0) + policy.steelImportTarget, civSteel + milSteel
+        )
+        // Rare earth / electronics have no import policy: the shortfall is bought on the world market each month.
+        val rareProd = state.baseProduction.getOrDefault("rare_earth", 0.0)
+        val elecProd = state.baseProduction.getOrDefault("electronics", 0.0)
+        val rareImport = max(0.0, civRare + milRare - rareProd)
+        val elecImport = max(0.0, civElec + milElec - elecProd)
+        val rareDeficitRatio = settleResource("rare_earth", rareProd + rareImport, civRare + milRare)
+        val elecDeficitRatio = settleResource("electronics", elecProd + elecImport, civElec + milElec)
+        state.electronicsShortage = elecDeficitRatio
 
-        val supplyOil = state.baseProduction.getOrDefault("oil", 0.0) + policy.oilImportTarget
-        val supplySteel = state.baseProduction.getOrDefault("steel", 0.0) + policy.steelImportTarget
+        val unitCost = SimulationConstants.RESOURCE_UNIT_COST
+        val importExpense = policy.oilImportTarget * unitCost.getValue("oil") +
+            policy.steelImportTarget * unitCost.getValue("steel") +
+            rareImport * unitCost.getValue("rare_earth") +
+            elecImport * unitCost.getValue("electronics")
 
-        val netOil = supplyOil - totalDemandOil
-        val currentOilStock = state.stockpiles.getOrDefault("oil", 0.0) + netOil
-        val oilDeficitRatio = if (currentOilStock < 0.0) {
-            val deficit = min(1.0, abs(currentOilStock) / max(1.0, totalDemandOil))
-            state.stockpiles["oil"] = 0.0
-            deficit
-        } else {
-            state.stockpiles["oil"] = min(10000000.0, currentOilStock)
-            0.0
+        // ----------------------------------------------------------------------
+        // Step C2: Technology Research (DAG, slots, crash programs)
+        // ----------------------------------------------------------------------
+        val gdpRank = estimateGlobalGdpRank()
+        // Keeps the legacy rule that tech only advances under a >=15% R&D budget share.
+        if (research.activeProjects.isEmpty() && policy.rdShare >= AutoResearchPolicy.MIN_RD_SHARE) {
+            AutoResearchPolicy.pickNext(research, turn)?.let { research.startResearch(it.id, turn, gdpRank) }
         }
+        val researchTick = research.tickMonth(
+            turn = turn,
+            treasuryMoney = state.money,
+            globalGdpRank = gdpRank,
+            random = Random(DeterministicRng.fromSeed(SimulationConstants.EXTERNAL_PRESSURE_SEED, turn.toLong(), RESEARCH_STREAM_KEY).nextLong()),
+            speedMultiplier = 1.0 - SimulationConstants.RARE_SHORTAGE_RESEARCH_PENALTY * rareDeficitRatio
+        )
+        // Research draws on stockpiles first; any shortfall is bought at world-market unit cost, like the upkeep auto-import.
+        val researchImportExpense =
+            consumeStockpile("electronics", researchTick.electronicsSpent) * unitCost.getValue("electronics") +
+                consumeStockpile("rare_earth", researchTick.rareEarthSpent) * unitCost.getValue("rare_earth") +
+                consumeStockpile("steel", researchTick.steelSpent) * unitCost.getValue("steel")
+        state.stability = max(0.0, state.stability - researchTick.stabilityPenalty)
+        state.unlockedTechs += researchTick.completedTechIds.size
+        // Non-decreasing: UI project completions and save restores may already have raised the tier.
+        state.techTier = max(state.techTier, research.highestTier.level)
+        val techMods = research.aggregatedModifiers()
 
-        val netSteel = supplySteel - totalDemandSteel
-        val currentSteelStock = state.stockpiles.getOrDefault("steel", 0.0) + netSteel
-        val steelDeficitRatio = if (currentSteelStock < 0.0) {
-            val deficit = min(1.0, abs(currentSteelStock) / max(1.0, totalDemandSteel))
-            state.stockpiles["steel"] = 0.0
-            deficit
-        } else {
-            state.stockpiles["steel"] = min(10000000.0, currentSteelStock)
-            0.0
+        val storageExpense = state.stockpiles.entries.sumOf { (key, stock) ->
+            SimulationConstants.STORAGE_COST_RATE_MONTHLY * stock * (unitCost[key] ?: 0.0)
         }
 
         // ----------------------------------------------------------------------
@@ -262,29 +305,34 @@ class IronMillenniumEngine(
         var deltaAps = 0.0
 
         if (activeWarTarget != null) {
-            state.isAtWar = true
             state.warMonths += 1
 
-            ownCp = calculateCombatPower(policy.targetDoctrine) * (1.0 - 0.60 * oilDeficitRatio)
-            val enemyCp = activeWarTarget.enemyCp
-            val enemySupply = activeWarTarget.enemySupply
+            val affinity = SimulationFormulas.DOCTRINE_AFFINITY
+                .getValue(policy.targetDoctrine).getValue(activeWarTarget.enemyDoctrine)
+            val ownCp = calculateRawCombatPower() * (1.0 - 0.60 * oilDeficitRatio) * affinity
 
             val combatRes = SimulationFormulas.calculateCombatExchange(
                 cpAttacker = ownCp,
-                cpDefender = enemyCp,
+                cpDefender = activeWarTarget.enemyCp,
                 supplyAtt = state.supplyLevel,
-                supplyDef = enemySupply
+                supplyDef = activeWarTarget.enemySupply
             )
 
             casThisTurn = combatRes.casualtiesAttacker
             state.totalCasualties += combatRes.casualtiesAttacker
 
+            val vetoMultiplier = if (isUnP5(activeWarTarget.targetNationId)) {
+                SimulationConstants.P5_VETO_APS_MULTIPLIER
+            } else {
+                1.0
+            }
             val (newAps, dAps) = SimulationFormulas.updateArmisticePressure(
                 currentAps = state.armisticePressure,
                 casualtiesTurn = combatRes.casualtiesAttacker + combatRes.casualtiesDefender,
                 warDurationMonths = state.warMonths,
                 stability = state.stability,
-                isAtWar = true
+                isAtWar = true,
+                vetoMultiplier = vetoMultiplier
             )
             state.armisticePressure = newAps
             deltaAps = dAps
@@ -292,6 +340,8 @@ class IronMillenniumEngine(
             if (state.armisticePressure >= 100.0 || activeWarTarget.forcePeace) {
                 state.isAtWar = false
                 state.warMonths = 0
+                // The truce settles the pressure; carrying ~100 into peace would re-trigger it in the next war's first month.
+                state.armisticePressure = 0.0
                 if (combatRes.damageDefender >= combatRes.damageAttacker) {
                     state.victories += 1
                 } else {
@@ -299,7 +349,6 @@ class IronMillenniumEngine(
                 }
             }
         } else {
-            state.isAtWar = false
             state.warMonths = 0
             val (newAps, dAps) = SimulationFormulas.updateArmisticePressure(
                 currentAps = state.armisticePressure,
@@ -316,8 +365,11 @@ class IronMillenniumEngine(
         // Step E: Macroeconomic & Fiscal Balance
         // ----------------------------------------------------------------------
         val tradeRatio = tradeBalance / max(1.0, monthlyGdp)
+        // Annual-rate terms (docs: "economy.gdp_growth +0.4%"); starting techs are already priced into baseGrowth.
+        val researchedTechGrowth = techMods.gdpGrowthBonus - startingTechGrowthBonus
+        val growthBonusMonthly = (state.bonusGrowthAnnual + researchedTechGrowth + researchTick.crowdingOutDrag) / 12.0
         val gMonthly = SimulationFormulas.calculateMonthlyGdpGrowth(
-            basePotentialAnnual = 0.045,
+            basePotentialAnnual = state.baseGrowth,
             techTier = state.techTier,
             stability = state.stability,
             tradeBalanceRatio = tradeRatio,
@@ -325,7 +377,8 @@ class IronMillenniumEngine(
             potentialGdp = state.potentialGdp,
             crisisShock = crisisShock,
             manpower = totalManpower,
-            oilDeficitRatio = oilDeficitRatio
+            oilDeficitRatio = oilDeficitRatio,
+            growthBonusMonthly = growthBonusMonthly
         )
 
         val newGdp = state.gdp * (1.0 + gMonthly)
@@ -351,7 +404,10 @@ class IronMillenniumEngine(
         val socialExpense = taxRevenue * policy.socialShare * austerityFactor
         val adminExpense = taxRevenue * 0.05
 
-        val totalExpenses = militaryExpense + interestExpense + infraExpense + rdExpense + socialExpense + adminExpense
+        // Tech projects are funded from the R&D budget line; only cost beyond it (e.g. crash programs) is extra.
+        val researchOverflow = max(0.0, researchTick.moneyCostSpent - rdExpense)
+        val totalExpenses = militaryExpense + interestExpense + infraExpense + rdExpense + socialExpense + adminExpense +
+            researchOverflow + storageExpense + importExpense + researchImportExpense
         val netFiscal = taxRevenue + tradeBalance - totalExpenses
 
         if (debtToGdp > 1.60 && state.money <= 0.0) {
@@ -386,13 +442,13 @@ class IronMillenniumEngine(
         state.unemployment = SimulationFormulas.calculateUnemployment(
             currentUnemployment = state.unemployment,
             annualizedGrowth = annualizedGrowth,
-            baseGrowth = 0.045,
-            naturalUnemployment = 3.5
+            baseGrowth = state.baseGrowth,
+            naturalUnemployment = state.naturalUnemployment
         )
 
         state.inflation = SimulationFormulas.calculateInflation(
             currentUnemployment = state.unemployment,
-            naturalUnemployment = 3.5,
+            naturalUnemployment = state.naturalUnemployment,
             deficitRatio = deficitRatio,
             oilDeficitRatio = oilDeficitRatio,
             oilShockFactor = oilShockFactor
@@ -401,9 +457,11 @@ class IronMillenniumEngine(
         // ----------------------------------------------------------------------
         // Step G: Domestic Stability & Public Opinion
         // ----------------------------------------------------------------------
-        val econDelta = (1.2 * (annualizedGrowth * 100.0 - 3.0)
+        // Voters judge growth against the nation's own trend: anchor 3.0% at the legacy 4.5% potential.
+        val growthAnchorPct = 3.0 + (state.baseGrowth - LEGACY_BASE_GROWTH) * 100.0
+        val econDelta = (1.2 * (annualizedGrowth * 100.0 - growthAnchorPct)
                 - 0.8 * (state.inflation * 100.0 - 2.5)
-                - 1.5 * (state.unemployment - 4.0))
+                - 1.5 * (state.unemployment - (state.naturalUnemployment + 0.5)))
 
         val warWeariness = if (state.isAtWar) 0.5 * state.warMonths else 0.0
         val poMeanReversion = 0.05 * (state.publicOpinion - 50.0)
@@ -421,13 +479,6 @@ class IronMillenniumEngine(
 
         if (state.stability < 25.0) {
             state.riotsCount += 1
-        }
-
-        if (policy.rdShare >= 0.15 && turn % 36 == 0) {
-            if (state.techTier < 3 || (state.techTier == 3 && policy.rdShare >= 0.25)) {
-                state.techTier += 1
-                state.unlockedTechs += 2
-            }
         }
 
         // ----------------------------------------------------------------------
@@ -473,11 +524,41 @@ class IronMillenniumEngine(
         return snapshot
     }
 
+    /**
+     * Depreciates the stockpile, adds this month's net flow, clamps to [0, STOCKPILE_CAP] and
+     * returns the shortage ratio θ ∈ [0, 1] (SIMULATION_FORMULAS.md §3.2–3.3).
+     */
+    private fun settleResource(key: String, supply: Double, demand: Double): Double {
+        val carried = state.stockpiles.getOrDefault(key, 0.0) * (1.0 - SimulationConstants.STOCKPILE_DEPRECIATION_MONTHLY)
+        val stock = carried + (supply - demand)
+        return if (stock < 0.0) {
+            state.stockpiles[key] = 0.0
+            min(1.0, abs(stock) / max(1.0, demand))
+        } else {
+            state.stockpiles[key] = min(SimulationConstants.STOCKPILE_CAP, stock)
+            0.0
+        }
+    }
+
+    /** Draws [amount] from the stockpile and returns the part the stock could not cover. */
+    private fun consumeStockpile(key: String, amount: Double): Double {
+        if (amount <= 0.0) return 0.0
+        val stock = state.stockpiles.getOrDefault(key, 0.0)
+        state.stockpiles[key] = max(0.0, stock - amount)
+        return max(0.0, amount - stock)
+    }
+
+    /** Rank of the current GDP against the other playable nations' 2000 baselines (1 = largest). */
+    private fun estimateGlobalGdpRank(): Int =
+        1 + NationMacroeconomicTable.getAllBaselines().count { (iso, baseline) ->
+            iso != state.nationIso && baseline.gdp > state.gdp
+        }
+
     fun getEndingScorecard(): ScorecardResult {
-        val avgSupply = history.map { it.supplyLevel }.average()
-        val avgStability = history.map { it.stability }.average()
-        val avgOpinion = history.map { it.publicOpinion }.average()
-        val avgDeterrence = history.map { it.deterrenceRatio }.average()
+        val avgSupply = if (history.isEmpty()) state.supplyLevel else history.map { it.supplyLevel }.average()
+        val avgStability = if (history.isEmpty()) state.stability else history.map { it.stability }.average()
+        val avgOpinion = if (history.isEmpty()) state.publicOpinion else history.map { it.publicOpinion }.average()
+        val avgDeterrence = if (history.isEmpty()) 1.0 else history.map { it.deterrenceRatio }.average()
 
         return SimulationFormulas.calculateEndingScorecard(
             initialGdp = initialGdp,
@@ -498,5 +579,22 @@ class IronMillenniumEngine(
             unlockedTechs = state.unlockedTechs,
             avgDeterrence = avgDeterrence
         )
+    }
+
+    companion object {
+        private const val RESEARCH_STREAM_KEY = 2L
+        private const val LEGACY_BASE_GROWTH = 0.045
+
+        fun initialTechsFor(nationIso: String): Set<String> =
+            if (InitialTechMatrix.INITIAL_UNLOCKS.containsKey(nationIso.uppercase())) {
+                InitialTechMatrix.getInitialTechs(nationIso)
+            } else {
+                emptySet()
+            }
+
+        fun isUnP5(nationId: String?): Boolean =
+            nationId != null && nationId.uppercase() in SimulationConstants.UN_P5_MEMBERS
+
+        private fun supplySigmoid(supplyLevel: Double): Double = 1.0 / (1.0 + exp(-0.08 * (supplyLevel - 45.0)))
     }
 }

@@ -5,10 +5,20 @@ import com.ironmillennium.core.ai.model.AiPersona
 import com.ironmillennium.core.ai.model.TurnNarrativeReport
 import com.ironmillennium.core.ai.persona.PersonaMetrics
 import com.ironmillennium.core.ai.persona.PersonaOrchestrator
-import com.ironmillennium.core.ai.pregen.CandidateDecision
-import com.ironmillennium.core.ai.pregen.MockLlmEngine
-import com.ironmillennium.core.ai.pregen.SpeculativePreGenQueue
-import com.ironmillennium.core.ai.prompt.*
+import com.ironmillennium.core.ai.engine.MockLlmEngine
+import com.ironmillennium.core.ai.engine.PromptParts
+import com.ironmillennium.core.ai.engine.TokenCounter
+import com.ironmillennium.core.ai.pregen.Briefing
+import com.ironmillennium.core.ai.pregen.Candidate
+import com.ironmillennium.core.ai.prompt.PromptStateSnapshot
+import com.ironmillennium.core.ai.prompt.SystemPromptBuilder
+import com.ironmillennium.core.ai.prompt.WorldDigestMapper
+import com.ironmillennium.core.ai.service.AiGameMaster
+import com.ironmillennium.core.engine.world.Confidence
+import com.ironmillennium.core.engine.world.DiplomaticDossier
+import com.ironmillennium.core.engine.world.GravityBand
+import com.ironmillennium.core.engine.world.NpcActionRecord
+import com.ironmillennium.core.engine.world.WorldDigest
 import com.ironmillennium.core.engine.world.ActionKey
 import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
@@ -63,7 +73,10 @@ class Tier2Phase3BoundaryTest {
         // Loading bounds: Slot -1 and 11 must be rejected; Slot 0..10 accepted if present
         assertFalse(controller.loadSession(-1), "Load Slot -1 must fail")
         assertFalse(controller.loadSession(11), "Load Slot 11 must fail")
-        assertTrue(controller.loadSession(0), "Load Slot 0 (autosave created on start) must succeed")
+        // startSession no longer writes the autosave: slot 0 only exists after the first turn commit
+        assertFalse(controller.loadSession(0), "Load Slot 0 must fail before any turn is committed")
+        controller.advanceTurn()
+        assertTrue(controller.loadSession(0), "Load Slot 0 (autosave written by the first commit) must succeed")
         assertTrue(controller.loadSession(1), "Load Slot 1 (saved above) must succeed")
     }
 
@@ -120,27 +133,29 @@ class Tier2Phase3BoundaryTest {
         assertEquals("value_5", cache.get("key_5"))
 
         // 2. SpeculativePreGenQueue lifecycle & invalidation bounding
-        val queue = SpeculativePreGenQueue(engine = MockLlmEngine(), cacheCapacity = 4)
+        val gm = AiGameMaster(MockLlmEngine())
         try {
-            val taskKey = SpeculativePreGenQueue.formatTurnKey(1, "opt_a")
-            val task = com.ironmillennium.core.ai.pregen.PreGenTask(
-                targetTurnKey = taskKey,
-                prompt = "Prompt A",
-                fallbackReport = SpeculativePreGenQueue.createDefaultFallback(1)
-            )
-            queue.enqueueSpeculativeGeneration(task)
+            assertEquals(8, gm.preGenQueue.cacheCapacity)
+            val task = Candidate("opt_a", PromptParts("stable", "Prompt A"))
+            gm.speculate(1, listOf(task))
             var attempts = 0
-            while (!queue.hasReport(taskKey) && attempts < 30) {
+            while (gm.briefing(1, task) !is Briefing.Generated && attempts < 30) {
                 kotlinx.coroutines.delay(15)
                 attempts++
             }
-            assertTrue(queue.hasReport(taskKey), "Task must be pre-generated in cache")
+            assertTrue(gm.briefing(1, task) is Briefing.Generated, "Task must be pre-generated in cache")
 
             // Invalidate turn
-            queue.invalidateTurn(1)
-            assertFalse(queue.hasReport(taskKey), "Task must be evicted upon turn invalidation")
+            gm.preGenQueue.invalidate()
+            assertTrue(gm.briefing(1, task) is Briefing.Fallback, "Task must be evicted upon turn invalidation")
+
+            // A speculation round larger than the cache capacity drops the overflow instead of growing.
+            val overflow = (1..12).map { Candidate("opt_$it", PromptParts("stable", "Prompt $it")) }
+            val enqueued = gm.speculate(2, overflow)
+            assertEquals(gm.preGenQueue.cacheCapacity, enqueued.accepted.size)
+            assertTrue(enqueued.dropped.isNotEmpty(), "Overflow candidates must be dropped")
         } finally {
-            queue.close()
+            gm.close()
         }
     }
 
@@ -150,26 +165,26 @@ class Tier2Phase3BoundaryTest {
     @Test
     @DisplayName("BVA 4 — System Prompt Builder 4-Stage Pruning: Strict < 400 Token Enforcement")
     fun testSystemPromptPruningUnderExtremePayload() {
-        val builder = SystemPromptBuilder(persona = AiPersona.SATIRICAL_CYNIC)
-
         // Construct extreme payload designed to exceed 600 unpruned tokens
-        val longOrder = "대규모 군사력 현대화 및 전방 3개 군단 완전 기동화, 서해 방어 전단 증강 및 대미 전면 통상 재협상, 국방 개혁 2020 전면 조기 착수 및 율곡사업 감사 전면 시행"
-        val giantDigest = com.ironmillennium.core.ai.prompt.WorldDigest(
+        // The world block is capped at 3 records / 25 tokens upstream, so the overload comes from the free-text order.
+        val orderUnit = "대규모 군사력 현대화 및 전방 3개 군단 완전 기동화, 서해 방어 전단 증강 및 대미 전면 통상 재협상, 국방 개혁 2020 전면 조기 착수 및 율곡사업 감사 전면 시행"
+        val longOrder = List(4) { orderUnit }.joinToString(" ")
+        val giantDigest = WorldDigest(
             turn = 75,
             records = listOf(
-                com.ironmillennium.core.ai.prompt.NpcActionRecord(actor = "USA", action = "EXPEDITIONARY_DEPLOYMENT", target = "IRQ", magnitude = 3, justification = "대량살상무기 확산 저지 및 자유 수호"),
-                com.ironmillennium.core.ai.prompt.NpcActionRecord(actor = "RUS", action = "STRATEGIC_GAS_EMBARGO", target = "GEO", magnitude = 3, justification = "가스관 통제 및 영향력 재확립"),
-                com.ironmillennium.core.ai.prompt.NpcActionRecord(actor = "CHN", action = "NAVAL_AMPHIBIOUS_EXERCISE", target = "TWN", magnitude = 2, justification = "양안 해협 현상 변경 차단"),
-                com.ironmillennium.core.ai.prompt.NpcActionRecord(actor = "JPN", action = "DEFENSE_CONSTITUTION_REVISION", target = "USA", magnitude = 1, justification = "집단적 자위권 행사 법제화")
+                NpcActionRecord(actor = "USA", actionType = "EXPEDITIONARY_DEPLOYMENT", target = "IRQ", magnitude = 3, justification = "대량살상무기 확산 저지 및 자유 수호"),
+                NpcActionRecord(actor = "RUS", actionType = "STRATEGIC_GAS_EMBARGO", target = "GEO", magnitude = 3, justification = "가스관 통제 및 영향력 재확립"),
+                NpcActionRecord(actor = "CHN", actionType = "NAVAL_AMPHIBIOUS_EXERCISE", target = "TWN", magnitude = 2, justification = "양안 해협 현상 변경 차단"),
+                NpcActionRecord(actor = "JPN", actionType = "DEFENSE_CONSTITUTION_REVISION", target = "USA", magnitude = 1, justification = "집단적 자위권 행사 법제화")
             ),
-            dossier = com.ironmillennium.core.ai.prompt.DiplomaticDossier(
+            dossier = DiplomaticDossier(
                 actor = "PRK",
                 counterpart = "CHN",
                 formalRelation = 65,
                 bhi = 85.5,
-                confidence = com.ironmillennium.core.ai.prompt.Confidence.A,
-                interceptedCable = "기밀 전보: 평양-베이징 극비 에너지 물자 지원 및 다자회담 공조 약정 문서 확인됨."
-            )
+                confidence = Confidence.A.name
+            ),
+            gravityBand = GravityBand.DRIFTING
         )
 
         val extremeSnapshot = PromptStateSnapshot(
@@ -177,16 +192,20 @@ class Tier2Phase3BoundaryTest {
             nationId = "KOR",
             leaderName = "노무현",
             lastPlayerOrder = longOrder,
-            worldDigest = giantDigest,
+            diplomaticDossier = "기밀 전보: 평양-베이징 극비 에너지 물자 지원 및 다자회담 공조 약정 문서 확인됨.",
             diplomaticRelations = mapOf(
                 "USA" to 70, "JPN" to 35, "CHN" to 55, "RUS" to 40,
                 "PRK" to -45, "GBR" to 65, "DEU" to 60, "FRA" to 50
             )
         )
 
-        val builtPrompt = builder.buildSystemPrompt(extremeSnapshot)
-        assertNotNull(builtPrompt)
-        val tokenCount = SystemPromptBuilder.estimateTokenCount(builtPrompt)
+        val builtPrompt = SystemPromptBuilder.build(
+            extremeSnapshot, WorldDigestMapper.toPromptWorld(giantDigest), AiPersona.SATIRICAL_CYNIC, TokenCounter.HEURISTIC
+        )
+        val tokenCount = TokenCounter.HEURISTIC.count(builtPrompt.parts.stablePrefix) +
+            TokenCounter.HEURISTIC.count(builtPrompt.parts.dynamicSuffix)
+        assertEquals(builtPrompt.tokens, tokenCount)
+        assertTrue(builtPrompt.pruned.isNotEmpty(), "Extreme payload must trigger the pruning cascade")
 
         // Strict assertion: output must be < 400 tokens regardless of input size
         assertTrue(

@@ -256,12 +256,14 @@ class ResearchManagerTest {
         assertEquals(TechTier.TIER_2, agg.highestTier)
         assertEquals(5, agg.completedCount)
 
-        // Effective GDP growth hook with crowding out drag
+        // Effective GDP growth hook with crowding out drag: tech bonus and drag are annual, base is monthly
         val baseGrowth = 0.003
         val crowdingOutDrag = -0.001
         val effGrowth = TechModifierPipeline.calculateEffectiveGdpGrowth(baseGrowth, completed, crowdingOutDrag)
-        // 0.003 + 0.010 - 0.001 = 0.012 -> clamped to 0.008 max
-        assertEquals(0.008, effGrowth, 1e-6)
+        // 0.003 + (0.010 - 0.001) / 12 = 0.00375
+        assertEquals(0.00375, effGrowth, 1e-9)
+        // 0.0079 + 0.009 / 12 = 0.00865 -> clamped to 0.008 max
+        assertEquals(0.008, TechModifierPipeline.calculateEffectiveGdpGrowth(0.0079, completed, crowdingOutDrag), 1e-9)
 
         // Effective combat power hook
         val rawCp = 1000.0

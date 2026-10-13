@@ -4,7 +4,9 @@ import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.ui.model.CrisisChoiceState
 import com.ironmillennium.core.ui.model.CrisisModalState
+import com.ironmillennium.core.ui.model.DefconCalculator
 import com.ironmillennium.core.ui.model.ModifierDiffChipState
+import com.ironmillennium.core.ui.model.TurnClock
 import java.util.Locale
 import kotlin.math.abs
 
@@ -19,17 +21,11 @@ object CrisisModalPresenter {
         state: SimulationState,
         selectedChoiceId: String? = null
     ): CrisisModalState {
-        val year = 2000 + (state.turn - 1) / 12
-        val month = ((state.turn - 1) % 12) + 1
-        val dateFormatted = String.format(Locale.US, "%04d년 %02d월", year, month)
+        val dateFormatted = TurnClock.korean(state.turn)
 
-        val defcon = when {
-            state.isAtWar -> 1
-            event.isBlackSwan -> 1
-            state.stability < 40.0 -> 2
-            state.stability < 65.0 -> 3
-            else -> 4
-        }
+        val baseDefcon = DefconCalculator.of(state)
+        // A black swan raises the alert to at least DEFCON 2.
+        val defcon = if (event.isBlackSwan) minOf(baseDefcon, 2) else baseDefcon
 
         val alertHeader = if (event.isBlackSwan) {
             "!! 비상 안보 비상사태 (BLACK SWAN EMERGENCY) !!"
@@ -44,10 +40,7 @@ object CrisisModalPresenter {
 
             val moneyReq = (choice.stateModifiers["money_delta"] as? Number)?.toDouble() ?: 0.0
             val ppReq = (choice.stateModifiers["political_power_delta"] as? Number)?.toInt() ?: 0
-            val currentPp = (state.stability * 0.8 + state.publicOpinion * 0.2)
-
-            val isAffordable = (moneyReq >= 0.0 || state.money >= abs(moneyReq)) &&
-                    (ppReq >= 0 || currentPp >= abs(ppReq))
+            val isAffordable = isAffordable(choice.stateModifiers, state)
 
             val costSummary = when {
                 moneyReq < 0.0 && ppReq < 0 ->
@@ -89,6 +82,14 @@ object CrisisModalPresenter {
             selectedChoiceId = selectedChoiceId,
             isResolved = selectedChoiceId != null
         )
+    }
+
+    /** A choice is affordable when the treasury and political power cover its negative money/PP deltas. */
+    fun isAffordable(modifiers: Map<String, Any>, state: SimulationState): Boolean {
+        val moneyReq = (modifiers["money_delta"] as? Number)?.toDouble() ?: 0.0
+        val ppReq = (modifiers["political_power_delta"] as? Number)?.toInt() ?: 0
+        return (moneyReq >= 0.0 || state.money >= abs(moneyReq)) &&
+            (ppReq >= 0 || state.politicalPower >= abs(ppReq))
     }
 
     private fun buildDiffChips(modifiers: Map<String, Any>): List<ModifierDiffChipState> {

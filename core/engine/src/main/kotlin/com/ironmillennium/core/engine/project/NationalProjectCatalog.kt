@@ -278,6 +278,12 @@ object NationalProjectCatalog {
         state.supplyLevel = (state.supplyLevel + r.supplyLevelDelta).coerceIn(0.0, 100.0)
         state.unlockedTechs += r.unlockedTechsDelta
         state.industrialTier += r.industrialTierDelta
+        state.bonusGrowthAnnual += r.gdpGrowthAnnualDelta
+        state.bonusCombatPower += r.combatPowerDelta
+        state.bonusDeterrence += r.deterrenceRatioDelta
+        state.bonusTradeMonthly += r.annualTradeBalanceDelta / 12.0
+        state.unlockedUnitCodes.addAll(r.unlockedUnits)
+        // cyberTierDelta has no SimulationState field to land on yet (cyber capacity lives only in NationDefinition)
 
         if (r.baseOilProductionDelta != 0.0) {
             val curr = state.baseProduction.getOrDefault("oil", 0.0)

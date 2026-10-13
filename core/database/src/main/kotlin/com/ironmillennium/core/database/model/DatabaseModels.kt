@@ -43,7 +43,7 @@ data class HistoricalEvent(
  * Save Game slot metadata.
  */
 data class SaveGameRecord(
-    val slotId: Int, // 0 = Autosave, 1..10 = Manual
+    val slotId: Int, // 0 = Autosave, 1..10 = Manual, 11..13 = act checkpoints
     val saveName: String,
     val currentYear: Int,
     val currentMonth: Int,
@@ -58,13 +58,25 @@ data class SaveGameRecord(
     val playTimeSeconds: Long = 0L,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val screenshotPath: String? = null
+    val screenshotPath: String? = null,
+    /** Opaque UI-serialized session payloads (world AI state, resolved events, policy/research/covert-op state). */
+    val worldStateJson: String? = null,
+    val resolvedEventIdsJson: String? = null,
+    val sessionExtrasJson: String? = null
 ) {
     init {
-        require(slotId in 0..10) { "Slot ID must be between 0 (Autosave) and 10" }
+        require(slotId in ALL_SLOTS) { "Slot ID must be between 0 (Autosave) and $MAX_SLOT_ID" }
         require(currentYear in 2000..2009) { "Year must be within 2000..2009" }
         require(currentMonth in 1..12) { "Month must be within 1..12" }
         require(currentTurn in 1..120) { "Turn must be within 1..120" }
+    }
+
+    companion object {
+        const val AUTOSAVE_SLOT = 0
+        const val MAX_SLOT_ID = 13
+        val MANUAL_SLOTS: IntRange = 1..10
+        val ACT_CHECKPOINT_SLOTS: IntRange = 11..MAX_SLOT_ID
+        val ALL_SLOTS: IntRange = AUTOSAVE_SLOT..MAX_SLOT_ID
     }
 }
 
@@ -150,4 +162,22 @@ data class FullSaveGame(
     val cabinet: List<CabinetMinisterRecord> = emptyList(),
     val histories: List<TurnHistoryRecord> = emptyList(),
     val techProgress: List<TechProgressRecord> = emptyList()
+)
+
+/**
+ * Lightweight slot-picker row. [defconLevel], [treasury] and [stability] are null when the
+ * player nation row is missing or unreadable.
+ */
+data class SaveSlotSummary(
+    val slotId: Int,
+    val saveName: String,
+    val updatedAt: Long,
+    val playerNationId: String,
+    val playerNationName: String,
+    val currentTurn: Int,
+    val currentYear: Int,
+    val currentMonth: Int,
+    val defconLevel: Int?,
+    val treasury: Double?,
+    val stability: Double?
 )

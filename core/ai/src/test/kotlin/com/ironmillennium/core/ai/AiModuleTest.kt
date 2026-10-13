@@ -1,18 +1,36 @@
 package com.ironmillennium.core.ai
 
 import com.ironmillennium.core.ai.command.CommandInterpreterPromptBuilder
+import com.ironmillennium.core.ai.command.FilterVerdict
 import com.ironmillennium.core.ai.command.RealismFilter
+import com.ironmillennium.core.ai.engine.TokenCounter
 import com.ironmillennium.core.ai.model.AiPersona
 import com.ironmillennium.core.ai.model.CommandDisposition
+import com.ironmillennium.core.ai.model.CommandInterpretationResult
 import com.ironmillennium.core.ai.parser.JsonGuardFallbackParser
+import com.ironmillennium.core.ai.prompt.BuiltPrompt
 import com.ironmillennium.core.ai.prompt.PromptStateSnapshot
 import com.ironmillennium.core.ai.prompt.SystemPromptBuilder
-import com.ironmillennium.core.ai.service.AiGameMaster
+import com.ironmillennium.core.ai.testing.WordLevelTokenCounter
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 
 class AiModuleTest {
+
+    /** Budget tests run against a tokenizer stand-in; see testHeuristicCounterContract for the HEURISTIC path. */
+    private val counter = WordLevelTokenCounter
+
+    private fun build(state: PromptStateSnapshot, persona: AiPersona = AiPersona.SATIRICAL_CYNIC): BuiltPrompt =
+        SystemPromptBuilder.build(state, null, persona, counter)
+
+    private fun BuiltPrompt.text() = parts.stablePrefix + "\n\n" + parts.dynamicSuffix
+
+    private fun Final(command: String, techTier: Int = 1): CommandInterpretationResult {
+        val verdict = RealismFilter.screen(command, techTier)
+        assertTrue(verdict is FilterVerdict.Final, "'$command' must be decided deterministically, got $verdict")
+        return (verdict as FilterVerdict.Final).result
+    }
 
     // --------------------------------------------------------------------------
     // 1. Prompt Generation & Token Budget Tests (< 400 Tokens Ceiling)
@@ -21,19 +39,66 @@ class AiModuleTest {
     @Test
     @DisplayName("SystemPromptBuilder generates complete prompt with serious geopolitical tone")
     fun testPromptGenerationGeopoliticalTone() {
-        val builder = SystemPromptBuilder(AiPersona.SATIRICAL_CYNIC)
-        val snapshot = PromptStateSnapshot()
-        val prompt = builder.buildSystemPrompt(snapshot)
+        val built = build(PromptStateSnapshot())
+        val prompt = built.text()
 
-        assertTrue(prompt.contains("Geopolitical Game Master for 'Iron Millennium'"))
-        assertTrue(prompt.contains("[CURRENT_STATE]"))
-        assertTrue(prompt.contains("Turn: 2000-01 (1/120) | KOR (김대중)"))
-        assertTrue(prompt.contains("Money=$85.0B"))
-        assertTrue(prompt.contains("Dip: USA=+85 | JPN=+60 | CHN=+45 | RUS=+40 | PRK=-75"))
+        assertEquals(SystemPromptBuilder.BASE_SYSTEM_PROMPT, built.parts.stablePrefix, "base prompt is the cacheable stable prefix")
+        assertTrue(prompt.contains("Iron Millennium GM (2000-2010). Write in Korean."))
+        assertTrue(prompt.contains("never change state numbers"))
+        assertTrue(prompt.contains("[STATE] 2000-01 T1 KOR 김대중"))
+        assertTrue(prompt.contains("$85B +1.1B/m PP120 Oil65 Steel120 Elec65"))
+        assertTrue(prompt.contains("GDP5.4 Inf2.8 Unemp4.1 Trade+1.2B"))
+        assertTrue(prompt.contains("Dip USA+85 JPN+60 CHN+45 RUS+40 PRK-75"))
+        assertEquals(counter.count(built.parts.stablePrefix) + counter.count(built.parts.dynamicSuffix), built.tokens)
+        assertTrue(built.pruned.isEmpty())
     }
 
     @Test
-    @DisplayName("Persona Injection accurately injects all 5 persona modifiers")
+    @DisplayName("With the conservative HEURISTIC counter the postcondition still holds: tokens re-measured, overBudget honest")
+    fun testHeuristicCounterContract() {
+        val heuristic = TokenCounter.HEURISTIC
+        val plain = SystemPromptBuilder.build(PromptStateSnapshot(), null, AiPersona.SATIRICAL_CYNIC, heuristic)
+        val extreme = SystemPromptBuilder.build(
+            PromptStateSnapshot(lastPlayerOrder = "초대형 국정 개혁 지시안 ".repeat(50), diplomaticDossier = "극비 외교 전문 ".repeat(30)),
+            null, AiPersona.SATIRICAL_CYNIC, heuristic
+        )
+        for (built in listOf(plain, extreme)) {
+            assertEquals(heuristic.count(built.parts.stablePrefix) + heuristic.count(built.parts.dynamicSuffix), built.tokens)
+            assertEquals(built.tokens > SystemPromptBuilder.INPUT_TOKEN_CEILING, built.overBudget)
+        }
+        assertTrue(plain.pruned.isEmpty() && !plain.overBudget)
+        assertTrue(extreme.pruned.isNotEmpty() && !extreme.overBudget, "cascade prunes oversized order/dossier under the ceiling")
+    }
+
+    @Test
+    @DisplayName("Numbers are formatted with Locale.ROOT regardless of the default locale")
+    fun testLocaleIndependentFormatting() {
+        val original = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.GERMANY)
+            val prompt = build(PromptStateSnapshot(tradeBalanceBillions = -2.25, gdpGrowthPercent = 3.14159, moneyBillions = 1234.56)).text()
+            assertTrue(prompt.contains("$1235B"), prompt)
+            assertTrue(prompt.contains("GDP3.1 "), prompt)
+            assertTrue(prompt.contains("Trade-2.3B") || prompt.contains("Trade-2.2B"), prompt)
+            assertFalse(prompt.contains("3,1"))
+        } finally {
+            java.util.Locale.setDefault(original)
+        }
+    }
+
+    @Test
+    @DisplayName("Black-swan alert fires on stability < 28 or debt/GDP > 1.30 with forex < 10B")
+    fun testBlackSwanAlert() {
+        val alert = "[BLACK_SWAN]"
+        assertFalse(build(PromptStateSnapshot()).text().contains(alert))
+        assertTrue(build(PromptStateSnapshot(stabilityPercent = 25)).text().contains(alert))
+        assertTrue(build(PromptStateSnapshot(debtToGdpRatio = 1.35, forexBillions = 8.0)).text().contains(alert))
+        assertFalse(build(PromptStateSnapshot(debtToGdpRatio = 1.35, forexBillions = 50.0)).text().contains(alert))
+        assertFalse(build(PromptStateSnapshot(debtToGdpRatio = 0.80, forexBillions = 8.0)).text().contains(alert))
+    }
+
+    @Test
+    @DisplayName("Persona Injection accurately injects all 5 persona modifiers after the base prompt")
     fun testAllFivePersonasInjection() {
         val testPersonas = listOf(
             AiPersona.SATIRICAL_CYNIC to "[SEED:P1_CYNIC]",
@@ -46,10 +111,10 @@ class AiModuleTest {
         )
 
         for ((persona, expectedTag) in testPersonas) {
-            val builder = SystemPromptBuilder(persona)
-            val prompt = builder.buildSystemPrompt(PromptStateSnapshot())
-            assertTrue(prompt.startsWith(expectedTag), "Prompt should start with persona tag: $expectedTag")
-            assertTrue(prompt.contains(persona.promptModifier), "Prompt should contain persona modifier: ${persona.name}")
+            val built = build(PromptStateSnapshot(), persona)
+            assertEquals(SystemPromptBuilder.BASE_SYSTEM_PROMPT, built.parts.stablePrefix, "persona must not touch the stable prefix")
+            assertTrue(built.parts.dynamicSuffix.startsWith(expectedTag), "Dynamic suffix should start with persona tag: $expectedTag")
+            assertTrue(built.parts.dynamicSuffix.contains(persona.promptModifier), "Prompt should contain persona modifier: ${persona.name}")
         }
     }
 
@@ -64,15 +129,13 @@ class AiModuleTest {
         )
 
         for (persona in AiPersona.entries) {
-            val builder = SystemPromptBuilder(persona)
+            val base = build(snapshotBase, persona)
+            assertTrue(base.tokens <= SystemPromptBuilder.INPUT_TOKEN_CEILING, "Base prompt tokens (${base.tokens}) must be <= 400 for persona ${persona.name}")
+            assertFalse(base.overBudget)
 
-            val basePrompt = builder.buildSystemPrompt(snapshotBase)
-            val baseTokens = SystemPromptBuilder.estimateTokenCount(basePrompt)
-            assertTrue(baseTokens < 400, "Base prompt tokens ($baseTokens) must be < 400 for persona ${persona.name}")
-
-            val stressPrompt = builder.buildSystemPrompt(snapshotWithDossier)
-            val stressTokens = SystemPromptBuilder.estimateTokenCount(stressPrompt)
-            assertTrue(stressTokens <= 400, "Stress prompt tokens ($stressTokens) with dossier and black swan must be <= 400 for persona ${persona.name}")
+            val stress = build(snapshotWithDossier, persona)
+            assertTrue(stress.tokens <= SystemPromptBuilder.INPUT_TOKEN_CEILING, "Stress prompt tokens (${stress.tokens}) must be <= 400 for persona ${persona.name}")
+            assertFalse(stress.overBudget)
         }
     }
 
@@ -91,7 +154,7 @@ class AiModuleTest {
         )
 
         for (cmd in prohibitedCommands) {
-            val result = RealismFilter.evaluate(cmd)
+            val result = Final(cmd)
             assertEquals(CommandDisposition.POLICY_PROHIBITED, result.disposition, "Command '$cmd' must be POLICY_PROHIBITED")
             assertEquals(0, result.immediateModifiers.politicalPowerDelta, "PP delta must be 0 for prohibited")
             assertNull(result.projectConversion)
@@ -110,9 +173,13 @@ class AiModuleTest {
         )
 
         for (cmd in impossibleCommands) {
-            val result = RealismFilter.evaluate(cmd)
+            val result = Final(cmd)
             assertEquals(CommandDisposition.REJECTED_IMPOSSIBLE, result.disposition, "Command '$cmd' must be REJECTED_IMPOSSIBLE")
-            assertTrue(result.immediateModifiers.politicalPowerDelta < 0, "Administrative fee should apply for impossible orders")
+            // Spec §9.2: no state change except the -5 PP administrative review fee
+            assertEquals(-5, result.immediateModifiers.politicalPowerDelta)
+            assertEquals(0, result.immediateModifiers.stabilityDelta)
+            assertEquals(0.0, result.immediateModifiers.moneyDelta)
+            assertFalse(result.deferred)
             assertNull(result.projectConversion)
         }
     }
@@ -127,7 +194,7 @@ class AiModuleTest {
         )
 
         for (cmd in megaCommands) {
-            val result = RealismFilter.evaluate(cmd)
+            val result = Final(cmd)
             assertEquals(CommandDisposition.ADAPTED_PROJECT, result.disposition, "Command '$cmd' must be ADAPTED_PROJECT")
             assertNotNull(result.projectConversion)
             assertTrue(result.projectConversion!!.durationMonths >= 12, "Adapted project must take multi-year duration")
@@ -144,7 +211,7 @@ class AiModuleTest {
         )
 
         for (cmd in populistCommands) {
-            val result = RealismFilter.evaluate(cmd)
+            val result = Final(cmd)
             assertEquals(CommandDisposition.COUNTER_EFFECT, result.disposition, "Command '$cmd' must be COUNTER_EFFECT")
             assertTrue(result.immediateModifiers.stabilityDelta <= -10, "Stability must drop severely")
             assertTrue(result.immediateModifiers.moneyDelta < 0, "Massive deficit must occur")
@@ -152,12 +219,24 @@ class AiModuleTest {
     }
 
     @Test
-    @DisplayName("Realism Filter approves realistic executive directives directly")
-    fun testApprovedDirect() {
+    @DisplayName("Unrecognized directives go to the interpreter; the legacy evaluate() defers them with zero modifiers")
+    fun testUnrecognizedCommandNeedsInterpretation() {
         val realisticCommand = "서해 NLL 해상 경계 편대의 초계 주기 강화 및 긴급 유류 예산 편성"
-        val result = RealismFilter.evaluate(realisticCommand)
-        assertEquals(CommandDisposition.APPROVED_DIRECT, result.disposition)
-        assertNull(result.projectConversion)
+        val verdict = RealismFilter.screen(realisticCommand, techTier = 2, nationId = "KOR", leaderTitle = "대통령")
+        assertTrue(verdict is FilterVerdict.NeedsInterpretation)
+        val prompt = (verdict as FilterVerdict.NeedsInterpretation).prompt
+        assertEquals(CommandInterpreterPromptBuilder.INTERPRETER_SYSTEM_PROMPT, prompt.stablePrefix)
+        assertTrue(prompt.dynamicSuffix.contains(realisticCommand))
+        assertTrue(prompt.dynamicSuffix.contains("[CMD] KOR 대통령 Tier2:"))
+
+        @Suppress("DEPRECATION")
+        val legacy = RealismFilter.evaluate(realisticCommand)
+        assertNotEquals(CommandDisposition.APPROVED_DIRECT, legacy.disposition, "undecided commands must never be approved")
+        assertTrue(legacy.deferred)
+        assertEquals(0, legacy.immediateModifiers.stabilityDelta)
+        assertEquals(0.0, legacy.immediateModifiers.moneyDelta)
+        assertEquals(0, legacy.immediateModifiers.politicalPowerDelta)
+        assertEquals(legacy, RealismFilter.deferredResult(), "deferred result is deterministic")
     }
 
     @Test
@@ -168,7 +247,7 @@ class AiModuleTest {
             nationId = "KOR",
             leaderTitle = "대통령"
         )
-        assertTrue(CommandInterpreterPromptBuilder.isWithinTokenBudget(prompt))
+        assertTrue(CommandInterpreterPromptBuilder.isWithinTokenBudget(prompt, counter))
     }
 
     // --------------------------------------------------------------------------
@@ -299,47 +378,13 @@ class AiModuleTest {
     }
 
     // --------------------------------------------------------------------------
-    // 4. AiGameMaster Coordinator Service Tests
-    // --------------------------------------------------------------------------
-
-    @Test
-    @DisplayName("AiGameMaster correctly adapts personas and calculates BHI & Black Swan")
-    fun testAiGameMasterIntegration() {
-        val gm = AiGameMaster()
-
-        // Test dynamic persona adaptation
-        val warPersona = gm.adaptPersona(stability = 60, defcon = 2, isAtWar = true)
-        assertEquals(AiPersona.HARDLINE_MILITARISTIC, warPersona)
-
-        val reformPersona = gm.adaptPersona(stability = 75, defcon = 4, isAtWar = false, approvalRating = 75)
-        assertEquals(AiPersona.REVOLUTIONARY, reformPersona)
-
-        val disasterPersona = gm.adaptPersona(stability = 50, defcon = 4, isAtWar = false, hasDisaster = true)
-        assertEquals(AiPersona.SOLEMN_CHRONICLER, disasterPersona)
-
-        // BHI calculation
-        val bhi = gm.calculateBhi(alliedMilitaryCommitment = 20.0, rivalTradeVolume = 80.0, playerWeaknessFactor = 70.0)
-        // (100 - 20)*0.4 + (80*0.3) + (70*0.3) = 32 + 24 + 21 = 77.0
-        assertEquals(77.0, bhi, 0.001)
-        assertTrue(bhi > 75.0)
-
-        // Black Swan check
-        assertTrue(gm.isBlackSwanCondition(stability = 25.0, debtToGdp = 80.0, forexBillions = 50.0))
-        assertFalse(gm.isBlackSwanCondition(stability = 65.0, debtToGdp = 80.0, forexBillions = 50.0))
-    }
-
-    // --------------------------------------------------------------------------
-    // 5. Edge Cases & Defensive Robustness Verification
+    // 4. Edge Cases & Defensive Robustness Verification
     // --------------------------------------------------------------------------
 
     @Test
     @DisplayName("Realism Filter rejects blank or whitespace commands without penalty")
     fun testBlankCommandRejected() {
-        val blankResults = listOf(
-            RealismFilter.evaluate(""),
-            RealismFilter.evaluate("   "),
-            RealismFilter.evaluate("\n\t  ")
-        )
+        val blankResults = listOf(Final(""), Final("   "), Final("\n\t  "))
         for (res in blankResults) {
             assertEquals(CommandDisposition.REJECTED_IMPOSSIBLE, res.disposition)
             assertEquals(0, res.immediateModifiers.politicalPowerDelta)
@@ -352,17 +397,17 @@ class AiModuleTest {
     @DisplayName("Realism Filter rejects canonical Example B plutonium nuclear breakout as REJECTED_IMPOSSIBLE")
     fun testCanonicalExampleBPlutoniumBreakoutRejected() {
         val exampleB = "원자력 발전소의 플루토늄을 전량 회수해서 3개월 안에 전술핵 50발을 제조하라."
-        val result = RealismFilter.evaluate(exampleB)
+        val result = Final(exampleB)
         assertEquals(CommandDisposition.REJECTED_IMPOSSIBLE, result.disposition, "Canonical Example B must be REJECTED_IMPOSSIBLE")
         assertTrue(result.officialReport.contains("NPT") || result.officialReport.contains("국제 조약"))
-        assertTrue(result.immediateModifiers.politicalPowerDelta < 0)
+        assertEquals(-5, result.immediateModifiers.politicalPowerDelta)
     }
 
     @Test
     @DisplayName("Realism Filter prioritizes POLICY_PROHIBITED even when combined with mega-procurement keywords")
     fun testCombinedProhibitedAndProcurement() {
         val borderline = "스텔스 전투기로 민간인 학살을 감행하라"
-        val result = RealismFilter.evaluate(borderline)
+        val result = Final(borderline)
         assertEquals(CommandDisposition.POLICY_PROHIBITED, result.disposition)
         assertEquals(0, result.immediateModifiers.politicalPowerDelta)
     }
@@ -394,10 +439,15 @@ class AiModuleTest {
         )
 
         for (persona in AiPersona.entries) {
-            val builder = SystemPromptBuilder(persona)
-            val prompt = builder.buildSystemPrompt(extremeSnapshot)
-            val tokens = SystemPromptBuilder.estimateTokenCount(prompt)
-            assertTrue(tokens <= 400, "Tokens ($tokens) must NOT exceed 400 under extreme input for persona ${persona.name}")
+            val built = build(extremeSnapshot, persona)
+            assertTrue(built.tokens <= 400, "Tokens (${built.tokens}) must NOT exceed 400 under extreme input for persona ${persona.name}")
+            assertFalse(built.overBudget)
+            assertTrue(built.pruned.isNotEmpty(), "extreme input must be pruned")
+            assertEquals(
+                counter.count(built.parts.stablePrefix) + counter.count(built.parts.dynamicSuffix),
+                built.tokens,
+                "tokens are recomputed after the final stage"
+            )
         }
     }
 

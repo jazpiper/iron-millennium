@@ -9,6 +9,7 @@ class NoOpAudioEngineService : AudioEngineService {
     override val playedHistory: List<AudioClipId> = emptyList()
     override var isMuted: Boolean = false
     override var volume: Float = 1.0f
+    override var suppressPlayback: Boolean = false
 
     override fun playSfx(clip: AudioClipId) {}
     override fun playSfx(cue: String?) {}

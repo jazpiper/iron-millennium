@@ -1,0 +1,178 @@
+package com.ironmillennium.core.ui.terminal
+
+import com.ironmillennium.core.engine.model.HistoryGrade
+import com.ironmillennium.core.engine.model.ScorecardResult
+import com.ironmillennium.core.engine.model.SimulationState
+import com.ironmillennium.core.ui.model.ActiveCovertOpItem
+import com.ironmillennium.core.ui.model.BriefingReportState
+import com.ironmillennium.core.ui.model.CovertOpsUiState
+import com.ironmillennium.core.ui.model.CrisisChoiceState
+import com.ironmillennium.core.ui.model.CrisisModalState
+import com.ironmillennium.core.ui.model.DiplomacyMatrixUiState
+import com.ironmillennium.core.ui.model.ModifierDiffChipState
+import com.ironmillennium.core.ui.model.TechNodeDisplayItem
+import com.ironmillennium.core.ui.model.TechNodeStatus
+import com.ironmillennium.core.ui.model.TechTreeUiState
+import com.ironmillennium.core.ui.session.SaveSlotMetadata
+import com.ironmillennium.core.ui.wireframe.BriefingReportPresenter
+import com.ironmillennium.core.ui.wireframe.CommandConsolePresenter
+import com.ironmillennium.core.ui.wireframe.DashboardPresenter
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class AnsiBunkerRendererLayoutTest {
+
+    private val ansi = Regex("\u001B\\[[;\\d]*m")
+
+    private fun assertAllLinesAre69Columns(screen: String, output: String) {
+        val lines = ansi.replace(output, "").lines().filter { it.isNotEmpty() }
+        assertTrue(lines.isNotEmpty(), "$screen rendered nothing")
+        for (line in lines) {
+            assertEquals(69, TerminalText.visibleWidth(line), "[$screen] wrong width for line: '$line'")
+        }
+    }
+
+    private fun renderAllScreens(renderer: AnsiBunkerRenderer): Map<String, String> {
+        val sim = SimulationState(turn = 7, gdp = 570_000_000_000.0, money = 85_000_000_000.0, stability = 42.0)
+
+        val longText = "전 세계적인 유가 급등과 전략물자 품귀 현상이 심화되고 있으며 동북아 안보 환경이 급변하고 있습니다. " +
+            "초광대역전산망 ".repeat(10)
+        val briefing = BriefingReportState(
+            folderCode = "NSC-2000-07-CONFIDENTIAL",
+            dateFormatted = "2000.07",
+            turnNumber = 7,
+            worldNews = longText,
+            previousTurnAudit = longText,
+            betrayalHazardWarning = "동맹국의 비밀 군사협정 파기 첩보 입수"
+        )
+        val crisis = CrisisModalState(
+            eventId = "CRISIS_01",
+            title = "동해상 미확인 잠수함 침투 사태와 연쇄 외교 마찰 발생",
+            category = "군사 충돌",
+            defconLevel = 2,
+            isBlackSwan = true,
+            description = longText,
+            dateFormatted = "2000.07",
+            choices = listOf(
+                CrisisChoiceState(
+                    choiceId = "A",
+                    optionKey = "[선택지 A]",
+                    label = "격침 명령 하달",
+                    expectedImpact = "안정도 하락, 억제력 상승",
+                    ministerQuip = "국방부: 결단이 필요한 때입니다.",
+                    costSummary = "비용: 정치력 40 PP",
+                    diffChips = listOf(ModifierDiffChipState("안정도", "-5.0", "%", false))
+                )
+            ),
+            selectedChoiceId = "A"
+        )
+        val scorecard = ScorecardResult(
+            totalScore = 912.5,
+            grade = HistoryGrade.S,
+            title = "한강의 기적을 넘은 지도자",
+            subScores = mapOf("경제 성장" to 91.0, "국가 안보" to 88.5)
+        )
+        val techTree = TechTreeUiState(
+            currentTier = 2,
+            nodesByDiscipline = mapOf(
+                "MIL" to listOf(
+                    TechNodeDisplayItem("tech_mil_t1_jdam", "MIL", 1, "JDAM 정밀유도키트", TechNodeStatus.AVAILABLE, 10, 500_000_000L, listOf("tech_a", "tech_b")),
+                    TechNodeDisplayItem("tech_mil_t3_x", "MIL", 3, "탄소나노튜브 복합재", TechNodeStatus.LOCKED, 24, 2_000_000_000L, listOf("tech_mat_t2_nano"))
+                )
+            )
+        )
+        val covert = CovertOpsUiState(
+            intelTier = 2,
+            counterIntelLevel = 75.5,
+            activeOps = listOf(
+                ActiveCovertOpItem("op1", "PRK", "휴민트 공작", "SIGINT/HUMINT", 1, 50, 2, 50_000_000.0, 65.0, 12.0, "LOW", "북한 군사 통신망 감청 거점 확보"),
+            ),
+            networks = emptyList(),
+            maxConcurrentOps = 3,
+            isSweepActive = true
+        )
+        val slots = listOf(
+            SaveSlotMetadata(0, "AUTOSAVE", 1700000000000L, "KOR", 14, 4, 85.0, 75.0),
+            SaveSlotMetadata(5, "DEFCON-1-Crisis", 1700002000000L, "KOR", 42, 1, 45.0, 38.0)
+        )
+
+        return mapOf(
+            "dashboard" to renderer.renderDashboard(DashboardPresenter.present(sim)),
+            "briefing" to renderer.renderBriefing(briefing),
+            "briefing-presenter" to renderer.renderBriefing(BriefingReportPresenter.present(sim, null)),
+            "crisis" to renderer.renderCrisisModal(crisis),
+            "crisis-standby" to renderer.renderCrisisModal(null),
+            "console" to renderer.renderCommandConsole(CommandConsolePresenter.present(sim)),
+            "scorecard" to renderer.renderScorecard(scorecard, 120),
+            "diplomacy-fallback" to renderer.renderDiplomacyMatrix(
+                DiplomacyMatrixUiState("KOR", "대한민국", "2000.07", emptyList(), emptyList(), emptyMap())
+            ),
+            "covert" to renderer.renderCovertOpsBoard(covert),
+            "techtree" to renderer.renderTechTree(techTree),
+            "saveslots" to renderer.renderSaveSlots(slots)
+        )
+    }
+
+    @Test
+    fun everyScreenLineIsExactly69ColumnsWithAndWithoutColor() {
+        for (color in listOf(true, false)) {
+            for ((screen, output) in renderAllScreens(AnsiBunkerRenderer(enableAnsiColor = color))) {
+                assertAllLinesAre69Columns(screen, output)
+            }
+        }
+    }
+
+    @Test
+    fun dashboardShowsTreasuryAndShortNavDock() {
+        val sim = SimulationState(turn = 1, money = 85_000_000_000.0)
+        val state = DashboardPresenter.present(sim)
+        val output = ansi.replace(AnsiBunkerRenderer(enableAnsiColor = true).renderDashboard(state), "")
+
+        assertTrue(output.contains("국고: ${state.header.treasuryDisplay}"), "treasury must be visible")
+        assertTrue(output.contains("[DEFCON ${state.header.defcon}]"))
+        assertTrue(output.contains("[1]브리핑 [2]위기 [3]콘솔 [N]다음턴"))
+    }
+
+    @Test
+    fun boxLineKeepsFull67InnerColumns() {
+        val content = "가".repeat(33) + "AB" // 66 + 2 = 68 columns, must be cut to 67
+        val line = TerminalText.boxLine(content)
+        assertEquals(69, TerminalText.visibleWidth(line))
+        assertEquals("|" + "가".repeat(33) + "A|", line)
+
+        val exact = "x".repeat(67)
+        assertEquals("|$exact|", TerminalText.boxLine(exact))
+    }
+
+    @Test
+    fun fullwidthFormsCountAsTwoColumns() {
+        assertEquals(2, TerminalText.charWidth('Ａ')) // U+FF21
+        assertEquals(2, TerminalText.charWidth('！')) // U+FF01
+        assertEquals(2, TerminalText.charWidth('｠')) // U+FF60
+        assertEquals(2, TerminalText.charWidth('￠')) // U+FFE0
+        assertEquals(2, TerminalText.charWidth('￦')) // U+FFE6
+        assertEquals(1, TerminalText.charWidth('A'))
+        assertEquals(1, TerminalText.charWidth('｡')) // U+FF61 halfwidth
+        assertEquals(6, TerminalText.visibleWidth("ＡＢ한"))
+    }
+
+    @Test
+    fun defconPaletteMatchesSpec() {
+        val palette = AnsiPalette(enabled = true)
+        assertEquals(palette.RADAR_GREEN, palette.defcon(5))
+        assertEquals(palette.CYAN, palette.defcon(4))
+        assertEquals(palette.AMBER_WARN, palette.defcon(3))
+        assertEquals("\u001B[38;2;255;140;0m", palette.defcon(2))
+        assertEquals(palette.DEFCON_RED, palette.defcon(1))
+        assertEquals("", AnsiPalette(enabled = false).defcon(2))
+    }
+
+    @Test
+    fun techTreeHeaderUsesStateNodeCount() {
+        val output = AnsiBunkerRenderer(enableAnsiColor = false).renderTechTree(TechTreeUiState(totalNodeCount = 44))
+        assertTrue(output.contains("(44 NODES)"))
+        val other = AnsiBunkerRenderer(enableAnsiColor = false).renderTechTree(TechTreeUiState(totalNodeCount = 12))
+        assertTrue(other.contains("(12 NODES)"))
+    }
+}

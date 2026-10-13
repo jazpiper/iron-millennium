@@ -5,9 +5,17 @@ import com.ironmillennium.core.ai.model.AiPersona
 import com.ironmillennium.core.ai.model.TurnNarrativeReport
 import com.ironmillennium.core.ai.persona.PersonaMetrics
 import com.ironmillennium.core.ai.persona.PersonaOrchestrator
-import com.ironmillennium.core.ai.pregen.CandidateDecision
-import com.ironmillennium.core.ai.pregen.MockLlmEngine
-import com.ironmillennium.core.ai.pregen.SpeculativePreGenQueue
+import com.ironmillennium.core.ai.engine.MockLlmEngine
+import com.ironmillennium.core.ai.engine.PromptParts
+import com.ironmillennium.core.ai.engine.TokenCounter
+import com.ironmillennium.core.ai.pregen.Briefing
+import com.ironmillennium.core.ai.pregen.Candidate
+import com.ironmillennium.core.ai.pregen.MissReason
+import com.ironmillennium.core.ai.prompt.WorldDigestMapper
+import com.ironmillennium.core.ai.service.AiGameMaster
+import com.ironmillennium.core.engine.world.GravityBand
+import com.ironmillennium.core.engine.world.NpcActionRecord
+import com.ironmillennium.core.engine.world.WorldDigest
 import com.ironmillennium.core.ai.prompt.PromptStateSnapshot
 import com.ironmillennium.core.ai.prompt.SystemPromptBuilder
 import com.ironmillennium.core.database.model.StateSerialization
@@ -262,26 +270,32 @@ class Tier1Phase3FeatureCoverageTest {
     // =========================================================================
     @Test
     @DisplayName("F12 & F13 & F14 — Speculative Pre-Gen Queue Enqueue, 0ms Retrieval & Invalidation")
-    fun testSpeculativePreGenQueue() = runBlocking {
-        val queue = SpeculativePreGenQueue(engine = MockLlmEngine(), cacheCapacity = 8)
+    fun testSpeculativePreGenQueue() {
+        val gm = AiGameMaster(MockLlmEngine())
         try {
-            val decisionA = CandidateDecision("choice_a", "Prompt for Choice A")
-            val decisionB = CandidateDecision("choice_b", "Prompt for Choice B")
+            val decisionA = Candidate("choice_a", PromptParts("stable", "Prompt for Choice A"))
+            val decisionB = Candidate("choice_b", PromptParts("stable", "Prompt for Choice B"))
 
-            queue.enqueueSpeculation(turn = 10, candidateDecisions = listOf(decisionA, decisionB))
+            val enqueued = gm.speculate(turn = 10, candidates = listOf(decisionA, decisionB))
+            assertEquals(listOf("choice_a", "choice_b"), enqueued.accepted)
 
-            val report = queue.getOrGenerate(turn = 10, decision = decisionA, timeoutMs = 2000L)
-            assertNotNull(report, "Retrieved report must not be null")
-            assertTrue(report.worldNews.isNotBlank())
+            // acquire never blocks: poll until the background worker has cached choice A (bounded by 2 s).
+            val deadline = System.currentTimeMillis() + 2_000L
+            var briefing = gm.briefing(10, decisionA)
+            while (briefing !is Briefing.Generated && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10)
+                briefing = gm.briefing(10, decisionA)
+            }
+            assertTrue(briefing is Briefing.Generated, "Speculated choice must be retrievable as a generated briefing")
+            assertTrue(briefing.report.worldNews.isNotBlank())
 
-            queue.invalidateTurn(turn = 10)
-            val fallbackReport = queue.acquireReport(
-                "turn_10_choice_a",
-                TurnNarrativeReport(worldNews = "Fallback", previousTurnEvaluation = "Fallback Eval")
-            )
-            assertEquals("Fallback", fallbackReport.worldNews, "Invalidated entry must return fallback")
+            gm.preGenQueue.invalidate()
+            val fallback = gm.briefing(10, decisionA)
+            assertTrue(fallback is Briefing.Fallback, "Invalidated entry must return fallback")
+            assertEquals(MissReason.STALE, (fallback as Briefing.Fallback).reason)
+            assertTrue(fallback.report.worldNews.isNotBlank())
         } finally {
-            queue.close()
+            gm.close()
         }
     }
 
@@ -313,23 +327,27 @@ class Tier1Phase3FeatureCoverageTest {
     @Test
     @DisplayName("F17 & F18 — System Prompt Builder Token Estimation & 4-Stage Pruning Cascade")
     fun testSystemPromptBuilderPruning() {
-        val builder = SystemPromptBuilder(persona = AiPersona.SATIRICAL_CYNIC)
         val snapshot = PromptStateSnapshot(
             turnNumber = 40,
             nationId = "KOR",
             leaderName = "김대중",
-            lastPlayerOrder = "남북 합의문 비준 및 대미 경제협력 강화",
-            worldDigest = com.ironmillennium.core.ai.prompt.WorldDigest(
-                turn = 40,
-                records = listOf(
-                    com.ironmillennium.core.ai.prompt.NpcActionRecord(actor = "USA", action = "DEFENSE_PACT", target = "JPN", magnitude = 3),
-                    com.ironmillennium.core.ai.prompt.NpcActionRecord(actor = "CHN", action = "JOINT_EXERCISE", target = "RUS", magnitude = 2)
-                )
-            )
+            lastPlayerOrder = "남북 합의문 비준 및 대미 경제협력 강화"
         )
-        val prompt = builder.buildSystemPrompt(snapshot)
-        assertNotNull(prompt)
-        val tokenCount = SystemPromptBuilder.estimateTokenCount(prompt)
+        val digest = WorldDigest(
+            turn = 40,
+            records = listOf(
+                NpcActionRecord(actor = "USA", actionType = "DEFENSE_PACT", target = "JPN", magnitude = 3),
+                NpcActionRecord(actor = "CHN", actionType = "JOINT_EXERCISE", target = "RUS", magnitude = 2)
+            ),
+            gravityBand = GravityBand.HISTORICAL
+        )
+        val built = SystemPromptBuilder.build(
+            snapshot, WorldDigestMapper.toPromptWorld(digest), AiPersona.SATIRICAL_CYNIC, TokenCounter.HEURISTIC
+        )
+        assertTrue(built.parts.dynamicSuffix.contains("USA"), "World digest records must reach the prompt")
+        val tokenCount = TokenCounter.HEURISTIC.count(built.parts.stablePrefix) + TokenCounter.HEURISTIC.count(built.parts.dynamicSuffix)
+        assertEquals(built.tokens, tokenCount)
+        assertFalse(built.overBudget)
         assertTrue(tokenCount < 400, "Final system prompt must strictly stay below 400 tokens (actual: $tokenCount)")
     }
 
@@ -341,8 +359,11 @@ class Tier1Phase3FeatureCoverageTest {
     fun testMultiSlotPersistenceAndSerialization() {
         val controller = GameSessionController()
         controller.startSession("KOR", "대한민국", "김대중")
+        // startSession no longer writes an autosave (an existing one must stay loadable); the first commit does.
+        assertTrue(controller.listSaveSlots().isEmpty(), "startSession must not write the autosave slot")
+        controller.advanceTurn()
         val initialSlots = controller.listSaveSlots()
-        assertEquals(1, initialSlots.size, "Must list autosave slot 0 on startSession")
+        assertEquals(1, initialSlots.size, "First turn commit must create autosave slot 0")
         assertEquals(0, initialSlots[0].slotId)
 
         for (slot in 1..10) {
@@ -354,7 +375,7 @@ class Tier1Phase3FeatureCoverageTest {
         assertEquals(11, slotsAfterSave.size, "Must list all 11 slots (0..10)")
         val slot1 = slotsAfterSave.first { it.slotId == 1 }
         assertEquals("E2E-ManualSave1", slot1.saveName)
-        assertEquals(1, slot1.turnNumber)
+        assertEquals(2, slot1.turnNumber)
 
         val simState = controller.engine.state
         val record = StateSerialization.serializeSimulationState(
@@ -381,15 +402,15 @@ class Tier1Phase3FeatureCoverageTest {
         controller.startSession("KOR", "대한민국", "김대중")
         val renderer = AnsiBunkerRenderer(enableAnsiColor = false)
 
-        val dipState = presentDiplomacyState(controller)
+        val dipState = controller.diplomacyState()
         val dipRender = renderer.renderDiplomacyMatrix(dipState)
         assertTrue(dipRender.contains("외교") || dipRender.contains("DIPLOMACY") || dipRender.contains("USA"))
 
-        val covertState = presentCovertOpsState(controller)
+        val covertState = controller.covertOpsState()
         val covertRender = renderer.renderCovertOpsBoard(covertState)
         assertTrue(covertRender.contains("공작") || covertRender.contains("COVERT") || covertRender.contains("PRK"))
 
-        val techState = presentTechTreeState(controller)
+        val techState = controller.techTreeState()
         val techRender = renderer.renderTechTree(techState)
         assertTrue(techRender.contains("기술") || techRender.contains("TECH") || techRender.contains("TIER"))
 
@@ -406,17 +427,15 @@ class Tier1Phase3FeatureCoverageTest {
     fun testCliCommandsDispatch() {
         val controller = GameSessionController()
         controller.startSession("KOR", "대한민국", "김대중")
-        val researchManager = ResearchManager()
-
         val saveResult = handleSaveCommand(controller, "2 AutomatedTestSave")
         assertTrue(saveResult, "CLI save command must execute successfully")
 
         val loadResult = handleLoadCommand(controller, "2")
         assertTrue(loadResult, "CLI load command must reload saved slot")
 
-        val crashOn = handleCrashCommand("on", researchManager)
+        val crashOn = handleCrashCommand(controller, "on")
         assertTrue(crashOn, "crash on must activate crash program")
-        val crashOff = handleCrashCommand("off", researchManager)
+        val crashOff = handleCrashCommand(controller, "off")
         assertFalse(crashOff, "crash off must deactivate crash program")
 
         controller.navigateTo(WarRoomScreenView.DIPLOMACY)
@@ -440,15 +459,12 @@ class Tier1Phase3FeatureCoverageTest {
         val initialTurn = controller.engine.state.turn
         assertEquals(1, initialTurn)
 
-        val researchManager = ResearchManager()
-        val activeOps = mutableListOf<ActiveCovertOpItem>()
-
-        advanceTurnWithSubsystems(controller, researchManager, activeOps)
+        controller.advanceTurn()
         assertEquals(2, controller.engine.state.turn)
         assertTrue(controller.engine.state.gdp > 0.0, "GDP must remain positive [A1]")
         assertFalse(controller.engine.state.gdp.isNaN(), "GDP must not be NaN [A2]")
 
-        advanceTurnWithSubsystems(controller, researchManager, activeOps)
+        controller.advanceTurn()
         assertEquals(3, controller.engine.state.turn)
         assertTrue(controller.engine.state.stability in 0.0..100.0, "Stability must remain bounded [A8]")
     }

@@ -13,7 +13,7 @@ import java.io.File
 
 class DatabaseModuleTest {
 
-    private val eventsDir = File("/home/ubuntu/iron-millennium/data/events")
+    private val eventsDir = File("../../data/events")
     private lateinit var gameStateRepo: GameStateRepository
 
     @BeforeEach
@@ -228,28 +228,29 @@ class DatabaseModuleTest {
             selectedChoiceLabel = "국가 초고속 정보통신망 구축 가속화"
         )
 
-        gameStateRepo.advanceTurn(
-            slotId = 0,
-            nextYear = 2000,
-            nextMonth = 2,
-            nextTurn = 2,
-            updatedNations = listOf(
+        val historyId = gameStateRepo.commitTurn(
+            save = saveMeta.copy(currentMonth = 2, currentTurn = 2),
+            nations = listOf(
                 NationStateRecord(slotId = 0, nationId = "KOR", nationName = "대한민국", leaderName = "김대중", ideology = "민주주의", defconLevel = 4, militaryReadiness = 86, isPlayer = true)
             ),
-            updatedCabinet = emptyList(),
-            updatedTech = emptyList(),
-            turnHistory = turn1History
+            cabinet = emptyList(),
+            tech = emptyList(),
+            history = turn1History
         )
+        assertTrue(historyId > 0)
 
         val updated = gameStateRepo.loadSaveGame(0)
         assertNotNull(updated)
         assertEquals(2000, updated!!.saveGame.currentYear)
         assertEquals(2, updated.saveGame.currentMonth)
         assertEquals(2, updated.saveGame.currentTurn)
+        assertEquals(86, updated.nations.single().militaryReadiness, "Nation update must actually be applied")
 
         val histories = gameStateRepo.getTurnHistories(0)
         assertEquals(1, histories.size)
         assertEquals("y2k_invest_digital_infra", histories[0].selectedChoiceId)
+        assertEquals(histories, gameStateRepo.loadSaveGame(0, includeHistories = true)!!.histories)
+        assertTrue(updated.histories.isEmpty(), "Histories are opt-in on load")
     }
 
     @Test
@@ -316,8 +317,8 @@ class DatabaseModuleTest {
     }
 
     @Test
-    @DisplayName("GameStateRepository advanceTurn updates event flags in save_games record")
-    fun testAdvanceTurnMergesEventFlagsInSaveGame() {
+    @DisplayName("GameStateRepository commitTurn persists the event flags carried by the save record")
+    fun testCommitTurnPersistsEventFlagsInSaveGame() {
         val saveMeta = SaveGameRecord(
             slotId = 2,
             saveName = "플래그 전이 테스트",
@@ -342,15 +343,12 @@ class DatabaseModuleTest {
             eventFlags = listOf("new_turn1_flag")
         )
 
-        gameStateRepo.advanceTurn(
-            slotId = 2,
-            nextYear = 2000,
-            nextMonth = 2,
-            nextTurn = 2,
-            updatedNations = emptyList(),
-            updatedCabinet = emptyList(),
-            updatedTech = emptyList(),
-            turnHistory = turnHistory
+        gameStateRepo.commitTurn(
+            save = saveMeta.copy(currentMonth = 2, currentTurn = 2, eventFlags = listOf("initial_flag", "new_turn1_flag")),
+            nations = emptyList(),
+            cabinet = emptyList(),
+            tech = emptyList(),
+            history = turnHistory
         )
 
         val loaded = gameStateRepo.loadSaveGame(2)

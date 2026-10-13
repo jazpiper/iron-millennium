@@ -1,7 +1,9 @@
 package com.ironmillennium.core.ui.wireframe
 
+import com.ironmillennium.core.ai.command.FilterVerdict
 import com.ironmillennium.core.ai.command.RealismFilter
 import com.ironmillennium.core.ai.model.CommandDisposition
+import com.ironmillennium.core.ai.model.CommandInterpretationResult
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.ui.model.*
@@ -69,9 +71,10 @@ object CommandConsolePresenter {
         selectedMinistry: String = "DEFENSE",
         lastFeedback: CommandFeedbackState? = null,
         activeProjects: List<NationalProjectState> = emptyList(),
-        commandInputText: String = ""
+        commandInputText: String = "",
+        ministers: Map<String, MinisterProfileState> = DEFAULT_MINISTERS
     ): CommandConsoleState {
-        val politicalPower = state.stability * 0.8 + state.publicOpinion * 0.2
+        val politicalPower = state.politicalPower
         val cabinetSupport = (state.stability + state.publicOpinion) / 2.0
 
         val policyState = if (policyControls != null) {
@@ -92,7 +95,7 @@ object CommandConsolePresenter {
             politicalPower = politicalPower,
             cabinetSupportRate = cabinetSupport,
             selectedMinistry = selectedMinistry,
-            ministers = DEFAULT_MINISTERS,
+            ministers = ministers,
             policy = policyState,
             commandInputText = commandInputText,
             lastFeedback = lastFeedback,
@@ -102,21 +105,40 @@ object CommandConsolePresenter {
     }
 
     /**
-     * Evaluates a player free-text directive using RealismFilter and packages the result into UI feedback.
+     * Synchronous preview with the deterministic RealismFilter stage only: commands that need the model
+     * come back DEFERRED. The live session routes commands through AiGameMaster.interpretCommand instead.
      */
     fun evaluateCommand(
         command: String,
         state: SimulationState
     ): CommandFeedbackState {
-        val result = RealismFilter.evaluate(command, state.techTier)
-
-        val dispositionBadge = when (result.disposition) {
-            CommandDisposition.APPROVED_DIRECT -> "[즉시 집행 승인]"
-            CommandDisposition.ADAPTED_PROJECT -> "[다년도 R&D 전환]"
-            CommandDisposition.REJECTED_IMPOSSIBLE -> "[명령 집행 불가]"
-            CommandDisposition.COUNTER_EFFECT -> "[포퓰리즘 역풍 경보]"
-            CommandDisposition.POLICY_PROHIBITED -> "[위헌·국제법 위반 반려]"
+        val result = when (val verdict = RealismFilter.screen(command, state.techTier, state.nationIso)) {
+            is FilterVerdict.Final -> verdict.result
+            is FilterVerdict.NeedsInterpretation -> RealismFilter.deferredResult()
         }
+        return feedbackFor(command, result, convertedProjectId = "proj_preview")
+    }
+
+    fun dispositionOf(result: CommandInterpretationResult): UiCommandDisposition =
+        if (result.deferred) UiCommandDisposition.DEFERRED else UiCommandDisposition.from(result.disposition)
+
+    fun badgeFor(disposition: UiCommandDisposition): String = when (disposition) {
+        UiCommandDisposition.APPROVED_DIRECT -> "[즉시 집행 승인]"
+        UiCommandDisposition.ADAPTED_PROJECT -> "[다년도 R&D 전환]"
+        UiCommandDisposition.REJECTED_IMPOSSIBLE -> "[명령 집행 불가]"
+        UiCommandDisposition.COUNTER_EFFECT -> "[포퓰리즘 역풍 경보]"
+        UiCommandDisposition.POLICY_PROHIBITED -> "[위헌·국제법 위반 반려]"
+        UiCommandDisposition.DEFERRED -> "[보류 — 해석 대기]"
+    }
+
+    /** Packages an interpretation result into UI feedback; [convertedProjectId] names an ADAPTED_PROJECT conversion. */
+    fun feedbackFor(
+        command: String,
+        result: CommandInterpretationResult,
+        convertedProjectId: String
+    ): CommandFeedbackState {
+        val disposition = dispositionOf(result)
+        val dispositionBadge = badgeFor(disposition)
 
         val chips = mutableListOf<ModifierDiffChipState>()
         val im = result.immediateModifiers
@@ -158,7 +180,7 @@ object CommandConsolePresenter {
 
         val converted = result.projectConversion?.let { p ->
             NationalProjectState(
-                projectId = "proj_${System.currentTimeMillis() % 10000}",
+                projectId = convertedProjectId,
                 projectName = p.projectName,
                 durationMonths = p.durationMonths,
                 remainingMonths = p.durationMonths,
@@ -168,12 +190,12 @@ object CommandConsolePresenter {
             )
         }
 
-        val isSuccess = result.disposition == CommandDisposition.APPROVED_DIRECT ||
-                result.disposition == CommandDisposition.ADAPTED_PROJECT
+        val isSuccess = disposition == UiCommandDisposition.APPROVED_DIRECT ||
+                disposition == UiCommandDisposition.ADAPTED_PROJECT
 
         return CommandFeedbackState(
             rawCommand = command,
-            disposition = result.disposition.name,
+            disposition = disposition.name,
             dispositionBadge = dispositionBadge,
             ministerTitle = result.ministerTitle,
             officialReport = result.officialReport,
@@ -181,5 +203,25 @@ object CommandConsolePresenter {
             appliedModifiers = chips,
             isSuccess = isSuccess
         )
+    }
+}
+
+/** [CommandDisposition] plus the UI-only DEFERRED state (command awaiting model interpretation, no effect). */
+enum class UiCommandDisposition {
+    APPROVED_DIRECT,
+    ADAPTED_PROJECT,
+    REJECTED_IMPOSSIBLE,
+    COUNTER_EFFECT,
+    POLICY_PROHIBITED,
+    DEFERRED;
+
+    companion object {
+        fun from(disposition: CommandDisposition): UiCommandDisposition = when (disposition) {
+            CommandDisposition.APPROVED_DIRECT -> APPROVED_DIRECT
+            CommandDisposition.ADAPTED_PROJECT -> ADAPTED_PROJECT
+            CommandDisposition.REJECTED_IMPOSSIBLE -> REJECTED_IMPOSSIBLE
+            CommandDisposition.COUNTER_EFFECT -> COUNTER_EFFECT
+            CommandDisposition.POLICY_PROHIBITED -> POLICY_PROHIBITED
+        }
     }
 }

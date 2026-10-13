@@ -1,5 +1,6 @@
 package com.ironmillennium.core.engine.world.script
 
+import com.ironmillennium.core.engine.world.ActionKey
 import com.ironmillennium.core.engine.world.NationId
 
 /**
@@ -24,7 +25,8 @@ data class MinorActorState(
     val stability: Double,
     val nuclearStatus: NuclearStage,
     val eventFlags: Set<String> = emptySet(),
-    val turnsInCurrentState: Int = 0
+    val turnsInCurrentState: Int = 0,
+    val quoteSeed: String = "[SEED:P1_CYNIC]"
 ) {
     fun withState(newState: String): MinorActorState {
         return if (newState == currentState) {
@@ -47,5 +49,6 @@ data class MinorActionCandidate(
     val description: String,
     val baseProbability: Double,
     val isHistoricalAnchorEvent: Boolean = false,
-    val target: NationId? = null
+    val target: NationId? = null,
+    val actionKey: ActionKey
 )

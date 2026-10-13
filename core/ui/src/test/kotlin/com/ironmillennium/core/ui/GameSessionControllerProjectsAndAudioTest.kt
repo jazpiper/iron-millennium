@@ -189,8 +189,10 @@ class GameSessionControllerProjectsAndAudioTest {
         controller.startSession("KOR")
         assertNotNull(mockAudio.activeLoopClip)
 
-        // Advance to Turn 120 (game over trigger)
-        controller.engine.state.turn = 120
+        // Advance to Turn 120 through real commits (the world state must stay in lockstep with the domestic turn)
+        repeat(119) { controller.advanceTurn() }
+        assertEquals(120, controller.engine.state.turn)
+        assertFalse(controller.sessionState.value.isGameOver, "Game must not end before turn 120 completes")
         controller.advanceTurn()
 
         assertTrue(controller.sessionState.value.isGameOver)
@@ -287,7 +289,7 @@ class GameSessionControllerProjectsAndAudioTest {
         assertTrue(controller.startProject(projId))
 
         // Fast-forward remaining months to 1
-        controller.activeProjects[0] = controller.activeProjects[0].copy(remainingMonths = 1)
+        controller.projects.restore(listOf(controller.activeProjects[0].copy(remainingMonths = 1)), controller.completedProjectIds, 0)
 
         val stabBefore = controller.engine.state.stability
         val opBefore = controller.engine.state.publicOpinion

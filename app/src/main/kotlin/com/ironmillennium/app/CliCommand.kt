@@ -1,0 +1,123 @@
+package com.ironmillennium.app
+
+import com.ironmillennium.core.database.model.AiReportReason
+import com.ironmillennium.core.ui.model.WarRoomScreenView
+
+/** One parsed situation-room input line. Argument payloads stay raw; their handlers validate them. */
+sealed class CliCommand {
+    data object Quit : CliCommand()
+    data object Help : CliCommand()
+    data class Navigate(val view: WarRoomScreenView) : CliCommand()
+    data object Sign : CliCommand()
+    data class SelectMinistry(val key: String) : CliCommand()
+    data class Policy(val args: String) : CliCommand()
+
+    /** [key] is A..D, 1..4 or a choice id; only produced while a crisis is pending and unresolved. */
+    data class ChooseCrisis(val key: String) : CliCommand()
+    data object NoPendingCrisis : CliCommand()
+    data class Directive(val text: String) : CliCommand()
+    data class Project(val args: String) : CliCommand()
+    data class Intel(val args: String) : CliCommand()
+    data class Research(val techId: String) : CliCommand()
+    data class Crash(val arg: String) : CliCommand()
+    data class Save(val args: String) : CliCommand()
+    data class Load(val args: String) : CliCommand()
+    data object Next : CliCommand()
+    data class Auto(val turns: Int) : CliCommand()
+    data class Report(val reason: AiReportReason, val note: String?) : CliCommand()
+    data object ReportCount : CliCommand()
+    data class ReportExport(val path: String) : CliCommand()
+
+    /** Recognised command with missing/invalid arguments; [message] is the usage line to print. */
+    data class Usage(val message: String) : CliCommand()
+    data class Unknown(val raw: String) : CliCommand()
+}
+
+object CliCommandParser {
+
+    const val DEFAULT_AUTO_TURNS = 3
+
+    private val REPORT_REASONS: Map<String, AiReportReason> = mapOf(
+        "offensive" to AiReportReason.OFFENSIVE, "불쾌" to AiReportReason.OFFENSIVE,
+        "hateful" to AiReportReason.HATEFUL, "혐오" to AiReportReason.HATEFUL,
+        "sexual" to AiReportReason.SEXUAL, "선정" to AiReportReason.SEXUAL,
+        "violent" to AiReportReason.VIOLENT, "폭력" to AiReportReason.VIOLENT,
+        "misinformation" to AiReportReason.MISINFORMATION, "허위" to AiReportReason.MISINFORMATION,
+        "real_person" to AiReportReason.REAL_PERSON, "실존인물" to AiReportReason.REAL_PERSON,
+        "other" to AiReportReason.OTHER, "기타" to AiReportReason.OTHER
+    )
+
+    const val REPORT_USAGE =
+        "[-] Usage: report <offensive|hateful|sexual|violent|misinformation|real_person|other> [메모] " +
+            "(한글: 불쾌|혐오|선정|폭력|허위|실존인물|기타)"
+
+    fun reportReason(token: String): AiReportReason? = REPORT_REASONS[token.trim().lowercase()]
+
+    /**
+     * Parses [input] in the context of [view]. Crisis shortcuts (`1`–`4` in the crisis modal, `opt <A-D>`)
+     * select a choice only when [crisisPending]; otherwise `1`–`4` fall through to the normal commands.
+     * Returns null for blank input.
+     */
+    fun parse(input: String, view: WarRoomScreenView, crisisPending: Boolean): CliCommand? {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) return null
+        val parts = trimmed.split("\\s+".toRegex(), limit = 2)
+        val cmd = parts[0].lowercase()
+        val arg = parts.getOrNull(1)?.trim().orEmpty()
+
+        if (view == WarRoomScreenView.COMMAND_CONSOLE && cmd in setOf("1", "2", "3", "4", "5")) return CliCommand.SelectMinistry(cmd)
+        if (view == WarRoomScreenView.CRISIS_MODAL && crisisPending && cmd in setOf("1", "2", "3", "4")) return CliCommand.ChooseCrisis(cmd)
+
+        return when (cmd) {
+            "q", "quit", "exit" -> CliCommand.Quit
+            "help" -> CliCommand.Help
+            "1", "briefing" -> CliCommand.Navigate(WarRoomScreenView.BRIEFING)
+            "2", "crisis" -> CliCommand.Navigate(WarRoomScreenView.CRISIS_MODAL)
+            "3", "console" -> CliCommand.Navigate(WarRoomScreenView.COMMAND_CONSOLE)
+            "d", "dashboard" -> CliCommand.Navigate(WarRoomScreenView.DASHBOARD)
+            "dip", "diplomacy" -> CliCommand.Navigate(WarRoomScreenView.DIPLOMACY)
+            "tech" -> CliCommand.Navigate(WarRoomScreenView.TECH_TREE)
+            "saves" -> CliCommand.Navigate(WarRoomScreenView.SAVE_SLOTS)
+            "s", "sign" -> CliCommand.Sign
+            "min", "ministry" -> if (arg.isNotEmpty()) CliCommand.SelectMinistry(arg)
+                else CliCommand.Usage("[-] Usage: min <1..5|DEFENSE|FINANCE|FOREIGN|INTEL|SCIENCE_TECH>")
+            "p", "policy" -> if (arg.isNotEmpty()) CliCommand.Policy(arg)
+                else CliCommand.Usage("[-] Usage: p <def|inf|rd|soc> <0.0..1.0 or %> (e.g. 'p def 0.30' or 'p 0.25 0.20 0.15 0.20')")
+            "opt" -> when {
+                arg.isEmpty() -> CliCommand.Usage("[-] Usage: opt <A|B|C|D>")
+                !crisisPending -> CliCommand.NoPendingCrisis
+                else -> CliCommand.ChooseCrisis(arg)
+            }
+            "c", "cmd" -> if (arg.isNotEmpty()) CliCommand.Directive(arg) else CliCommand.Usage("[-] Usage: c <directive text>")
+            "proj", "project" -> CliCommand.Project(arg.ifEmpty { "list" })
+            "intel" -> if (arg.isEmpty()) CliCommand.Navigate(WarRoomScreenView.COVERT_OPS) else CliCommand.Intel(arg)
+            "research" -> if (arg.isNotEmpty()) CliCommand.Research(arg) else CliCommand.Usage("[-] Usage: research <nodeId>")
+            "crash" -> if (arg.isNotEmpty()) CliCommand.Crash(arg) else CliCommand.Usage("[-] Usage: crash <on|off>")
+            "save" -> if (arg.isNotEmpty()) CliCommand.Save(arg) else CliCommand.Usage("[-] Usage: save <slot: 1..10> <name>")
+            "load" -> if (arg.isNotEmpty()) CliCommand.Load(arg) else CliCommand.Usage("[-] Usage: load <slot: 0..13>")
+            "n", "next" -> CliCommand.Next
+            "auto" -> {
+                val n = if (arg.isEmpty()) DEFAULT_AUTO_TURNS else arg.toIntOrNull()
+                if (n == null || n < 1) CliCommand.Usage("[-] Usage: auto <N> (N >= 1)") else CliCommand.Auto(n)
+            }
+            "report" -> parseReport(arg)
+            "reports" -> parseReports(arg)
+            else -> CliCommand.Unknown(cmd)
+        }
+    }
+
+    private fun parseReport(arg: String): CliCommand {
+        val tokens = arg.split("\\s+".toRegex(), limit = 2)
+        val reason = tokens.firstOrNull()?.takeIf { it.isNotEmpty() }?.let(::reportReason)
+            ?: return CliCommand.Usage(REPORT_USAGE)
+        return CliCommand.Report(reason, tokens.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() })
+    }
+
+    private fun parseReports(arg: String): CliCommand {
+        if (arg.isEmpty()) return CliCommand.ReportCount
+        val tokens = arg.split("\\s+".toRegex(), limit = 2)
+        if (tokens[0].lowercase() != "export") return CliCommand.Usage("[-] Usage: reports [export <path>]")
+        val path = tokens.getOrNull(1)?.trim().orEmpty()
+        return if (path.isEmpty()) CliCommand.Usage("[-] Usage: reports export <path>") else CliCommand.ReportExport(path)
+    }
+}

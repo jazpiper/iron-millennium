@@ -4,6 +4,7 @@ import com.ironmillennium.core.ai.model.AiPersona
 import com.ironmillennium.core.ai.model.TurnNarrativeReport
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.ui.model.BriefingReportState
+import com.ironmillennium.core.ui.model.TurnClock
 import java.util.Locale
 
 /**
@@ -19,11 +20,12 @@ object BriefingReportPresenter {
         isSigned: Boolean = false,
         betrayalAlert: String? = null,
         scheduledEventNews: String? = null,
-        lastActionSummary: String? = null
+        lastActionSummary: String? = null,
+        isAiGenerated: Boolean = false,
+        sealLabel: String = "대한민국 (KOR)"
     ): BriefingReportState {
-        val year = 2000 + (state.turn - 1) / 12
-        val month = ((state.turn - 1) % 12) + 1
-        val dateFormatted = String.format(Locale.US, "%04d년 %02d월", year, month)
+        val (year, month) = TurnClock.yearMonth(state.turn)
+        val dateFormatted = TurnClock.korean(state.turn)
         val folderCode = String.format(Locale.US, "NSC-%04d-%02d-CONFIDENTIAL", year, month)
 
         val defaultWorldNews = if (report != null && report.worldNews.isNotBlank()) {
@@ -69,9 +71,15 @@ object BriefingReportPresenter {
             personaTone = persona.toneDescription,
             isSigned = isSigned,
             streamingCharCount = defaultWorldNews.length,
-            isStreamingComplete = true
+            isStreamingComplete = true,
+            isAiGenerated = isAiGenerated,
+            sealLabel = sealLabel
         )
     }
+
+    /** Template world news used when neither an AI report nor a scheduled event supplies one. */
+    fun defaultWorldNewsForTurn(turn: Int): String =
+        getDefaultWorldNewsForTurn(TurnClock.year(turn), TurnClock.month(turn), turn)
 
     private fun getDefaultWorldNewsForTurn(year: Int, month: Int, turn: Int): String {
         return when (turn) {

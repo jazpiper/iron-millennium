@@ -59,7 +59,7 @@ class AdversarialChallenger2StressTest {
             ?: File("assets/audio/sfx")
 
         // Directly instantiate JavaSoundAudioEngineService in headless environment
-        val javaSoundService = JavaSoundAudioEngineService(sfxDir)
+        val javaSoundService = JavaSoundAudioEngineService(sfxDir, hardwareAvailable = false)
         assertNotNull(javaSoundService.assetDirectory)
 
         // Verify all 6 procedural clips are recognized and loaded
@@ -132,7 +132,7 @@ class AdversarialChallenger2StressTest {
             File("../../assets/audio/sfx")
         ).firstOrNull { it.exists() && it.isDirectory }
 
-        val javaSoundService = JavaSoundAudioEngineService(sfxDir)
+        val javaSoundService = JavaSoundAudioEngineService(sfxDir, hardwareAvailable = false)
 
         val threadCount = 16
         val dispatchesPerThread = 500
@@ -169,10 +169,11 @@ class AdversarialChallenger2StressTest {
         assertTrue(finished, "High throughput concurrent dispatches must complete within 10s")
         assertEquals(0, errors.get(), "Zero exceptions must occur during concurrent dispatches")
         assertEquals(
-            totalExpected,
-            javaSoundService.playedHistory.size,
-            "History size must exactly equal total dispatched count across all threads"
+            totalExpected.toLong(),
+            javaSoundService.dispatchCount,
+            "Dispatch count must exactly equal total dispatched count across all threads"
         )
+        assertTrue(javaSoundService.playedHistory.size <= 256, "History must stay capped at 256")
     }
 
     @Test
@@ -316,7 +317,7 @@ class AdversarialChallenger2StressTest {
         assertTrue(controller.startProject(projId))
 
         // Set remaining months to 1 to trigger completion on next advanceTurn
-        controller.activeProjects[0] = controller.activeProjects[0].copy(remainingMonths = 1)
+        controller.projects.restore(listOf(controller.activeProjects[0].copy(remainingMonths = 1)), controller.completedProjectIds, 0)
 
         val baseElecBefore = controller.engine.state.baseProduction.getOrDefault("electronics", 0.0)
         val unlockedTechsBefore = controller.engine.state.unlockedTechs

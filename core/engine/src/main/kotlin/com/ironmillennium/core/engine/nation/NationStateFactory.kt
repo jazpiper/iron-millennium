@@ -1,12 +1,15 @@
 package com.ironmillennium.core.engine.nation
 
 import com.ironmillennium.core.engine.model.SimulationState
+import com.ironmillennium.core.engine.rules.SimulationConstants
 import java.io.File
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
 object NationStateFactory {
+
+    private const val KOR_START_UNEMPLOYMENT = 4.1
 
     private val SEARCH_PATHS = listOf(
         "data/nations",
@@ -164,7 +167,20 @@ object NationStateFactory {
             activeOperations = activeOps,
             allies = diplomacyObj?.getStringList("allies") ?: emptyList(),
             enemies = diplomacyObj?.getStringList("enemies") ?: emptyList(),
-            relations = diplomacyObj?.getDoubleMap("relations") ?: emptyMap()
+            relations = diplomacyObj?.getDoubleMap("relations") ?: emptyMap(),
+            cabinet = root.getArray("cabinet")?.elements.orEmpty().mapNotNull { el ->
+                el.asObject()?.let { m ->
+                    CabinetMemberDefinition(
+                        ministryKey = m.getString("ministry_key"),
+                        ministryTitle = m.getString("ministry_title"),
+                        ministerName = m.getString("minister_name"),
+                        quote = m.getString("quote"),
+                        loyalty = m.getInt("loyalty", 80),
+                        stance = m.getString("stance"),
+                        personaSeed = m.getString("persona_seed", "[SEED:P1_CYNIC]")
+                    )
+                }
+            }.filter { it.ministryKey.isNotBlank() }
         )
     }
 
@@ -179,7 +195,8 @@ object NationStateFactory {
         val money = def.money
 
         val turn = (def.year - 2000) * 12 + def.month
-        val inflation = if (def.inflation > 1.0) def.inflation / 100.0 else def.inflation
+        // JSON inflation is always percent (CHN 0.4 -> 0.004, JPN -0.7 -> -0.007)
+        val inflation = def.inflation / 100.0
         val unemployment = def.unemployment
         val stability = def.stability.coerceIn(0.0, 100.0)
         val publicOpinion = def.publicOpinion.coerceIn(0.0, 100.0)
@@ -275,7 +292,13 @@ object NationStateFactory {
             severeGapMonths = 0,
             forces = forcesMap,
             stockpiles = stockpiles,
-            baseProduction = baseProduction
+            baseProduction = baseProduction,
+            nationIso = iso,
+            baseGrowth = macro.baseGrowth,
+            // Keeps KOR's legacy 3.5% natural rate (start 4.1%) and shifts other nations by their start gap.
+            naturalUnemployment = 3.5 + (unemployment - KOR_START_UNEMPLOYMENT),
+            // JSON trade_balance is a monthly national trade flow; the treasury captures a fixed share of it
+            baseTradeBalanceMonthly = def.tradeBalance * SimulationConstants.BASE_TRADE_JSON_SCALE
         )
     }
 

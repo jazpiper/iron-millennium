@@ -171,10 +171,10 @@ class MajorNationAgentTest {
             turn = 10,
             profile = dj,
             relation = -75.0,
-            consecutiveTurnsCrisis = 5,
+            consecutiveCrisisTurns = 5,
             activeWarAnchor = false,
             isAllianceObligation = false,
-            aggressionScore = 50.0
+            aggression = 0.50
         )
         assertFalse(korWarOnPrk, "한반도 정전협정 상비 상태는 자동 개전에서 제외되어야 함")
 
@@ -184,10 +184,10 @@ class MajorNationAgentTest {
             turn = 40,
             profile = bush,
             relation = -75.0,
-            consecutiveTurnsCrisis = 3,
+            consecutiveCrisisTurns = 3,
             activeWarAnchor = false,
             isAllianceObligation = false,
-            aggressionScore = 70.0,
+            aggression = 0.70,
             predictedCombatGain = 0.60
         )
         assertFalse(usWarOnRussia, "핵보유국 간 직접 전쟁은 NukePenalty로 인해 억제되어야 함")
@@ -198,10 +198,10 @@ class MajorNationAgentTest {
             turn = 39,
             profile = bush,
             relation = -75.0,
-            consecutiveTurnsCrisis = 3,
+            consecutiveCrisisTurns = 3,
             activeWarAnchor = true, // ANC_2003_03_IRAQ_INVASION active
             isAllianceObligation = false,
-            aggressionScore = 85.0,
+            aggression = 0.85,
             predictedCombatGain = 0.80,
             regionalGravity = 0.90
         )

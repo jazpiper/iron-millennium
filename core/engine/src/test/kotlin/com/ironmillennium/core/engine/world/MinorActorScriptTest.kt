@@ -79,31 +79,36 @@ class MinorActorScriptTest {
                 actionId = "PRK_REACTOR_RESTART",
                 description = "영변 원자로 재가동 선언",
                 baseProbability = 0.35,
-                isHistoricalAnchorEvent = true
+                isHistoricalAnchorEvent = true,
+                actionKey = ActionKey.RESTART_REACTOR
             ),
             MinorActionCandidate(
                 actionId = "PRK_MISSILE_TEST",
                 description = "탄도 미사일 시험",
                 baseProbability = 0.20,
-                isHistoricalAnchorEvent = false
+                isHistoricalAnchorEvent = false,
+                actionKey = ActionKey.MISSILE_TEST
             ),
             MinorActionCandidate(
                 actionId = "PRK_DEMAND_TALKS",
                 description = "평화협상 요구",
                 baseProbability = 0.25,
-                isHistoricalAnchorEvent = false
+                isHistoricalAnchorEvent = false,
+                actionKey = ActionKey.ENVOY
             ),
             MinorActionCandidate(
                 actionId = "PRK_EXPEL_IAEA",
                 description = "사찰단 추방",
                 baseProbability = 0.15,
-                isHistoricalAnchorEvent = false
+                isHistoricalAnchorEvent = false,
+                actionKey = ActionKey.EXPEL_INSPECTORS
             ),
             MinorActionCandidate(
                 actionId = "PRK_STANDOFF",
                 description = "대외 관망",
                 baseProbability = 0.05,
-                isHistoricalAnchorEvent = false
+                isHistoricalAnchorEvent = false,
+                actionKey = ActionKey.POSTURE_ALERT
             )
         )
 

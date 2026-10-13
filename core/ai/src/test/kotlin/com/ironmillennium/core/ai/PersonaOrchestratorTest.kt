@@ -49,13 +49,13 @@ class PersonaOrchestratorTest {
     }
 
     @Test
-    @DisplayName("Dove persona dominates at DEFCON 3 peacetime with low tension and high stability")
-    fun testDoveDominanceDefcon3Peacetime() {
+    @DisplayName("Dove persona dominates at DEFCON 5 peacetime with low tension and high stability")
+    fun testDoveDominanceDefcon5Peacetime() {
         val doveMetrics = PersonaMetrics(
             tensionIndex = 15.0, // Low tension
             debtToGdpRatio = 0.45,
             isAtWar = false,
-            defcon = 3, // Accords threshold
+            defcon = 5,
             stability = 80.0,
             publicOpinion = 60.0,
             hasDisaster = false
@@ -65,6 +65,31 @@ class PersonaOrchestratorTest {
         assertEquals(AiPersona.CAUTIOUS_DIPLOMATIC, weights.winningPersona)
         assertTrue(weights.dove > weights.hawk)
         assertTrue(weights.dove > weights.cynic)
+    }
+
+    @Test
+    @DisplayName("Spec §3.1: DEFCON 3 alert adds +30 to Hawk (not Dove), so the same calm state turns Hawk")
+    fun testDefcon3FavoursHawk() {
+        val calm = PersonaMetrics(tensionIndex = 15.0, defcon = 4, stability = 80.0, publicOpinion = 60.0)
+        val alert = calm.copy(defcon = 3)
+
+        val calmWeights = PersonaOrchestrator.calculateWeights(calm)
+        val alertWeights = PersonaOrchestrator.calculateWeights(alert)
+        assertEquals(12.0 + 30.0, alertWeights.hawk - calmWeights.hawk, 1e-9)
+        assertEquals(calmWeights.dove, alertWeights.dove, 1e-9)
+        assertEquals(AiPersona.HARDLINE_MILITARISTIC, alertWeights.winningPersona)
+    }
+
+    @Test
+    @DisplayName("Override order is disaster → tech focus → weights")
+    fun testOverrideOrder() {
+        val war = PersonaMetrics(tensionIndex = 90.0, isAtWar = true, defcon = 1)
+        assertEquals(AiPersona.HARDLINE_MILITARISTIC, PersonaOrchestrator.selectPersona(war))
+        assertEquals(AiPersona.TECHNOCRATIC, PersonaOrchestrator.selectPersona(war.copy(techFocusActive = true)))
+        assertEquals(
+            AiPersona.SOLEMN_CHRONICLER,
+            PersonaOrchestrator.selectPersona(war.copy(techFocusActive = true, hasDisaster = true))
+        )
     }
 
     @Test
