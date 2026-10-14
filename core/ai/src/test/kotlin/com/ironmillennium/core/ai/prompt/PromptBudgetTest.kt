@@ -1,6 +1,7 @@
 package com.ironmillennium.core.ai.prompt
 
 import com.ironmillennium.core.ai.command.CommandInterpreterPromptBuilder
+import com.ironmillennium.core.ai.command.DiplomacyPromptBuilder
 import com.ironmillennium.core.ai.engine.PromptParts
 import com.ironmillennium.core.ai.engine.TokenCounter
 import com.ironmillennium.core.ai.model.AiPersona
@@ -47,6 +48,14 @@ class PromptBudgetTest {
     fun testInterpreterBudget() {
         val prompt = CommandInterpreterPromptBuilder.buildPrompt("서해 NLL 해상 경계 편대의 초계 주기 강화 및 긴급 유류 예산 편성")
         assertTrue(CommandInterpreterPromptBuilder.isWithinTokenBudget(prompt, counter))
+    }
+
+    @Test
+    @DisplayName("N5 diplomacy prompt stays under its own cap with the longest message and sender fields")
+    fun testDiplomacyBudget() {
+        val prompt = DiplomacyPromptBuilder.buildPrompt("가".repeat(500), "KOR", "USA")
+        assertTrue(DiplomacyPromptBuilder.isWithinTokenBudget(prompt, counter), "${counter.count(prompt.stablePrefix) + counter.count(prompt.dynamicSuffix)}")
+        assertTrue(DiplomacyPromptBuilder.TOKEN_BUDGET <= SystemPromptBuilder.INPUT_TOKEN_CEILING)
     }
 
     @ParameterizedTest

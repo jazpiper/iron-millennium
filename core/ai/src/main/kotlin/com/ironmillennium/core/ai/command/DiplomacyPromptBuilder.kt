@@ -12,7 +12,7 @@ import org.json.JSONObject
 object DiplomacyPromptBuilder {
 
     /** Own input cap: prefix plus a message clipped to [MESSAGE_FIELD_CHARS]. */
-    const val TOKEN_BUDGET: Int = 200
+    const val TOKEN_BUDGET: Int = 220
     const val MAX_TOKENS: Int = 24
     const val MESSAGE_FIELD_CHARS: Int = 120
 
