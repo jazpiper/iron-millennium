@@ -15,13 +15,13 @@ class DirectiveLimiterTest {
     @Test
     fun `model effects are capped and approved directives pay PP`() {
         val applied = DirectiveLimiter().admit(max, CommandDisposition.APPROVED_DIRECT, "DEFENSE", turn = 1, annualGdp = gdp)
-        assertEquals(3, applied.stabilityDelta)
+        assertEquals(1, applied.stabilityDelta)
         assertEquals(0.002 * gdp, applied.moneyDelta, 1.0)
         assertEquals(10 - 5, applied.politicalPowerDelta)
 
         val harsh = ImmediateModifiers(stabilityDelta = -18, moneyDelta = -4.5e9, politicalPowerDelta = -40)
         val counter = DirectiveLimiter().admit(harsh, CommandDisposition.COUNTER_EFFECT, "FINANCE", turn = 1, annualGdp = gdp)
-        assertEquals(ImmediateModifiers(-3, -0.002 * gdp, -10 - 5), counter)
+        assertEquals(ImmediateModifiers(-1, -0.002 * gdp, -10 - 5), counter)
     }
 
     @Test
@@ -37,12 +37,12 @@ class DirectiveLimiterTest {
     fun `repeats in one category within 12 months halve positive effects, negatives stay`() {
         val limiter = DirectiveLimiter()
         val stability = (1..4).map { t -> limiter.admit(max, CommandDisposition.APPROVED_DIRECT, "FINANCE", t, gdp).stabilityDelta }
-        assertEquals(listOf(3, 2, 1, 0), stability, "3 x 0.5^k rounded")
+        assertEquals(listOf(1, 1, 0, 0), stability, "1 x 0.5^k rounded: a 5-ministry rotation (2 priors each) gets nothing")
         assertEquals(0.002 * gdp / 16, limiter.admit(max, CommandDisposition.APPROVED_DIRECT, "FINANCE", 5, gdp).moneyDelta, 1.0)
-        assertEquals(3, limiter.admit(max, CommandDisposition.APPROVED_DIRECT, "DEFENSE", 5, gdp).stabilityDelta, "other category is fresh")
+        assertEquals(1, limiter.admit(max, CommandDisposition.APPROVED_DIRECT, "DEFENSE", 5, gdp).stabilityDelta, "other category is fresh")
 
-        val negative = ImmediateModifiers(stabilityDelta = -2, moneyDelta = -1e8, politicalPowerDelta = -4)
-        assertEquals(ImmediateModifiers(-2, -1e8, -4 - 5), limiter.admit(negative, CommandDisposition.APPROVED_DIRECT, "FINANCE", 6, gdp))
+        val negative = ImmediateModifiers(stabilityDelta = -1, moneyDelta = -1e8, politicalPowerDelta = -4)
+        assertEquals(ImmediateModifiers(-1, -1e8, -4 - 5), limiter.admit(negative, CommandDisposition.APPROVED_DIRECT, "FINANCE", 6, gdp))
     }
 
     @Test
@@ -51,7 +51,7 @@ class DirectiveLimiterTest {
         limiter.admit(max, CommandDisposition.APPROVED_DIRECT, "INTEL", 1, gdp)
         assertEquals(1, limiter.priorUses("INTEL", 12))
         assertEquals(0, limiter.priorUses("INTEL", 13))
-        assertEquals(3, limiter.admit(max, CommandDisposition.APPROVED_DIRECT, "INTEL", 13, gdp).stabilityDelta)
+        assertEquals(1, limiter.admit(max, CommandDisposition.APPROVED_DIRECT, "INTEL", 13, gdp).stabilityDelta)
         assertEquals(listOf(DirectiveUse(13, "INTEL")), limiter.uses)
     }
 

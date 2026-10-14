@@ -205,18 +205,22 @@ object BalanceRunner {
     )
 
     /**
-     * Odd turns write to the rival (else the main ally) to probe repeat halving, even turns cycle the other majors; the
-     * friendly actions rotate. Two attempts a turn; returns the delivered count.
+     * Writes to whoever is likeliest to accept: the main ally and the highest-relation majors, rotating among
+     * [DIPLO_FRIENDS] of them so repeat halving is probed; the friendly actions rotate. Two attempts a turn; returns the delivered count.
      */
     private fun spamDiplomacy(c: GameSessionController, t: Int): Int {
         val player = c.turnEngine.playerNation
         val world = c.worldState
-        val others = NationId.MAJOR_NATIONS.filter { it != player }
-        val focus = world.rivalOf(player) ?: world.mainAlly(player) ?: others.first()
-        val target = if (t % 2 == 1) focus else others[(t / 2) % others.size]
-        val text = DIPLO_THEMES[t % DIPLO_THEMES.size].first
+        val ally = world.mainAlly(player)
+        val friends = NationId.MAJOR_NATIONS.filter { it != player }
+            .sortedWith(compareBy<NationId>({ it != ally }, { -world.getRelation(it, player) }, { it.name }))
+            .take(DIPLO_FRIENDS)
+        val target = friends[t % friends.size]
+        val text = DIPLO_THEMES[(t / friends.size) % DIPLO_THEMES.size].first
         return (0..1).count { c.sendDiplomaticMessage(target.name, text).delivered }
     }
+
+    private const val DIPLO_FRIENDS = 3
 
     /** Message text (marker for the mock) to the action the mock reads it as, with effect fields a model must not pass on. */
     private val DIPLO_THEMES = listOf(

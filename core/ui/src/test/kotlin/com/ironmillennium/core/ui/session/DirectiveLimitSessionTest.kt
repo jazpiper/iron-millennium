@@ -37,10 +37,10 @@ class DirectiveLimitSessionTest {
         val fb = c.submitPlayerCommand(DIRECTIVE)
 
         assertTrue(fb.isSuccess)
-        assertEquals(stability + 3, s.stability, 1e-9)
+        assertEquals(stability + 1, s.stability, 1e-9)
         assertEquals(money + 0.002 * s.gdp, s.money, 1.0)
         assertEquals(offset + 10 - 5, s.politicalPowerOffset, 1e-9)
-        assertEquals(listOf("+3", "+5"), fb.appliedModifiers.filter { it.label != "국고" }.map { it.deltaFormatted }, "chips show what was applied")
+        assertEquals(listOf("+1", "+5"), fb.appliedModifiers.filter { it.label != "국고" }.map { it.deltaFormatted }, "chips show what was applied")
     }
 
     @Test
@@ -81,11 +81,14 @@ class DirectiveLimitSessionTest {
             c.submitPlayerCommand(DIRECTIVE)
             return c.engine.state.stability - before
         }
-        assertEquals(3.0, stabilityGain("FINANCE"), 1e-9)
+        // Stability cap 1: 1 → 1 (0.5 rounded) → 0.
+        assertEquals(1.0, stabilityGain("FINANCE"), 1e-9)
         c.advanceTurn()
-        assertEquals(2.0, stabilityGain("FINANCE"), 1e-9)
+        assertEquals(1.0, stabilityGain("FINANCE"), 1e-9)
         c.advanceTurn()
-        assertEquals(3.0, stabilityGain("DEFENSE"), 1e-9)
+        assertEquals(0.0, stabilityGain("FINANCE"), 1e-9)
+        c.advanceTurn()
+        assertEquals(1.0, stabilityGain("DEFENSE"), 1e-9)
     }
 
     @Test
@@ -102,11 +105,13 @@ class DirectiveLimitSessionTest {
             c.submitPlayerCommand(text)
             return c.engine.state.stability - before
         }
-        assertEquals(3.0, stabilityGain("FINANCE", "재정 건전화 대책을 즉시 시행하라"), 1e-9)
+        assertEquals(1.0, stabilityGain("FINANCE", "재정 건전화 대책을 즉시 시행하라"), 1e-9)
         c.advanceTurn()
-        assertEquals(2.0, stabilityGain("DEFENSE", "재정 건전화 대책을 다시 시행하라"), 1e-9, "switching tabs does not reset the halving")
+        assertEquals(1.0, stabilityGain("DEFENSE", "재정 건전화 대책을 다시 시행하라"), 1e-9)
         c.advanceTurn()
-        assertEquals(3.0, stabilityGain("FINANCE", "국방 태세 점검을 지시하라"), 1e-9, "a different interpreted ministry starts fresh")
+        assertEquals(0.0, stabilityGain("SCIENCE_TECH", "재정 건전화 대책을 또 시행하라"), 1e-9, "switching tabs does not reset the halving")
+        c.advanceTurn()
+        assertEquals(1.0, stabilityGain("FINANCE", "국방 태세 점검을 지시하라"), 1e-9, "a different interpreted ministry starts fresh")
     }
 
     @Test
