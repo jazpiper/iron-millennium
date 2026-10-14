@@ -129,6 +129,22 @@ class CliSessionCommandsTest {
     }
 
     @Test
+    fun pressAndLettersCommandsShowTheMonthsPressAndLetterBox() {
+        val view = com.ironmillennium.core.ui.model.WarRoomScreenView.DASHBOARD
+        assertEquals(CliCommand.Press, CliCommandParser.parse("신문", view, false))
+        assertEquals(CliCommand.Letters, CliCommandParser.parse("letters", view, false))
+        val controller = GameSessionController(aiGameMaster = AiGameMaster(UnavailableLlmEngine()), audioService = NoOpAudioEngineService())
+        controller.startSession("KOR", gameSeed = 3L)
+        TurnDriver(controller).playthrough(3)
+        val press = captureOut { executeCommand(controller, AnsiBunkerRenderer(enableAnsiColor = false), TurnDriver(controller), CliCommand.Press) }
+        assertTrue(press.contains("[언론 지면]") && press.contains("여론조사 지지율"), press)
+        for (a in controller.press().articles) assertTrue(press.contains(a.outlet), press)
+        val letters = captureOut { executeCommand(controller, AnsiBunkerRenderer(enableAnsiColor = false), TurnDriver(controller), CliCommand.Letters) }
+        assertTrue(letters.contains("[정상 서한함]"), letters)
+        controller.close()
+    }
+
+    @Test
     fun resumeLoadsTheAutosaveAndQuitMessageTracksTheLastCommit() {
         val db = tempDir.resolve("save.db")
         GameStateRepository.openFile(db).use { repo ->

@@ -36,6 +36,10 @@ sealed class CliCommand {
 
     /** The fictional cast and the latest chronicle lines (NARRATIVE_PLAN N2). */
     data object Cast : CliCommand()
+
+    /** The month's press and the summit-letter box (NARRATIVE_PLAN N4). */
+    data object Press : CliCommand()
+    data object Letters : CliCommand()
     data class ReportExport(val path: String) : CliCommand()
 
     /** Recognised command with missing/invalid arguments; [message] is the usage line to print. */
@@ -115,6 +119,8 @@ object CliCommandParser {
                 if (n == null || n < 1) CliCommand.Usage("[-] Usage: auto <N> (N >= 1)") else CliCommand.Auto(n)
             }
             "cast", "인물" -> CliCommand.Cast
+            "press", "신문" -> CliCommand.Press
+            "letters", "서한" -> CliCommand.Letters
             "report" -> parseReport(arg)
             "reports" -> parseReports(arg)
             else -> CliCommand.Unknown(cmd)

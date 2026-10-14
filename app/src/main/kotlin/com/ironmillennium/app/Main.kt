@@ -205,6 +205,8 @@ fun executeCommand(
         CliCommand.Retire -> handleRetireCommand(controller)
         is CliCommand.Report -> handleReportCommand(controller, command)
         CliCommand.Cast -> println(castScreen(controller))
+        CliCommand.Press -> println(renderer.renderPress(controller.press()))
+        CliCommand.Letters -> println(renderer.renderLetters(controller.letters()))
         CliCommand.ReportCount -> println("[*] 접수된 AI 콘텐츠 신고: ${controller.gameStateRepository.aiContentReports.count()}건")
         is CliCommand.ReportExport -> handleReportsExport(controller, command.path)
         is CliCommand.Usage -> println(command.message)
@@ -564,6 +566,8 @@ fun printHelp() {
         settings [N]      - AI narration model options (default: off, templates); choose by number (모델 / 설정)
         score             - View the official T120 scorecard (+ recent 10-year grade and records past T120)
         cast, 인물        - Show the cast (ministers, opposition, reporter, rival) and recent chronicle lines
+        press, 신문       - This month's press: outlets' headlines and editorials, engine poll numbers
+        letters, 서한     - This month's summit letters from foreign leaders
         s, sign           - Sign & approve monthly briefing
         opt <A|B|C|D>     - Select crisis resolution choice (1-4 also work in the crisis view)
         c <directive>     - Issue natural language presidential directive
