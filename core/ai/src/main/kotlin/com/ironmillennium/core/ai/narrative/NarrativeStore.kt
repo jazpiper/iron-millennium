@@ -2,8 +2,11 @@ package com.ironmillennium.core.ai.narrative
 
 import org.json.JSONObject
 
-/** How long a kind's entries are kept: the last [keepMonths] turns and/or the newest [maxEntries]. */
-data class Retention(val keepMonths: Int? = DEFAULT_KEEP_MONTHS, val maxEntries: Int? = null) {
+/**
+ * How long a kind's entries are kept: the last [keepMonths] turns and/or the newest [maxEntries]. A [spared] kind loses
+ * entries to the byte cap only after every other kind's are gone (its old entries are the point of keeping it).
+ */
+data class Retention(val keepMonths: Int? = DEFAULT_KEEP_MONTHS, val maxEntries: Int? = null, val spared: Boolean = false) {
     init {
         require(keepMonths == null || keepMonths > 0) { "keepMonths must be positive" }
         require(maxEntries == null || maxEntries > 0) { "maxEntries must be positive" }
@@ -30,11 +33,15 @@ class NarrativePolicy(retention: Map<NarrativeKind, Retention>, val maxBytes: In
         const val CHRONICLE_MAX_ENTRIES: Int = 48
         /** Backgrounds of current and recently departed cast members; the session prunes the rest with [NarrativeStore.retain]. */
         const val CAST_MAX_ENTRIES: Int = 32
+        /** Era chapters kept (one per 120 turns, so T2400) and paragraphs per chapter; all are kept, spared by the byte cap. */
+        const val ERA_MAX_CHAPTERS: Int = 20
+        const val ERA_PARAGRAPHS: Int = 4
         val DEFAULT = NarrativePolicy(
             NarrativeKind.entries.associateWith { kind ->
                 when (kind) {
                     NarrativeKind.CHRONICLE -> Retention(keepMonths = null, maxEntries = CHRONICLE_MAX_ENTRIES)
                     NarrativeKind.CAST -> Retention(keepMonths = null, maxEntries = CAST_MAX_ENTRIES)
+                    NarrativeKind.ERA -> Retention(keepMonths = null, maxEntries = ERA_MAX_CHAPTERS * ERA_PARAGRAPHS, spared = true)
                     else -> Retention()
                 }
             }
@@ -111,9 +118,18 @@ class NarrativeStore private constructor(
             left == 0
         }
         var size = kept.sumOf(::entryBytes)
-        var from = 0
-        while (size > policy.maxBytes && from < kept.size) size -= entryBytes(kept[from++])
-        return if (from == 0) kept else kept.drop(from)
+        if (size <= policy.maxBytes) return kept
+        val dropped = HashSet<Int>()
+        // Oldest first: every other kind, then the spared ones.
+        for (spared in listOf(false, true)) {
+            for (i in kept.indices) {
+                if (size <= policy.maxBytes) break
+                if (policy.retention.getValue(kept[i].kind).spared != spared) continue
+                size -= entryBytes(kept[i])
+                dropped += i
+            }
+        }
+        return kept.filterIndexed { i, _ -> i !in dropped }
     }
 
     companion object {

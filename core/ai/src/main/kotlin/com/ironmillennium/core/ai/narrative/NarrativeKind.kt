@@ -10,7 +10,9 @@ enum class NarrativeKind {
     LETTER,
     CHRONICLE,
     /** A cast member's one-line background (N2), written once when the member joins. */
-    CAST;
+    CAST,
+    /** A paragraph of an era chapter (N6 "역사책"), last so it never takes a turn's budget or lane time from the others. */
+    ERA;
 
     /**
      * SPECULATIVE-lane priority, higher starts first: the advisor debate (read this turn) before next turn's briefing

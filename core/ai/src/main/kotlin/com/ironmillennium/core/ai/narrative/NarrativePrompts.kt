@@ -2,7 +2,7 @@ package com.ironmillennium.core.ai.narrative
 
 import com.ironmillennium.core.ai.engine.PromptParts
 
-/** Free-text prompts of the N2/N4 kinds: one Korean line each, accepted only in the shape [line] checks. */
+/** Free-text prompts of the N2/N4/N6 kinds: one Korean line each, accepted only in the shape [line] checks. */
 object NarrativePrompts {
     const val CHRONICLE_MAX_TOKENS: Int = 60
     const val CAST_MAX_TOKENS: Int = 80
@@ -66,6 +66,22 @@ No real living persons by name."""
         LETTER_PREFIX,
         "[LETTER] ${sender.take(NAME_FIELD_CHARS)} → ${recipient.take(NAME_FIELD_CHARS)}\n" +
             "[ACTION] ${action.take(CHOICE_FIELD_CHARS)}\n[TONE] ${tone.take(STYLE_FIELD_CHARS)}"
+    )
+
+    /** N6 era chapter paragraph: output cap, accepted characters, input cap and the clipped facts field. */
+    const val ERA_MAX_TOKENS: Int = 100
+    const val ERA_MAX_CHARS: Int = 130
+    const val ERA_INPUT_MAX_TOKENS: Int = 200
+    const val FACTS_FIELD_CHARS: Int = 120
+
+    const val ERA_PREFIX: String = """Iron Millennium history book. Write in Korean.
+역사서 문단 하나(120자 이내, 두세 문장). 숫자·연도·인명 없이 사실의 흐름과 의미만 서술."""
+
+    /** [facts] carry no numbers or person names (the caller's job); the paragraph is judged by [line] and a no-digit rule. */
+    fun era(nation: String, era: String, part: String, facts: List<String>): PromptParts = PromptParts(
+        ERA_PREFIX,
+        "[ERA] ${nation.take(NAME_FIELD_CHARS)} · ${era.take(STYLE_FIELD_CHARS)}\n[PART] ${part.take(STYLE_FIELD_CHARS)}\n" +
+            "[FACTS] ${facts.joinToString("; ").take(FACTS_FIELD_CHARS)}"
     )
 
     /** The trimmed text when it is one line of at most [maxChars] with no JSON braces; null otherwise. */

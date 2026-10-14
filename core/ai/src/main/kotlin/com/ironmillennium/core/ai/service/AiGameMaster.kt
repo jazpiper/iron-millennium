@@ -211,9 +211,9 @@ class AiGameMaster private constructor(
         return Briefing.Fallback(fallbackProvider(turn, candidate.choiceId), reason)
     }
 
-    /** A one-line narration ([NarrativePrompts.line]) that passes every [NarrativeValidator] rule, else null. */
-    fun validLine(text: String, maxChars: Int): String? =
-        NarrativePrompts.line(text, maxChars)?.takeIf { NarrativeValidator.check(listOf(it), deniedNames, castNamePool, castNames) == null }
+    /** A one-line narration ([NarrativePrompts.line]) that passes every [NarrativeValidator] rule, else null; [denied] adds names to [deniedNames]. */
+    fun validLine(text: String, maxChars: Int, denied: Set<String> = emptySet()): String? =
+        NarrativePrompts.line(text, maxChars)?.takeIf { NarrativeValidator.check(listOf(it), deniedNames + denied, castNamePool, castNames) == null }
 
     /**
      * Deterministic filter first; undecided commands go to the model on the FOREGROUND lane ([NarrationModel.NONE]:
