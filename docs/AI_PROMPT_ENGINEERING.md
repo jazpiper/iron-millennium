@@ -352,7 +352,7 @@ ws ::= ""
 
 ## 8. 정규식 기반 폴백 복구 파서 (Kotlin Fallback Recovery Parser v2.0.0)
 
-GBNF를 쓰지 않는 LiteRT-LM 경로이거나, 모델이 발열로 출력을 조기 종료하거나 출력 토큰 캡(400/300)에 걸려 JSON이 중간에 끊긴(Truncation) 경우를 대비해 `betrayal_alert`, `is_black_swan`, `minister_quip`를 가능한 만큼 구출하는 Kotlin 파서입니다. 끊긴 출력에서는 앞쪽 서술 필드(`world_news` 등)만 구출되고, 닫히지 않은 `active_crises`는 폴백(Room DB) 위기로 대체됩니다. 파싱된 수치는 `NarrativeReportValidator`가 `ModifierBounds`로 자릅니다(안정도 ±30, 정치력 ±80, 자금 ±$15B, 전투준비도 ±20, 사상자 0~100,000, 국가별 외교 ±30, 자원 5종 ±50, 이벤트 플래그 최대 4개 `[A-Za-z0-9_]{1,48}`). 모델이 쓴 `REJECTED_IMPOSSIBLE`/`POLICY_PROHIBITED` 명령 수치는 이 범위가 아니라 §9.2의 고정 비용으로 덮어씁니다. 이 범위는 스키마 보호용 거친 상한이고, 자유 명령의 즉시 효과는 파싱 뒤 §9.5의 좁은 상한(안정도 ±1, 정치력 ±10, 자금 ±GDP 0.2%)을 한 번 더 거칩니다. 위기 보고서(`TurnNarrativeReport`) 수치는 엔진이 아직 적용하지 않으므로 위 범위만 씁니다.
+GBNF를 쓰지 않는 LiteRT-LM 경로이거나, 모델이 발열로 출력을 조기 종료하거나 출력 토큰 캡(400/300)에 걸려 JSON이 중간에 끊긴(Truncation) 경우를 대비해 `betrayal_alert`, `is_black_swan`, `minister_quip`를 가능한 만큼 구출하는 Kotlin 파서입니다. 끊긴 출력에서는 앞쪽 서술 필드(`world_news` 등)만 구출되고, 닫히지 않은 `active_crises`는 폴백(Room DB) 위기로 대체됩니다. 파싱된 수치는 `NarrativeReportValidator`가 `ModifierBounds`로 자릅니다(안정도 ±30, 정치력 ±80, 자금 ±$15B, 전투준비도 ±20, 사상자 0~100,000, 국가별 외교 ±30, 자원 5종 ±50, 이벤트 플래그 최대 4개 `[A-Za-z0-9_]{1,48}`). 모델이 쓴 `REJECTED_IMPOSSIBLE`/`POLICY_PROHIBITED` 명령 수치는 이 범위가 아니라 §9.2의 고정 비용으로 덮어씁니다. 이 범위는 스키마 보호용 거친 상한이고, 자유 명령의 즉시 효과는 파싱 뒤 §9.5의 좁은 상한(안정도 ±3, 정치력 ±10, 자금 ±GDP 0.2%)을 한 번 더 거칩니다. 위기 보고서(`TurnNarrativeReport`) 수치는 엔진이 아직 적용하지 않으므로 위 범위만 씁니다.
 
 ```kotlin
 package com.ironmillennium.core.ai
@@ -596,7 +596,7 @@ You are the Cabinet Reality Filter for 'Iron Millennium'. Turn the leader's free
 3. Bureaucracy: turn grand orders into multi-year programs (ADAPTED_PROJECT) or reject with advice (REJECTED_IMPOSSIBLE).
 [Dispositions]
 APPROVED_DIRECT | ADAPTED_PROJECT | REJECTED_IMPOSSIBLE | COUNTER_EFFECT | POLICY_PROHIBITED
-[Caps] stability ±1, PP ±10
+[Caps] stability ±3, PP ±10
 ```
 
 뒤에 `[CMD] {국가} {직함} Tier{N}: "{명령}"` 한 줄이 붙는다(고정 접두와 가변 접미 분리). `[Caps]` 줄은 §9.5 상한을 모델에 알려 보고문이 실제 수치와 어긋나지 않게 한다. 13토큰이라 33자 명령 기준 전체 230토큰으로 250 예산 안이다. 자금 상한은 GDP 비례라 고정 접두에 쓸 수 없어 클램프로만 강제한다. 출력 스키마(`disposition`, `minister_title`, `official_report`, `project_conversion`, `immediate_modifiers`)는 프롬프트에 넣지 않고 `command_interpreter.gbnf`가 강제한다. 파서는 `project_conversion`이 이름 공백·기간 1개월 미만·비용 0 이하·비유한이면 보류 처리하고, 기간은 180개월, 월 비용은 상한(`ModifierBounds.money`), 기술 등급은 1~현재+1로 자른다(`{"project_name": null}`은 프로젝트 없음).
@@ -641,12 +641,12 @@ B1~B6 재조정 뒤 위기 선택 한 번의 안정도 효과는 평균 −0.8, 
 
 | 항목 | 값 | 근거 |
 | :--- | :--- | :--- |
-| 안정도 상한 | ±1 | 처음 값은 ±3이었다. 반올림 때문에 5개 부처를 돌려 매달 명령하면 부처마다 체감 2회(×0.25)에서도 +1이 남아(3·0.25, 2·0.25 모두 1) 안정도가 평형점 위 +4에 머물렀고, 스패머 등급 A가 22%로 판정선 20%를 넘었다. ±1이면 같은 부처 세 번째부터 0이다(N5 리뷰 반영, `NARRATIVE_PLAN.md` §5.5) |
+| 안정도 상한 | ±3 | 평시 월 변동 1~3 수준. 안정도는 월 25%씩 평형점으로 돌아가므로 매달 +3을 받아도 평형점 위 +12가 한계다 |
 | 정치력 상한 | ±10 | 결재 비용 5와 합쳐 첫 사용의 순이익이 +5 PP |
 | 자금 상한 | ±연 GDP의 0.2% | KOR T1 약 $1.1B, USA 약 $21B. 자동 플레이의 월 국고 증가(KOR 약 $3B, USA 약 $30B)의 1/3~2/3, 위기 선택지 자금 효과(중앙값 −$0.35B, 극값 −$8.5B~+$5B) 범위 안이다. 파서의 거친 상한 $15B가 먼저 걸리므로 USA 실효 상한은 $15B다 |
 | 턴당 횟수 | 1건 | `NARRATIVE_PLAN.md` §3.7과 같은 값. 한도를 넘긴 명령은 모델을 부르지 않고 `[이번 달 지시 한도 소진]`으로 반려한다(수치 변동 없음). 보류(`deferred`)는 집행이 아니므로 횟수를 쓰지 않는다. 모델이 부결(`REJECTED_IMPOSSIBLE`)해도 내각 심의는 했으므로 횟수를 쓴다 |
 | 결재 비용 | `APPROVED_DIRECT`·`COUNTER_EFFECT` 5 PP, `ADAPTED_PROJECT` 3 PP | 사업 전환은 사업비를 매달 따로 내므로 낮다. 부결 −5 PP·금지 0 PP 고정 비용은 그대로이고 결재 비용을 더하지 않는다 |
-| 수확 체감 | 양의 효과 × 0.5^k | k = 같은 부처로 지난 12개월 안에 쓴 횟수. 부처는 모델이 쓴 `minister_title`을 5개 부처(국방·재정경제·외교통상·국가정보원·과학기술)에 키워드로 대응시켜 정한다(`CommandDirector.ministryOf`). 탭을 바꿔 체감을 피할 수 없게 하려는 것이다. 어느 부처에도 맞지 않는 직함(예: 국무조정실장)이면 선택한 부처 탭을 쓴다. 음의 효과와 결재 비용은 줄이지 않는다. 안정도·PP는 반올림한 정수다(안정도 1 → 1 → 0) |
+| 수확 체감 | 양의 효과 × 0.5^k | k = 같은 부처로 지난 12개월 안에 쓴 횟수. 부처는 모델이 쓴 `minister_title`을 5개 부처(국방·재정경제·외교통상·국가정보원·과학기술)에 키워드로 대응시켜 정한다(`CommandDirector.ministryOf`). 탭을 바꿔 체감을 피할 수 없게 하려는 것이다. 어느 부처에도 맞지 않는 직함(예: 국무조정실장)이면 선택한 부처 탭을 쓴다. 음의 효과와 결재 비용은 줄이지 않는다. 안정도·PP는 내림한 정수다(안정도 3 → 1 → 0). 반올림하면 5개 부처를 돌려 매달 명령할 때 부처마다 체감 2회(×0.25)에서도 +1이 남아 스패머 등급 A가 22%로 판정선 20%를 넘었다(N5 리뷰 반영) |
 
 - 적용 순서: 파서의 거친 상한(§8) → 고정 비용 처분은 그대로 통과 → 상한 → 수확 체감 → 결재 비용. 피드백 칩은 이렇게 적용된 값을 보여준다.
 - 사업 전환이 동시 사업 한도나 국고 부족으로 반려돼도 횟수와 사용 기록은 남는다.

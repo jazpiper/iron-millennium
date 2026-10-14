@@ -2,8 +2,8 @@ package com.ironmillennium.core.ai.command
 
 import com.ironmillennium.core.ai.model.CommandDisposition
 import com.ironmillennium.core.ai.model.ImmediateModifiers
+import kotlin.math.floor
 import kotlin.math.pow
-import kotlin.math.roundToInt
 
 /** One budgeted model-interpreted action: its turn and category (ministry for directives, counterpart for diplomacy). */
 data class DirectiveUse(val turn: Int, val category: String)
@@ -51,13 +51,13 @@ class DirectiveLimiter {
         return factor
     }
 
-    private fun diminish(value: Int, factor: Double): Int = if (value > 0) (value * factor).roundToInt() else value
+    /** Rounds down: rounding to nearest left a 5-ministry rotation +1 stability every month (spammer Grade A over 20%). */
+    private fun diminish(value: Int, factor: Double): Int = if (value > 0) floor(value * factor).toInt() else value
 
     companion object {
         const val PER_TURN: Int = 1
         const val WINDOW_MONTHS: Int = 12
-        /** With rounding, 2 or 3 still left a 5-ministry rotation +1 every month (spammer Grade A over 20%); 1 decays to 0. */
-        const val STABILITY_CAP: Int = 1
+        const val STABILITY_CAP: Int = 3
         const val POLITICAL_POWER_CAP: Int = 10
 
         /** Of annual GDP: KOR T1 about $1.1B, a third of its monthly treasury growth in auto play. */
