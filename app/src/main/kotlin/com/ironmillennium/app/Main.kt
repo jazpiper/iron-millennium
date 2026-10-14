@@ -3,6 +3,7 @@ package com.ironmillennium.app
 import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.database.model.SaveGameRecord
 import com.ironmillennium.core.database.repository.GameStateRepository
+import com.ironmillennium.core.engine.cast.CastRules
 import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.ui.audio.createDefaultAudioService
@@ -230,7 +231,9 @@ fun renderCurrentScreen(controller: GameSessionController, renderer: AnsiBunkerR
 /** The `cast` view: each member's role, leaning, speech, loyalty/influence and background, then recent chronicle lines. */
 fun castScreen(controller: GameSessionController): String {
     val roster = controller.castRoster()
-    if (roster.members.isEmpty()) return "[-] 등장인물 데이터가 없습니다."
+    if (roster.members.isEmpty()) {
+        return CastRules.loadFailure?.let { "[-] 등장인물 데이터를 읽지 못해 꺼져 있습니다 ($it)." } ?: "[-] 등장인물 데이터가 없습니다."
+    }
     val members = roster.members.joinToString("\n") { m ->
         "  [${m.role}] ${m.name} · ${m.leaning} · 충성도 ${m.loyalty} · 영향력 ${m.influence}\n      ${m.speech} | ${m.background}"
     }

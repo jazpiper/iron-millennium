@@ -73,6 +73,11 @@ data class CastRules(
         @Volatile
         private var loaded = false
 
+        /** Why the last [load] found a cast.json but could not read it (null when it read fine or found none). */
+        @Volatile
+        var loadFailure: String? = null
+            private set
+
         /** Null when the file is missing or broken: the session then runs without a cast, as before N2. */
         val CURRENT: CastRules?
             get() {
@@ -86,13 +91,18 @@ data class CastRules(
         fun resetCache() {
             cached = null
             loaded = false
+            loadFailure = null
         }
 
+        /** Like [LeaderSuccession.load], a malformed file turns the feature off instead of failing every session; see [loadFailure]. */
         fun load(dir: File? = null): CastRules? {
             val overrideDir = GameData.root?.let { File(it, "cast") }
             val searchDirs = listOfNotNull(dir, overrideDir) + SEARCH_PATHS.map(::File) + SEARCH_PATHS.map { File(System.getProperty("user.dir"), it) }
             val file = searchDirs.map { File(it, "cast.json") }.firstOrNull { it.isFile } ?: return null
-            return parse(file.readText(Charsets.UTF_8))
+            val result = runCatching { parse(file.readText(Charsets.UTF_8)) }
+            loadFailure = result.exceptionOrNull()?.let { "${file.path}: ${it.message ?: it::class.simpleName}" }
+                ?: if (result.getOrNull() == null) "${file.path}: 필수 항목 누락" else null
+            return result.getOrNull()
         }
 
         /** Null when a role, a threshold event or a required section is missing; malformed JSON throws. */

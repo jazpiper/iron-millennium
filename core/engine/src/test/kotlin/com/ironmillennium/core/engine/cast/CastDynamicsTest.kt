@@ -1,5 +1,6 @@
 package com.ironmillennium.core.engine.cast
 
+import com.ironmillennium.core.engine.GameData
 import com.ironmillennium.core.engine.model.Leaning
 import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
@@ -12,6 +13,8 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 
 /** NARRATIVE_PLAN N2 §3.1: the seeded draw, loyalty rules, threshold events and government replacements. */
 class CastDynamicsTest {
@@ -180,5 +183,68 @@ class CastDynamicsTest {
         }.filter { it.kind == PlayerSuccessionKind.OPPOSITION_WIN }
         assertTrue(losses.isNotEmpty())
         assertTrue(losses.all { it.next.name == leader && it.next.generation == 1 })
+    }
+
+    @Test
+    fun theChallengerIdeologyIsTheOneAnOppositionWinGovernsWith() {
+        for (nation in listOf(NationId.KOR, NationId.USA, NationId.GBR)) {
+            val rule = LeaderSuccession.RULES.getValue(nation)
+            for (ideology in listOf(rule.ideologyMin, (rule.ideologyMin + rule.ideologyMax) / 2.0, rule.ideologyMax)) {
+                for (seed in seeds) {
+                    val term = LeaderTerm(name = "가상 현직", ideology = ideology, generation = 0, termsServed = 1, nextElectionTurn = 150 + seed.toInt() % 40)
+                    val held = LeaderSuccession.holdPlayerTerm(rule, term, term.nextElectionTurn, seed, democracy = true, opinion = 0.0, powerStruggle = false, meanRelation = 0.0)
+                    if (held.kind != PlayerSuccessionKind.OPPOSITION_WIN) continue
+                    assertEquals(held.next.ideology, LeaderSuccession.challengerIdeology(rule, term, seed), 1e-12, "$nation $ideology $seed")
+                }
+            }
+        }
+        val aligned = CastDynamics.alignOpposition(draw(4L), Leaning.HAWKISH)
+        assertEquals(Leaning.HAWKISH, aligned.member(CastRole.OPPOSITION)!!.leaning)
+        assertEquals(draw(4L).members.filter { it.role != CastRole.OPPOSITION }, aligned.members.filter { it.role != CastRole.OPPOSITION })
+    }
+
+    @Test
+    fun theScienceMinisterIsAFreePoolNameRedrawnWithEachCabinetAndKeptAsPast() {
+        val cast = draw(21L)
+        val science = requireNotNull(cast.science)
+        assertTrue(science in LeaderSuccession.RULES.getValue(NationId.KOR).castNames)
+        assertTrue(cast.members.none { it.name == science })
+        val replaced = CastDynamics.replaceCabinet(cast, 38, 21L, Leaning.DOVISH, emptySet(), rules).cast
+        val next = requireNotNull(replaced.science)
+        assertNotEquals(science, next)
+        assertTrue(replaced.members.none { it.name == next })
+        assertTrue(science in replaced.pastNames && cast.ministers.all { it.name in replaced.pastNames })
+        assertTrue(replaced.everNamed.containsAll(cast.everNamed), "nobody once on stage drops out of the allowed names")
+        assertEquals(cast, CastDynamics.withScience(cast, 21L, emptySet()))
+        assertEquals(science, CastDynamics.withScience(cast.copy(science = null), 21L, emptySet()).science)
+    }
+
+    @Test
+    fun aSavedCastWithoutPoolDataKeepsItsMembersInsteadOfFailing() {
+        val cast = draw(11L).let { c -> c.copy(members = c.members.map { if (it.role == CastRole.DEFENSE) it.copy(loyalty = 1.0, loyaltyAnchor = 1.0) else it }) }
+        val noPool = LeaderSuccession.RULES.mapValues { (_, rule) -> rule.copy(castNames = emptyList()) }
+        var current = cast
+        for (turn in 2..200) current = CastDynamics.applyTurn(current, CastTurnInput(turn), 11L, rules, noPool).cast
+        assertEquals(cast.member(CastRole.DEFENSE)!!.id, current.member(CastRole.DEFENSE)!!.id, "no successor to draw: the minister stays")
+        assertEquals(CastTurnResult(cast, emptyList()), CastDynamics.replaceCabinet(cast, 38, 11L, Leaning.DOVISH, emptySet(), rules, emptyMap()))
+        assertEquals(CastTurnResult(cast, emptyList()), CastDynamics.oppositionTookPower(cast, 158, 11L, Leaning.DOVISH, emptySet(), rules, noPool))
+    }
+
+    @Test
+    fun aMalformedCastFileTurnsTheCastOffWithAFailureInsteadOfThrowing(@TempDir dir: File) {
+        File(dir, "cast").mkdirs()
+        File(dir, "cast/cast.json").writeText("{ \"roles\": [", Charsets.UTF_8)
+        try {
+            assertNull(CastRules.load(File(dir, "cast")))
+            assertNotNull(CastRules.loadFailure)
+            GameData.root = dir
+            assertNull(CastRules.CURRENT)
+            assertNull(CastRules.CURRENT, "loaded once: later reads stay null without re-reading")
+            assertNull(CastDynamics.draw(NationId.KOR, 1L))
+        } finally {
+            GameData.root = null
+        }
+        assertNotNull(CastRules.CURRENT)
+        assertNull(CastRules.loadFailure)
     }
 }

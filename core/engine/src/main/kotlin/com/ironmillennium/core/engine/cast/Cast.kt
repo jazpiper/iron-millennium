@@ -76,9 +76,16 @@ data class Cast(
     val members: List<CastMember>,
     val former: List<FormerMember>,
     val nextId: Int,
-    val drawn: Int
+    val drawn: Int,
+    /** The SCIENCE_TECH minister: a pool name only (no loyalty, no events), redrawn with each new cabinet. */
+    val science: String? = null,
+    /** Every name that left the cast or the science ministry this session; unlike [former] never trimmed. */
+    val pastNames: Set<String> = emptySet()
 ) {
     fun member(role: CastRole): CastMember? = members.firstOrNull { it.role == role }
 
     val ministers: List<CastMember> get() = members.filter { it.role.isMinister }
+
+    /** Every pool name this session has put on stage: current members, the science minister and [pastNames]. */
+    val everNamed: Set<String> get() = members.map { it.name }.toSet() + listOfNotNull(science) + pastNames
 }

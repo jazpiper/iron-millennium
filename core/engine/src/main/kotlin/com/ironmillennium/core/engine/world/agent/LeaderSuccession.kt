@@ -202,10 +202,7 @@ object LeaderSuccession {
         meanRelation: Double,
         oppositionLeader: String? = null
     ): PlayerSuccession {
-        val rng = DeterministicRng.fromSeed(gameSeed, SALT_LEADER, turn.toLong(), rule.nation.ordinal.toLong())
-        val nextElection = nextElectionTurn(rule, turn, rng)
-        val roll = rng.nextDouble()
-        val swing = rng.nextDouble()
+        val (nextElection, roll, swing) = termEndDraws(rule, turn, gameSeed)
         val drift = rule.ideologyDrift
         val eligible = rule.maxTerms == 0 || term.termsServed < rule.maxTerms
         val stays = term.copy(termsServed = term.termsServed + 1, nextElectionTurn = nextElection)
@@ -351,6 +348,21 @@ object LeaderSuccession {
         termsServed = 1,
         nextElectionTurn = nextElection
     )
+
+    /**
+     * The ideology an opposition win at [term]'s next election would govern with: the same seeded draws as
+     * [holdPlayerTerm] at that turn, so the cast's opposition leader can carry the matching leaning beforehand.
+     */
+    fun challengerIdeology(rule: SuccessionRule, term: LeaderTerm, gameSeed: Long): Double =
+        clamp(rule, opposingIdeology(rule, term, termEndDraws(rule, term.nextElectionTurn, gameSeed).third))
+
+    /** The player's term-end draws at [turn] in their fixed order: next election turn, election roll, ideology swing. */
+    private fun termEndDraws(rule: SuccessionRule, turn: Int, gameSeed: Long): Triple<Int, Double, Double> {
+        val rng = DeterministicRng.fromSeed(gameSeed, SALT_LEADER, turn.toLong(), rule.nation.ordinal.toLong())
+        val nextElection = nextElectionTurn(rule, turn, rng)
+        val roll = rng.nextDouble()
+        return Triple(nextElection, roll, rng.nextDouble())
+    }
 
     /** An opposition win moves the leaning 0.5-1.0 × drift toward the other side of the nation's range. */
     private fun opposingIdeology(rule: SuccessionRule, term: LeaderTerm, swing: Double): Double {

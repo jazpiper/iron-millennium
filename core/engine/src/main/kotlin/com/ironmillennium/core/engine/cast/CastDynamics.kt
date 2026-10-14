@@ -38,6 +38,7 @@ object CastDynamics {
     private const val STREAM_NAMES = 1L
     private const val STREAM_MEMBER = 2L
     private const val STREAM_TURN = 3L
+    private const val STREAM_SCIENCE = 4L
 
     /** The session-start cast of [nation] from [gameSeed] alone; null without rules or with a pool too small for six members. */
     fun draw(
@@ -51,7 +52,7 @@ object CastDynamics {
         if (pool.size < CastRole.entries.size - 1) return null
         var cast = Cast(nation, emptyList(), emptyList(), nextId = 0, drawn = 0)
         for (role in CastRole.entries.filter { it != CastRole.RIVAL }) {
-            cast = add(cast, newMember(cast, role, turn = 1, gameSeed, rules, pools, bias = null, reserved = emptySet()))
+            cast = add(cast, requireNotNull(newMember(cast, role, turn = 1, gameSeed, rules, pools, bias = null, reserved = emptySet())))
         }
         val rival = rules.rivals[nation]
         val rivalName = rival?.let { pools[it]?.castNames }?.takeIf { it.isNotEmpty() }?.let { permutation(it, gameSeed, rival)[0] }
@@ -59,8 +60,12 @@ object CastDynamics {
             val member = attributes(cast.nextId, CastRole.RIVAL, rivalName, rival, turn = 1, gameSeed, rules, bias = null)
             cast = cast.copy(members = cast.members + member, nextId = cast.nextId + 1)
         }
-        return cast
+        return redrawScience(cast, gameSeed, pools, emptySet())
     }
+
+    /** The opposition leader carries the leaning they would govern with ([LeaderSuccession.challengerIdeology]). */
+    fun alignOpposition(cast: Cast, leaning: Leaning): Cast =
+        cast.copy(members = cast.members.map { if (it.role == CastRole.OPPOSITION) it.copy(leaning = leaning) else it })
 
     /** Applies the turn's decisions to loyalty and influence, then rolls the ministers' threshold events. */
     fun applyTurn(cast: Cast, input: CastTurnInput, gameSeed: Long, rules: CastRules, pools: Map<NationId, SuccessionRule> = LeaderSuccession.RULES): CastTurnResult {
@@ -81,7 +86,9 @@ object CastDynamics {
             current = if (returnee != null) {
                 vacated.copy(members = vacated.members + returnee, former = vacated.former.filter { it.member.id != returnee.id })
             } else {
-                add(vacated, newMember(vacated, minister.role, input.turn, gameSeed, rules, pools, input.governmentLeaning, input.reserved))
+                // No pool to draw a successor from (data missing for the saved nation): the minister stays.
+                val drawn = newMember(vacated, minister.role, input.turn, gameSeed, rules, pools, input.governmentLeaning, input.reserved) ?: continue
+                keepScienceApart(add(vacated, drawn), gameSeed, pools, input.reserved)
             }
             val successor = current.member(minister.role)
             events += CastEvent(kind, input.turn, minister, successor, rules.events.getValue(kind).modifiers)
@@ -100,15 +107,17 @@ object CastDynamics {
         rules: CastRules,
         pools: Map<NationId, SuccessionRule> = LeaderSuccession.RULES
     ): CastTurnResult {
+        // Without a pool for the nation (missing data in a saved session) the cabinet stays as it is.
+        if (pools[cast.nation]?.castNames.isNullOrEmpty()) return CastTurnResult(cast, emptyList())
         var current = cast
         val events = mutableListOf<CastEvent>()
         for (old in cast.ministers.sortedBy { it.role.ordinal }) {
             current = retire(current, old, turn, CastEventKind.CABINET_CHANGE, rules)
-            val drawn = newMember(current, old.role, turn, gameSeed, rules, pools, governmentLeaning, reserved)
+            val drawn = requireNotNull(newMember(current, old.role, turn, gameSeed, rules, pools, governmentLeaning, reserved))
             current = add(current, drawn)
             events += CastEvent(CastEventKind.CABINET_CHANGE, turn, old, drawn.member)
         }
-        return CastTurnResult(current, events)
+        return CastTurnResult(redrawScience(current, gameSeed, pools, reserved), events)
     }
 
     /** The opposition leader won power (P3): they leave the cast and a new opposition leader, opposed to [governmentLeaning], is drawn. */
@@ -128,8 +137,11 @@ object CastDynamics {
             Leaning.DOVISH -> Leaning.HAWKISH
             Leaning.CENTRIST -> null
         }
+        // No pool for a successor (missing data in a saved session): keep the cast as it is.
         val drawn = newMember(vacated, CastRole.OPPOSITION, turn, gameSeed, rules, pools, opposed, reserved + leader.name)
-        return CastTurnResult(add(vacated, drawn), listOf(CastEvent(CastEventKind.TOOK_POWER, turn, leader, drawn.member)))
+            ?: return CastTurnResult(cast, emptyList())
+        val seated = keepScienceApart(add(vacated, drawn), gameSeed, pools, reserved)
+        return CastTurnResult(seated, listOf(CastEvent(CastEventKind.TOOK_POWER, turn, leader, drawn.member)))
     }
 
     /** Every name the validator treats as the fictional pool: both halves of each cast pool name. */
@@ -201,15 +213,16 @@ object CastDynamics {
     private fun retire(cast: Cast, member: CastMember, turn: Int, reason: CastEventKind, rules: CastRules): Cast =
         cast.copy(
             members = cast.members.filter { it.id != member.id },
-            former = (cast.former + FormerMember(member, turn, reason)).takeLast(rules.thresholds.formerKept)
+            former = (cast.former + FormerMember(member, turn, reason)).takeLast(rules.thresholds.formerKept),
+            pastNames = cast.pastNames + member.name
         )
 
     private fun add(cast: Cast, drawn: Drawn): Cast =
         cast.copy(members = cast.members + drawn.member, nextId = cast.nextId + 1, drawn = drawn.cursor)
 
     /**
-     * The next name of the player pool's seeded permutation from [Cast.drawn] that no current or kept-former member and
-     * no [reserved] name holds (the cursor wraps), with the slot's attributes; [bias] adds weight to that leaning.
+     * The next name of the pool's seeded permutation from [Cast.drawn] not held by a member, a kept former one or [reserved]
+     * (not the science minister: see [keepScienceApart]), with the slot's attributes biased to [bias]; null without a pool.
      */
     private fun newMember(
         cast: Cast,
@@ -220,13 +233,34 @@ object CastDynamics {
         pools: Map<NationId, SuccessionRule>,
         bias: Leaning?,
         reserved: Set<String>
-    ): Drawn {
-        val order = permutation(pools.getValue(cast.nation).castNames, gameSeed, cast.nation)
+    ): Drawn? {
+        val names = pools[cast.nation]?.castNames?.takeIf { it.isNotEmpty() } ?: return null
+        val order = permutation(names, gameSeed, cast.nation)
         val taken = cast.members.map { it.name }.toSet() + cast.former.map { it.member.name } + reserved
         val skip = order.indices.firstOrNull { order[(cast.drawn + it) % order.size] !in taken } ?: 0
         val member = attributes(cast.nextId, role, order[(cast.drawn + skip) % order.size], cast.nation, turn, gameSeed, rules, bias)
         return Drawn(member, cast.drawn + skip + 1)
     }
+
+    /** A new science minister: the next free name after the current one in a separate seeded order (the old name is kept as past). */
+    private fun redrawScience(cast: Cast, gameSeed: Long, pools: Map<NationId, SuccessionRule>, reserved: Set<String>): Cast {
+        val names = pools[cast.nation]?.castNames?.takeIf { it.isNotEmpty() } ?: return cast
+        val order = permutation(names, gameSeed, cast.nation, STREAM_SCIENCE)
+        val taken = cast.members.map { it.name }.toSet() + cast.former.map { it.member.name } + reserved + listOfNotNull(cast.science)
+        val start = cast.science?.let { order.indexOf(it) + 1 } ?: 0
+        val candidates = order.indices.map { order[(start + it) % order.size] }.filter { it !in taken }
+        // Prefer someone new to the stage; a long session that used every name reuses a past one.
+        val next = candidates.firstOrNull { it !in cast.pastNames } ?: candidates.firstOrNull() ?: return cast
+        return cast.copy(science = next, pastNames = cast.pastNames + listOfNotNull(cast.science))
+    }
+
+    /** A cast saved before the science slot existed gets its science minister (the members are left alone). */
+    fun withScience(cast: Cast, gameSeed: Long, reserved: Set<String>, pools: Map<NationId, SuccessionRule> = LeaderSuccession.RULES): Cast =
+        if (cast.science != null) cast else redrawScience(cast, gameSeed, pools, reserved)
+
+    /** A member drawn onto the science minister's name takes it; the ministry gets a new minister. */
+    private fun keepScienceApart(cast: Cast, gameSeed: Long, pools: Map<NationId, SuccessionRule>, reserved: Set<String>): Cast =
+        if (cast.science != null && cast.members.any { it.name == cast.science }) redrawScience(cast, gameSeed, pools, reserved) else cast
 
     /** A freshly drawn member and the pool cursor after it. */
     private data class Drawn(val member: CastMember, val cursor: Int)
@@ -244,8 +278,8 @@ object CastDynamics {
         return CastMember(id, role, name, nation, leaning, speech, career, loyalty, influence, loyalty, influence, turn)
     }
 
-    private fun permutation(names: List<String>, gameSeed: Long, nation: NationId): List<String> {
-        val rng = DeterministicRng.fromSeed(gameSeed, CAST_STREAM_KEY, STREAM_NAMES, nation.ordinal.toLong())
+    private fun permutation(names: List<String>, gameSeed: Long, nation: NationId, stream: Long = STREAM_NAMES): List<String> {
+        val rng = DeterministicRng.fromSeed(gameSeed, CAST_STREAM_KEY, stream, nation.ordinal.toLong())
         val order = names.toMutableList()
         for (i in order.lastIndex downTo 1) {
             val j = rng.nextInt(i + 1)
