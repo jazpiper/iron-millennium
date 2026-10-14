@@ -338,6 +338,7 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
             NarrativeKind.PRESS -> AiContentKind.PRESS
             NarrativeKind.LETTER -> AiContentKind.LETTER
             NarrativeKind.CHRONICLE -> AiContentKind.CHRONICLE
+            NarrativeKind.CAST -> AiContentKind.CAST
         }
 
         /**

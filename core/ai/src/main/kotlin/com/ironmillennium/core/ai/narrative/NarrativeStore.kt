@@ -26,7 +26,19 @@ class NarrativePolicy(retention: Map<NarrativeKind, Retention>, val maxBytes: In
 
     companion object {
         const val MAX_BYTES: Int = 96 * 1024
-        val DEFAULT = NarrativePolicy(NarrativeKind.entries.associateWith { Retention() })
+        /** Chronicle lines kept (A2 record cap: the newest lines in full, older ones dropped); the session keeps as many records. */
+        const val CHRONICLE_MAX_ENTRIES: Int = 48
+        /** Backgrounds of current and recently departed cast members; the session prunes the rest with [NarrativeStore.retain]. */
+        const val CAST_MAX_ENTRIES: Int = 32
+        val DEFAULT = NarrativePolicy(
+            NarrativeKind.entries.associateWith { kind ->
+                when (kind) {
+                    NarrativeKind.CHRONICLE -> Retention(keepMonths = null, maxEntries = CHRONICLE_MAX_ENTRIES)
+                    NarrativeKind.CAST -> Retention(keepMonths = null, maxEntries = CAST_MAX_ENTRIES)
+                    else -> Retention()
+                }
+            }
+        )
     }
 }
 
@@ -79,6 +91,12 @@ class NarrativeStore private constructor(
             }
         }
         return if (list === entries) this else NarrativeStore(evict(list), misses, policy)
+    }
+
+    /** Drops the [kind] entries whose key is not in [keys]; other kinds are untouched. Unchanged → this. */
+    fun retain(kind: NarrativeKind, keys: Set<String>): NarrativeStore {
+        val kept = entries.filter { it.kind != kind || it.key in keys }
+        return if (kept.size == entries.size) this else NarrativeStore(kept, misses, policy)
     }
 
     private fun evict(list: List<NarrativeEntry>): List<NarrativeEntry> {

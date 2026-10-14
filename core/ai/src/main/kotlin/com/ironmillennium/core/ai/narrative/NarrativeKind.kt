@@ -8,7 +8,9 @@ enum class NarrativeKind {
     ADVISOR,
     PRESS,
     LETTER,
-    CHRONICLE;
+    CHRONICLE,
+    /** A cast member's one-line background (N2), written once when the member joins. */
+    CAST;
 
     /** SPECULATIVE-lane priority: higher starts first, so the briefing outranks every other kind. */
     val schedulerPriority: Int get() = entries.size - ordinal
@@ -28,3 +30,7 @@ data class NarrativeEntry(
 /** Sampling seed for real engines: same game, turn and kind → same seed. No cross-device promise. */
 fun narrativeSeed(gameSeed: Long, turn: Int, kind: NarrativeKind): Long =
     PreGenKey.fnv1a64(gameSeed.toString(), turn.toString(), kind.name)
+
+/** [narrativeSeed] for one of several texts of the same (turn, kind), told apart by [key]. */
+fun narrativeSeed(gameSeed: Long, turn: Int, kind: NarrativeKind, key: String): Long =
+    PreGenKey.fnv1a64(gameSeed.toString(), turn.toString(), kind.name, key)

@@ -19,6 +19,7 @@ import com.ironmillennium.core.ai.narrative.GenerationBudget
 import com.ironmillennium.core.ai.narrative.GenerationRequest
 import com.ironmillennium.core.ai.narrative.NarrativeGenerator
 import com.ironmillennium.core.ai.narrative.NarrativeKind
+import com.ironmillennium.core.ai.narrative.NarrativePrompts
 import com.ironmillennium.core.ai.narrative.NarrativeValidator
 import com.ironmillennium.core.ai.narrative.ThermalLevel
 import com.ironmillennium.core.ai.parser.CommandParseOutcome
@@ -97,7 +98,7 @@ class AiGameMaster private constructor(
         scheduler, fallbackProvider, SamplingProfiles.turnReport(), lanePriority = NarrativeKind.BRIEFING.schedulerPriority
     )
 
-    /** Free-text narrative kinds below the briefing; no session caller until N2. */
+    /** Free-text narrative kinds below the briefing (N2: chronicle lines and cast backgrounds). */
     val narrative = NarrativeGenerator(scheduler)
 
     @Volatile
@@ -145,6 +146,14 @@ class AiGameMaster private constructor(
     @Volatile
     var deniedNames: Set<String> = emptySet()
 
+    /** The fictional cast name pool (N2); pool names outside [castNames] are rejected ([MissReason.OFF_CAST_NAME]). */
+    @Volatile
+    var castNamePool: Set<String> = emptySet()
+
+    /** Name forms model text may use from [castNamePool]: the current cast and the ruling leaders. */
+    @Volatile
+    var castNames: Set<String> = emptySet()
+
     fun adaptPersona(metrics: PersonaMetrics): AiPersona {
         val selected = PersonaOrchestrator.selectPersona(metrics)
         activePersona = selected
@@ -190,7 +199,7 @@ class AiGameMaster private constructor(
     fun briefing(turn: Int, candidate: Candidate): Briefing {
         val briefing = preGenQueue.acquire(turn, candidate)
         if (briefing !is Briefing.Generated) return briefing
-        val violation = NarrativeValidator.check(briefing.report, deniedNames) ?: return briefing
+        val violation = NarrativeValidator.check(briefing.report, deniedNames, castNamePool, castNames) ?: return briefing
         val reason = when (violation.rule) {
             NarrativeValidator.Rule.DENIED_NAME -> MissReason.DENIED_NAME
             NarrativeValidator.Rule.STATE_NUMBER -> MissReason.STATE_NUMBER
@@ -198,6 +207,10 @@ class AiGameMaster private constructor(
         }
         return Briefing.Fallback(fallbackProvider(turn, candidate.choiceId), reason)
     }
+
+    /** A one-line narration ([NarrativePrompts.line]) that passes every [NarrativeValidator] rule, else null. */
+    fun validLine(text: String, maxChars: Int): String? =
+        NarrativePrompts.line(text, maxChars)?.takeIf { NarrativeValidator.check(listOf(it), deniedNames, castNamePool, castNames) == null }
 
     /**
      * Deterministic filter first; undecided commands go to the model on the FOREGROUND lane ([NarrationModel.NONE]:
