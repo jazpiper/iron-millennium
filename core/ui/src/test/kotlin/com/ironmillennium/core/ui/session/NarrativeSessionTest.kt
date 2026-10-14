@@ -3,6 +3,7 @@ package com.ironmillennium.core.ui.session
 import com.ironmillennium.core.ai.catalog.NarrationModel
 import com.ironmillennium.core.ai.engine.MockLlmEngine
 import com.ironmillennium.core.ai.narrative.NarrativeKind
+import com.ironmillennium.core.ai.narrative.NarrativeSource
 import com.ironmillennium.core.ai.narrative.NarrativeValidator
 import com.ironmillennium.core.ai.narrative.ThermalLevel
 import com.ironmillennium.core.ai.service.AiGameMaster
@@ -159,7 +160,9 @@ class NarrativeSessionTest {
 
         assertEquals(0, engine.callCount.get())
         assertTrue(shown.none { it.second })
-        assertTrue(controller.narrative.isEmpty, "narration off records no budget misses")
+        // N2 chronicle lines are stored as templates; narration off still counts no budget misses and stores no AI text.
+        assertTrue(controller.narrative.misses.isEmpty(), "narration off records no budget misses")
+        assertTrue(controller.narrative.entries.none { it.source == NarrativeSource.AI })
     }
 
     @Test

@@ -12,6 +12,10 @@ import com.ironmillennium.core.database.model.TurnHistoryRecord
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.cast.Cast
+import com.ironmillennium.core.engine.cast.CastDynamics
+import com.ironmillennium.core.engine.cast.CastRole
+import com.ironmillennium.core.engine.cast.CastTurnInput
 import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.model.Leaning
@@ -35,6 +39,7 @@ import com.ironmillennium.core.engine.world.WorldAiEngine
 import com.ironmillennium.core.engine.world.WorldPhaseResult
 import com.ironmillennium.core.engine.world.agent.LeaderSuccession
 import com.ironmillennium.core.engine.world.agent.PlayerSuccession
+import com.ironmillennium.core.engine.world.agent.PlayerSuccessionKind
 import com.ironmillennium.core.engine.world.diplomacy.DiplomaticActionCatalog
 import com.ironmillennium.core.engine.world.state.WorldState
 import com.ironmillennium.core.ui.audio.AudioEngineService
@@ -72,6 +77,12 @@ class GameSessionController(
         /** Official score freeze point; the session phase decides whether turns continue past it. */
         const val CAMPAIGN_TURNS = TurnClock.CAMPAIGN_TURNS
         const val ENGINE_MODE = "SLM_FAST"
+
+        /** Turns before a term end that count as an election year for the [CAST] block. */
+        private const val ELECTION_YEAR_TURNS = 12
+
+        /** Every fictional cast pool name form (N2), for the validator's off-cast rule. */
+        private val CAST_NAME_POOL: Set<String> by lazy { CastDynamics.poolNameForms() }
 
         /** Turn reached after a commit → read-only act checkpoint slot. */
         val ACT_CHECKPOINTS: Map<Int, Int> = mapOf(37 to 11, 73 to 12, 105 to 13)
@@ -146,6 +157,7 @@ class GameSessionController(
     private val directives = CommandDirector(aiGameMaster, projects)
     private val audio = SessionAudioDirector(audioService)
     private val saves = SaveSlotService(gameStateRepository)
+    private val castCoordinator = CastCoordinator()
 
     val activeProjects: List<NationalProjectState> get() = projects.activeProjects
     val completedProjectIds: Set<String> get() = projects.completedProjectIds
@@ -232,6 +244,7 @@ class GameSessionController(
             ?: nationSummary?.leader
             ?: "김대중"
         identity = NationIdentity.of(iso, resolvedNationName, nationDef)
+        castCoordinator.start(turnEngine.playerNation, gameSeed)
 
         activePolicy = DefaultPolicy.forEngine(newEngine)
         importsFollowDemand = true
@@ -251,7 +264,7 @@ class GameSessionController(
         audio.resetDefcon(calculateDefcon())
 
         _crisisState.value = null
-        _commandState.value = CommandConsolePresenter.present(newEngine.state, activePolicy, ministers = identity.ministers)
+        _commandState.value = CommandConsolePresenter.present(newEngine.state, activePolicy, ministers = ministers())
         _sessionState.value = SessionState(
             activeView = WarRoomScreenView.BRIEFING,
             currentTurn = newEngine.state.turn,
@@ -265,6 +278,7 @@ class GameSessionController(
 
         audio.startAmbient()
         prepareTurn()
+        requestNarration()
     }
 
     /** Shuts down the AI worker and releases the audio service. Idempotent. */
@@ -281,6 +295,12 @@ class GameSessionController(
         if (_sessionState.value.phase != SessionPhase.CAMPAIGN_COMPLETE) return false
         // Successors (the player's included) take office before the T121 briefing, so no 2009 leader passes the deny-list.
         turnEngine.worldState = WorldAiEngine.installSuccessors(worldState, turnEngine.playerNation, gameSeed)
+        // The handover is a government change: its record and new cabinet belong to the completed campaign (shown at T121).
+        worldState.leaderTerms[turnEngine.playerNation]?.let { term ->
+            val leader = term.name.substringBefore(" (")
+            castCoordinator.record(CAMPAIGN_TURNS, ChronicleType.GOVERNMENT, "정부 인계: $leader 집권", "정부 인계 $leader")
+            castCoordinator.replaceCabinet(CAMPAIGN_TURNS, gameSeed, Leaning.of(governmentIdeology), worldState.leaders.values.toSet())
+        }
         _sessionState.value = _sessionState.value.copy(
             phase = SessionPhase.EXTENDED,
             activeView = WarRoomScreenView.BRIEFING,
@@ -341,6 +361,7 @@ class GameSessionController(
         }
         crisisTurn = turn
         briefings.syncEra(_sessionState.value, worldState)
+        briefings.syncCastNames(CAST_NAME_POOL, castCoordinator.castNameForms() + worldState.leaders.values.flatMap(CastDynamics::nameForms))
         val persona = briefings.adaptPersona(engine, defcon, event, crashProgramActive, governmentIdeology)
 
         audio.turnPrepared(event, defcon)
@@ -365,8 +386,88 @@ class GameSessionController(
         val choice = event?.let { ev ->
             ev.choices.firstOrNull { it.choiceId == resolvedChoiceId } ?: CrisisDirector.likelyChoice(ev, state)
         }
-        briefings.speculate(turn, event, choice, engine, _sessionState.value, worldState, lastWorldPhase, gameSeed)
+        val electionSoon = _sessionState.value.phase == SessionPhase.EXTENDED && government == Government.DEMOCRACY &&
+            worldState.leaderTerms[turnEngine.playerNation]?.let { it.nextElectionTurn - turn in 0..ELECTION_YEAR_TURNS } == true
+        val castLines = castCoordinator.promptCast(event?.category, electionSoon, state.isAtWar)
+        val memory = castCoordinator.promptMemory(turn, event?.category, castCoordinator.promptRoles(event?.category, electionSoon, state.isAtWar))
+        briefings.speculate(turn, event, choice, engine, _sessionState.value, worldState, lastWorldPhase, gameSeed, castLines, memory)
         resolvedChoiceId?.let(briefings::choiceResolved)
+    }
+
+    /** Queues this turn's unwritten chronicle lines and cast backgrounds (settled at the end of the turn). */
+    private fun requestNarration() =
+        briefings.requestNarration(engine.state.turn, castCoordinator.narrationItems(_sessionState.value.playerNationName), gameSeed)
+
+    /** The cabinet with the cast's ministers in it. */
+    private fun ministers(): Map<String, MinisterProfileState> = castCoordinator.ministers(identity.ministers)
+
+    /** The cast and recent chronicle lines for the CLI `cast` view (stored text, else templates). */
+    fun castRoster(): CastRosterState =
+        castCoordinator.roster(_sessionState.value.playerNationName) { kind, key -> briefings.stored(kind, key)?.text }
+
+    /** The session's cast, read by tests and the harness. */
+    val cast: Cast? get() = castCoordinator.cast
+
+    /** Structured chronicle records (newest last). */
+    val chronicle: List<ChronicleRecord> get() = castCoordinator.records
+
+    /** Test hook: replaces the live cast (scripted loyalty scenarios). */
+    internal fun replaceCastForTest(cast: Cast) = castCoordinator.restore(cast, castCoordinator.records, cast.nation, gameSeed)
+
+    /**
+     * End-of-turn cast and chronicle step (NARRATIVE_PLAN N2): settles the narration requested last window, records the
+     * turn's facts, replaces the cabinet on a government change, rolls the cast rules and applies their small effects.
+     */
+    private fun advanceCast(completedTurn: Int, resolved: CrisisModalState?, warBefore: WarTarget?, succession: PlayerSuccession?, opinionBefore: Double) {
+        val nationName = _sessionState.value.playerNationName
+        briefings.settleNarration(castCoordinator.narrationItems(nationName))
+        val reserved = worldState.leaders.values.toSet()
+        val choice = resolved?.choices?.firstOrNull { it.choiceId == resolved.selectedChoiceId }
+        if (resolved != null && choice != null) {
+            castCoordinator.record(
+                completedTurn, ChronicleType.CRISIS, "${resolved.title} 위기에서 '${choice.label}' 결정",
+                "${resolved.title.take(8)}·${choice.label.take(4)}", category = resolved.category,
+                importance = if (resolved.isBlackSwan) ChronicleType.CRISIS.importance + 1 else ChronicleType.CRISIS.importance
+            )
+        }
+        val war = activeWarTarget
+        if (warBefore == null && war != null) castCoordinator.record(completedTurn, ChronicleType.WAR_START, "${enemyName(war)}과(와)의 전쟁 발발", "${enemyName(war)} 개전")
+        if (warBefore != null && war == null) castCoordinator.record(completedTurn, ChronicleType.WAR_END, "${enemyName(warBefore)}과(와)의 전쟁 종결", "${enemyName(warBefore)} 휴전")
+        succession?.let { s ->
+            val body = PlayerSuccessionNotice.chronicle(s)
+            castCoordinator.record(completedTurn, ChronicleType.ELECTION, body, body.take(10), roles = setOf(CastRole.OPPOSITION))
+            if (s.next.name != s.previous.name) {
+                val leaning = Leaning.of(s.next.ideology)
+                if (s.kind == PlayerSuccessionKind.OPPOSITION_WIN && s.next.name == castCoordinator.oppositionLeaderName) {
+                    castCoordinator.oppositionTookPower(completedTurn, gameSeed, leaning, reserved)
+                }
+                castCoordinator.replaceCabinet(completedTurn, gameSeed, leaning, reserved)
+            }
+        }
+        // The campaign's historical successor was seated for the next turn; record no real names.
+        if (LeaderSuccession.scheduledChange(turnEngine.playerNation, engine.state.turn) != null) {
+            castCoordinator.record(completedTurn, ChronicleType.GOVERNMENT, "역사 일정에 따른 정권 교체", "정권 교체")
+            castCoordinator.replaceCabinet(completedTurn, gameSeed, Leaning.of(governmentIdeology), reserved)
+        }
+        val rival = castCoordinator.cast?.member(CastRole.RIVAL)?.nation
+        val events = castCoordinator.applyTurn(
+            CastTurnInput(
+                turn = completedTurn,
+                choice = choice?.let { CrisisDirector.choiceLeaning(it.rawModifiers) },
+                crisisCategory = resolved?.category,
+                crisisTitle = resolved?.title,
+                warStarted = warBefore == null && war != null,
+                warEnded = warBefore != null && war == null,
+                opinionDelta = engine.state.publicOpinion - opinionBefore,
+                opposition = engine.state.opposition,
+                rivalRelation = rival?.let { worldState.getRelation(turnEngine.playerNation, it) } ?: 0.0,
+                governmentLeaning = Leaning.of(governmentIdeology),
+                reserved = reserved
+            ),
+            gameSeed
+        )
+        events.forEach { crisis.applyStateModifiers(it.modifiers, engine.state) }
+        briefings.retainCast(castCoordinator.backgroundKeys())
     }
 
     /** A crisis id of a saved turn: repository events, or the code-built regime crisis (only ever restored resolved). */
@@ -400,7 +501,8 @@ class GameSessionController(
             val label = modal.choices.firstOrNull { it.choiceId == modal.selectedChoiceId }?.label ?: modal.selectedChoiceId
             "- 직전 위기 결단: $label 조치 채택 및 현장 집행 착수."
         }
-        return listOfNotNull(scheduledNotice, amendmentStart, leaderNotice, termEnd, warNotice, lastCmd, lastChoice).joinToString("\n").ifBlank { null }
+        val castNotices = castCoordinator.notices(turn).joinToString("\n").ifBlank { null }
+        return listOfNotNull(scheduledNotice, amendmentStart, leaderNotice, termEnd, warNotice, castNotices, lastCmd, lastChoice).joinToString("\n").ifBlank { null }
     }
 
     /** T121 world-news lines for the "continue" handover of every major (the player's first), as the old T122 digest showed. */
@@ -497,6 +599,15 @@ class GameSessionController(
         val leader = worldState.leaders[nation] ?: _sessionState.value.playerLeaderName
         val change = GovernmentChange(engine.state.turn, previous, newGovernment, cause, leader)
         reignRecords = reignRecords.copy(governmentChanges = reignRecords.governmentChanges + change)
+        // Martial law and amendments keep the cabinet; a seized government appoints its own.
+        val leaderName = leader.substringBefore(" (")
+        val body = when (cause) {
+            GovernmentChangeCause.AMENDMENT -> "개헌 발효: ${previous.labelKo} → ${newGovernment.labelKo}"
+            GovernmentChangeCause.MARTIAL_LAW -> "계엄 선포로 ${previous.labelKo} 체제 유지"
+            else -> "체제 전환(${cause.labelKo}): ${previous.labelKo} → ${newGovernment.labelKo}, 지도자 $leaderName"
+        }
+        castCoordinator.record(engine.state.turn, ChronicleType.REGIME, body, cause.labelKo)
+        if (cause.newLeader) castCoordinator.replaceCabinet(engine.state.turn, gameSeed, Leaning.of(governmentIdeology), worldState.leaders.values.toSet())
         _sessionState.value = _sessionState.value.copy(playerLeaderName = leader)
         publishAll()
         return change
@@ -572,6 +683,9 @@ class GameSessionController(
         check(!regimeCrisisPending) { "체제 전환 위기를 결단하기 전에는 턴을 진행할 수 없습니다." }
         val completedTurn = engine.state.turn
         val wasRegimeCollapsed = engine.state.stability <= 0.0
+        val resolvedCrisis = _crisisState.value?.takeIf { it.isResolved && it.eventId != RegimeTransition.EVENT_ID }
+        val opinionBefore = engine.state.publicOpinion
+        val warBefore = activeWarTarget
 
         val rollback = saves.capture(snapshot())
         val result = try {
@@ -601,6 +715,7 @@ class GameSessionController(
         // POLITICS_PLAN §3.3: the first two extended collapses raise the regime-transition crisis; the third ends the reign.
         if (collapsed && extended && reignRecords.regimeCrises < RegimeTransition.MAX_CRISES) regimeCrisisPending = true
         val session = _sessionState.value.let { it.copy(playerLeaderName = seatPlayerLeader() ?: it.playerLeaderName) }
+        advanceCast(completedTurn, resolvedCrisis, warBefore, result.playerSuccession, opinionBefore)
         val phase = when {
             collapsed && !regimeCrisisPending -> SessionPhase.ENDED
             session.phase == SessionPhase.CAMPAIGN && completedTurn >= CAMPAIGN_TURNS -> SessionPhase.CAMPAIGN_COMPLETE
@@ -619,8 +734,9 @@ class GameSessionController(
             session.copy(turnsCompleted = turnsCompleted)
         }
 
-        // 4. Commit autosave + history (single transaction)
+        // 4. Commit autosave + history (single transaction); the narration queued here is settled at the next turn's end
         commitCompletedTurn(completedTurn)
+        requestNarration()
         if (halted) {
             audio.stopAll()
             return snapshot
@@ -654,6 +770,7 @@ class GameSessionController(
         if (budgetFollowsTarget && _sessionState.value.phase == SessionPhase.EXTENDED) {
             activePolicy = DefaultPolicy.withFiscalTarget(activePolicy, state)
         }
+        turnEngine.playerOppositionLeader = castCoordinator.oppositionLeaderName
         val result = turnEngine.step(activePolicy, pendingOrders, activeWarTarget)
         pendingOrders = PlayerOrders()
         lastWorldPhase = result.worldPhaseResult
@@ -919,6 +1036,7 @@ class GameSessionController(
         warNotice = extras?.warNotice
         leaderNotice = extras?.leaderNotice
         restoreSimulation(loaded, restored, world, current = null)
+        castCoordinator.restore(extras?.cast, extras?.chronicle.orEmpty(), turnEngine.playerNation, gameSeed)
         identity = NationIdentity.of(iso, meta.playerNationName, NationIdentity.loadDefinition(iso))
         newCampaignPending = false
         lastCommitSucceeded = null
@@ -930,7 +1048,7 @@ class GameSessionController(
         val stats = extras?.stats ?: SessionStats(turnsCompleted = meta.currentTurn - 1)
         _crisisState.value = null
         _commandState.value = CommandConsolePresenter.present(
-            engine.state, activePolicy, selectedMinistry = _commandState.value.selectedMinistry, ministers = identity.ministers
+            engine.state, activePolicy, selectedMinistry = _commandState.value.selectedMinistry, ministers = ministers()
         )
         _sessionState.value = SessionState(
             activeView = if (gameOver) WarRoomScreenView.SCORECARD else WarRoomScreenView.BRIEFING,
@@ -954,6 +1072,7 @@ class GameSessionController(
         } else {
             audio.startAmbient()
             prepareTurn(extras?.turnCrisis)
+            requestNarration()
             _sessionState.value = _sessionState.value.copy(activeView = WarRoomScreenView.BRIEFING)
         }
         if (slotId != SaveGameRecord.AUTOSAVE_SLOT) {
@@ -1060,9 +1179,11 @@ class GameSessionController(
                 reignRecords = reignRecords,
                 directiveUses = directives.limiter.uses,
                 regimeCrisisPending = regimeCrisisPending,
-                narrative = briefings.narrative
+                narrative = briefings.narrative,
+                cast = castCoordinator.cast,
+                chronicle = castCoordinator.records
             ),
-            cabinet = if (identity.persistCabinet) identity.ministers.values else null
+            cabinet = if (identity.persistCabinet) ministers().values else null
         )
     }
 
@@ -1112,7 +1233,7 @@ class GameSessionController(
             selectedMinistry = _commandState.value.selectedMinistry,
             lastFeedback = lastFeedback,
             activeProjects = projects.activeProjects,
-            ministers = identity.ministers
+            ministers = ministers()
         )
     }
 }

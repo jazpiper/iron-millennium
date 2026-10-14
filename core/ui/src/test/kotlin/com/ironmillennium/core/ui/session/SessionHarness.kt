@@ -1,6 +1,11 @@
 package com.ironmillennium.core.ui.session
 
+import com.ironmillennium.core.ai.engine.LlmEngine
+import com.ironmillennium.core.ai.engine.LlmEvent
+import com.ironmillennium.core.ai.engine.LlmRequest
 import com.ironmillennium.core.ai.engine.MockLlmEngine
+import kotlinx.coroutines.flow.Flow
+import java.util.concurrent.atomic.AtomicInteger
 import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.database.model.EventChoice
 import com.ironmillennium.core.database.model.EventTrigger
@@ -29,6 +34,16 @@ class SessionHarness : AfterEachCallback {
     override fun afterEach(context: ExtensionContext) {
         opened.reversed().forEach { runCatching { it.close() } }
         opened.clear()
+    }
+}
+
+/** [MockLlmEngine] that also counts turn-report (briefing) prompts apart from the N2 chronicle/cast narration. */
+class BriefingCountingEngine(val mock: MockLlmEngine = MockLlmEngine()) : LlmEngine by mock {
+    val briefingCalls = AtomicInteger(0)
+
+    override fun stream(request: LlmRequest): Flow<LlmEvent> {
+        if ("[STATE]" in request.prompt.dynamicSuffix) briefingCalls.incrementAndGet()
+        return mock.stream(request)
     }
 }
 

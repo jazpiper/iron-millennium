@@ -11,6 +11,8 @@ import com.ironmillennium.core.database.model.TechProgressRecord
 import com.ironmillennium.core.database.model.TurnHistoryRecord
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.cast.Cast
+import com.ironmillennium.core.ui.model.ChronicleRecord
 import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.model.HistoryGrade
@@ -87,7 +89,11 @@ data class SessionExtras(
     /** The regime-transition crisis awaits its choice (POLITICS_PLAN P4); written only while true. */
     val regimeCrisisPending: Boolean = false,
     /** Displayed AI text and budget miss counters (NARRATIVE_PLAN N1); written only when non-empty, absent → empty. */
-    val narrative: NarrativeStore = NarrativeStore.EMPTY
+    val narrative: NarrativeStore = NarrativeStore.EMPTY,
+    /** The fictional cast (N2); null in older saves, which draw it from [gameSeed] on load. */
+    val cast: Cast? = null,
+    /** Structured chronicle records (N2), bounded like their store lines; empty in older saves. */
+    val chronicle: List<ChronicleRecord> = emptyList()
 )
 
 /** The crisis shown on [turn] and the choice taken (null = still pending); restored only on that same turn. */
@@ -409,6 +415,8 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .put("directiveUses", JSONArray(e.directiveUses.map { JSONObject().put("turn", it.turn).put("category", it.category) }))
                 .apply { if (e.regimeCrisisPending) put("regimeCrisisPending", true) }
                 .apply { if (!e.narrative.isEmpty) put("narrative", NarrativeStoreCodec.encode(e.narrative)) }
+                .apply { e.cast?.let { put("cast", CastCodec.encodeCast(it)) } }
+                .apply { if (e.chronicle.isNotEmpty()) put("chronicle", CastCodec.encodeChronicle(e.chronicle)) }
                 .toString()
         }
 
@@ -525,7 +533,9 @@ class SaveSlotService(private val repository: GameStateRepository) {
                         (0 until a.length()).map { i -> a.getJSONObject(i).let { DirectiveUse(it.getInt("turn"), it.getString("category")) } }
                     }.orEmpty(),
                     regimeCrisisPending = o.optBoolean("regimeCrisisPending", false),
-                    narrative = NarrativeStoreCodec.decode(o.optJSONObject("narrative"))
+                    narrative = NarrativeStoreCodec.decode(o.optJSONObject("narrative")),
+                    cast = CastCodec.decodeCast(o.optJSONObject("cast")),
+                    chronicle = CastCodec.decodeChronicle(o.optJSONArray("chronicle"))
                 )
             }.getOrNull()
         }

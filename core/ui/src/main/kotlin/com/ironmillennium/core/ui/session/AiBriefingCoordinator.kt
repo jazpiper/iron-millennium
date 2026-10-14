@@ -1,9 +1,14 @@
 package com.ironmillennium.core.ui.session
 
 import com.ironmillennium.core.ai.catalog.NarrationModel
+import com.ironmillennium.core.ai.engine.PromptParts
+import com.ironmillennium.core.ai.engine.SamplingParams
 import com.ironmillennium.core.ai.model.AiPersona
 import com.ironmillennium.core.ai.model.TurnNarrativeReport
+import com.ironmillennium.core.ai.narrative.GenerationRequest
+import com.ironmillennium.core.ai.narrative.Narration
 import com.ironmillennium.core.ai.narrative.NarrativeEntry
+import com.ironmillennium.core.ai.narrative.NarrativeGenerator
 import com.ironmillennium.core.ai.narrative.NarrativeKind
 import com.ironmillennium.core.ai.narrative.NarrativeSource
 import com.ironmillennium.core.ai.narrative.NarrativeStore
@@ -33,6 +38,17 @@ import com.ironmillennium.core.ui.model.SessionState
 import com.ironmillennium.core.ui.model.TurnClock
 import com.ironmillennium.core.ui.wireframe.BriefingReportPresenter
 
+/** A one-line text written once and kept in the store (N2): stored at ([turn], [kind], [key]), [template] if the model misses. */
+data class NarrationItem(
+    val kind: NarrativeKind,
+    val turn: Int,
+    val key: String,
+    val prompt: PromptParts,
+    val template: String,
+    val maxTokens: Int,
+    val maxChars: Int
+)
+
 /**
  * Glue between the session and the on-device AI Game Master: persona selection, budget-gated speculative next-turn
  * briefings keyed by crisis choice, AI-or-template briefing assembly, and the [NarrativeStore] of displayed AI text
@@ -41,6 +57,11 @@ import com.ironmillennium.core.ui.wireframe.BriefingReportPresenter
 class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val engineMode: String) {
 
     private data class AiContent(val turn: Int, val kind: AiContentKind, val text: String)
+
+    /** A narration item handed to the generator at [turn]; [rejected] = refused by the turn's budget (a miss when settled). */
+    private data class Requested(val turn: Int, val rejected: Boolean)
+
+    private val requested = HashMap<Pair<NarrativeKind, String>, Requested>()
 
     private var speculationTurn = -1
     private var speculatedCandidates: Map<String, Candidate> = emptyMap()
@@ -61,6 +82,63 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         budgetMissTurn = -1
         lastCommandFeedback = null
         narrative = NarrativeStore.EMPTY
+        requested.clear()
+        aiGameMaster.narrative.invalidate()
+    }
+
+    /** The stored text of ([kind], [key]) whatever its turn (a returning cast member keeps their background). */
+    fun stored(kind: NarrativeKind, key: String): NarrativeEntry? = narrative.entries.lastOrNull { it.kind == kind && it.key == key }
+
+    /**
+     * Queues the unstored, not yet requested [items] for the window of [turn], after the briefing in the turn's budget
+     * ([GenerationBudget][com.ironmillennium.core.ai.narrative.GenerationBudget] admits in kind priority order).
+     */
+    fun requestNarration(turn: Int, items: List<NarrationItem>, gameSeed: Long) {
+        val open = items.filter { stored(it.kind, it.key) == null && (it.kind to it.key) !in requested }.sortedBy { it.kind.ordinal }
+        if (open.isEmpty()) return
+        val admission = aiGameMaster.admit(listOf(aiGameMaster.briefingRequest) + open.map { GenerationRequest(it.kind, it.maxTokens) })
+        val left = admission.admitted.groupingBy { it }.eachCount().toMutableMap()
+        left[NarrativeKind.BRIEFING] = (left[NarrativeKind.BRIEFING] ?: 0) - 1
+        for (item in open) {
+            val admitted = (left[item.kind] ?: 0) > 0
+            if (admitted) {
+                left[item.kind] = left.getValue(item.kind) - 1
+                val sampling = SamplingParams(maxTokens = item.maxTokens, seed = narrativeSeed(gameSeed, item.turn, item.kind, item.key))
+                aiGameMaster.narrative.request(NarrativeGenerator.Key(turn, item.kind, item.key), item.prompt, sampling)
+            }
+            // NONE never calls the model and, as for the briefing, is not counted as a miss.
+            requested[item.kind to item.key] = Requested(turn, rejected = !admitted && aiGameMaster.narrationModel != NarrationModel.NONE)
+        }
+    }
+
+    /**
+     * Stores every requested, still unstored item once: the validated model line if it arrived, else the template. From
+     * then on the stored text is final (never regenerated, also after a load).
+     */
+    fun settleNarration(items: List<NarrationItem>) {
+        val added = mutableListOf<NarrativeEntry>()
+        for (item in items) {
+            val request = requested.remove(item.kind to item.key) ?: continue
+            if (stored(item.kind, item.key) != null) continue
+            if (request.rejected) narrative = narrative.recordMiss(item.kind)
+            val line = if (request.rejected) null else {
+                (aiGameMaster.narrative.acquire(NarrativeGenerator.Key(request.turn, item.kind, item.key), item.template) as? Narration.Generated)
+                    ?.let { aiGameMaster.validLine(it.text, item.maxChars) }
+            }
+            added += NarrativeEntry(item.turn, item.kind, item.key, line ?: item.template, if (line != null) NarrativeSource.AI else NarrativeSource.TEMPLATE)
+        }
+        if (added.isNotEmpty()) narrative = narrative.put(added)
+    }
+
+    /** Drops stored backgrounds of members no longer kept ([keys] = current and kept former members). */
+    fun retainCast(keys: Set<String>) {
+        narrative = narrative.retain(NarrativeKind.CAST, keys)
+    }
+
+    /** The validator's fictional pool and the names model text may use from it. */
+    fun syncCastNames(pool: Set<String>, allowed: Set<String>) {
+        aiGameMaster.castNamePool = pool
+        aiGameMaster.castNames = allowed
     }
 
     /** Installs a loaded session's store (after [reset]). */
@@ -167,7 +245,9 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         session: SessionState,
         world: WorldState,
         lastWorldPhase: WorldPhaseResult?,
-        gameSeed: Long
+        gameSeed: Long,
+        cast: List<String> = emptyList(),
+        memory: List<String> = emptyList()
     ) {
         val campaignFinalTurn = session.phase == SessionPhase.CAMPAIGN && turn >= TurnClock.CAMPAIGN_TURNS
         if (event == null || choice == null || campaignFinalTurn) return
@@ -179,7 +259,7 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         val snapshot = promptSnapshot(nextTurn, choice.label, event.isBlackSwan, engine, session, world)
         val candidate = Candidate(
             choice.choiceId,
-            aiGameMaster.buildTurnPrompt(snapshot, lastWorldPhase?.worldDigest).parts,
+            aiGameMaster.buildTurnPrompt(snapshot, lastWorldPhase?.worldDigest, cast, memory).parts,
             seed = narrativeSeed(gameSeed, nextTurn, NarrativeKind.BRIEFING)
         )
         aiGameMaster.speculate(nextTurn, listOf(candidate))

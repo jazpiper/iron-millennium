@@ -13,6 +13,7 @@ import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.tech.TechCatalog
 import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.model.WarRoomScreenView
+import com.ironmillennium.core.ui.session.BriefingCountingEngine
 import com.ironmillennium.core.ui.session.GameSessionController
 import com.ironmillennium.core.ui.session.RegimeTransition
 import com.ironmillennium.core.ui.session.SessionHarness
@@ -419,13 +420,13 @@ class GameSessionControllerIntegrationTest {
 
     @Test
     fun onlyTheMostLikelyCrisisChoiceIsSpeculated() {
-        val engine = MockLlmEngine()
+        val engine = BriefingCountingEngine()
         val ai = AiGameMaster(engine)
         val controller = newController(crisisRepo(), ai = ai)
         controller.startSession("KOR")
 
         assertTrue(ai.awaitIdle(5_000), "speculation must finish")
-        assertEquals(1, engine.callCount.get(), "one speculative branch per turn (ONDEVICE_RUNTIME_SPEC §4.1)")
+        assertEquals(1, engine.briefingCalls.get(), "one speculative branch per turn (ONDEVICE_RUNTIME_SPEC §4.1)")
     }
 
     // -------------------------------------------------------------------------

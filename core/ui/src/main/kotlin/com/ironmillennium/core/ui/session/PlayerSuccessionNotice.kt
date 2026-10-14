@@ -41,6 +41,20 @@ object PlayerSuccessionNotice {
         }
     }
 
+    /** The chronicle fact of a term end (NARRATIVE_PLAN N2): no figures, Korean names only. */
+    fun chronicle(s: PlayerSuccession): String {
+        val old = s.previous.name.substringBefore(" (")
+        val new = s.next.name.substringBefore(" (")
+        return when (s.kind) {
+            PlayerSuccessionKind.RE_ELECTED -> "선거에서 현직 $old 재선"
+            PlayerSuccessionKind.RULING_SUCCESSOR -> "선거에서 여당 후보 $new 당선"
+            PlayerSuccessionKind.OPPOSITION_WIN -> "선거에서 야당 $new 당선, 정권 교체"
+            PlayerSuccessionKind.RECONFIRMED -> "지도부 재신임, $old 연임"
+            PlayerSuccessionKind.DESIGNATED_SUCCESSOR -> "지명 후계자 $new 승계"
+            PlayerSuccessionKind.POWER_STRUGGLE -> "권력 투쟁 끝에 $new 집권"
+        }
+    }
+
     /** The term-end month's warning: the election odds on today's opinion, or the power-struggle line for other regimes. */
     fun upcoming(term: LeaderTerm, government: Government, opinion: Double, nation: NationId): String {
         if (government == Government.DEMOCRACY) {

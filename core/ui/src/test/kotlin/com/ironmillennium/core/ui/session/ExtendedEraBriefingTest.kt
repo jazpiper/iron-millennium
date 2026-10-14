@@ -35,14 +35,16 @@ class ExtendedEraBriefingTest {
     )
 
     /** Plays the campaign, continues into T121 and resolves its crisis; returns the T122 briefing's world news and AI flag. */
-    private fun playIntoTurn122(engine: MockLlmEngine): Pair<String, Boolean> {
+    private fun playIntoTurn122(mock: MockLlmEngine): Pair<String, Boolean> {
+        // Chronicle lines and cast backgrounds (N2) also call the model; only briefing prompts are counted here.
+        val engine = BriefingCountingEngine(mock)
         val ai = AiGameMaster(engine)
         val controller = sessions.controller(events = extendedCrisisRepo(), ai = ai)
         // Seed 1: CrisisDirector's T121 extended-crisis roll fires (seed 7 rolls a quiet month, A4).
         controller.startSession("KOR", gameSeed = 1L)
         repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
         assertEquals(PromptEra.CAMPAIGN, ai.promptEra)
-        assertEquals(0, engine.callCount.get(), "no crisis before 2010, so nothing was speculated")
+        assertEquals(0, engine.briefingCalls.get(), "no crisis before 2010, so nothing was speculated")
         assertTrue(ai.deniedNames.isEmpty(), "the campaign has no deny-list")
 
         assertTrue(controller.continueCampaign())
@@ -51,7 +53,7 @@ class ExtendedEraBriefingTest {
         assertTrue(ai.deniedNames.isNotEmpty())
 
         assertTrue(ai.awaitIdle(5_000), "the T122 speculation must finish")
-        assertEquals(1, engine.callCount.get(), "T121 speculates the T122 briefing")
+        assertEquals(1, engine.briefingCalls.get(), "T121 speculates the T122 briefing")
 
         controller.signBriefing()
         assertTrue(controller.selectCrisisChoice("choice_cheap"))
