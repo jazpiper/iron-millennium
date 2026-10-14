@@ -30,11 +30,14 @@ object NarrativeValidator {
     ): Violation? = checkNames(NarrativeReportValidator.texts(report), denied, namePool, cast)
         ?: checkNumbers(listOfNotNull(report.worldNews, report.previousTurnEvaluation, report.betrayalAlert))
 
-    /** The offending span: a metric keyword within 4 chars of a digit, or a percentage. Years, month counts and dates pass. */
+    /**
+     * The offending span: a percentage/points figure, a money amount within 10 chars of 국고/예산/GDP, or a metric keyword
+     * within 4 chars of a digit. Dates, durations, ordinals, counts and names like G20 are masked first and pass.
+     */
     fun stateNumber(text: String): String? {
         // Same-length masking keeps match ranges aligned with the original text.
-        val masked = TIME_EXPRESSION.replace(text) { "#".repeat(it.value.length) }
-        val hit = PERCENT.find(masked) ?: METRIC_NEAR_DIGIT.find(masked) ?: return null
+        val masked = NON_STATE_NUMBER.replace(text) { "#".repeat(it.value.length) }
+        val hit = PERCENT.find(masked) ?: MONEY_NEAR_DIGIT.find(masked) ?: METRIC_NEAR_DIGIT.find(masked) ?: return null
         return text.substring(hit.range)
     }
 
@@ -50,8 +53,13 @@ object NarrativeValidator {
 
     private const val METRIC = "안정도|지지율|GDP|실업률|물가|국고|정치력"
     private val METRIC_NEAR_DIGIT = Regex("(?:$METRIC).{0,4}\\d|\\d.{0,4}(?:$METRIC)", RegexOption.IGNORE_CASE)
-    private val PERCENT = Regex("\\d+(?:\\.\\d+)?\\s*[%％]")
-    private val TIME_EXPRESSION = Regex(
-        "\\d{4}[./-]\\d{1,2}(?:[./-]\\d{1,2})?|\\d+\\s*(?:개년|개월|년대|년|월|일|주년|주|분기|시간|시|세기)"
+    private const val AMOUNT = "\\d[\\d,.]*\\s*(?:억|조|달러|원)"
+    private val MONEY_NEAR_DIGIT = Regex("(?:국고|예산|GDP).{0,10}$AMOUNT|$AMOUNT.{0,10}(?:국고|예산|GDP)", RegexOption.IGNORE_CASE)
+    private val PERCENT = Regex("\\d+(?:\\.\\d+)?\\s*(?:[%％]|퍼센트|프로(?!그램|젝트)|포인트)")
+    // Dates, durations, ordinals (제2차, 1위), counts of countries/people/things, and alphanumeric names (G20, K9).
+    private val NON_STATE_NUMBER = Regex(
+        "\\d{4}[./-]\\d{1,2}(?:[./-]\\d{1,2})?" +
+            "|\\d+\\s*(?:개년|개월|개국가|개국|개|년대|년|월|일|주년|주|분기|시간|시|세기|차|회|번째|위|명)" +
+            "|(?<![A-Za-z])[A-Za-z]{1,2}-?\\d+"
     )
 }

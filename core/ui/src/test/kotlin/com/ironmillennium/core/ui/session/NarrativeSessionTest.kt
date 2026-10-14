@@ -183,6 +183,30 @@ class NarrativeSessionTest {
     }
 
     @Test
+    fun aBudgetMissIsCountedOnceHoweverOftenItsTurnIsSavedAndLoaded() {
+        val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
+        fun severe() = AiGameMaster(MockLlmEngine()).apply { thermalLevel = ThermalLevel.SEVERE }
+        fun saveAndLoadTwice(start: GameSessionController): GameSessionController {
+            var current = start
+            repeat(2) {
+                assertTrue(current.saveSession(1, "miss"))
+                current = sessions.controller(events = t1Crisis(), repo = repo, ai = severe()).also { assertTrue(it.loadSession(1)) }
+            }
+            return current
+        }
+        val first = sessions.controller(events = t1Crisis(), repo = repo, ai = severe())
+        first.startSession("KOR", gameSeed = 11L)
+
+        // T1 speculates the T2 briefing and the budget rejects it; every load re-runs that speculation.
+        val atTurn1 = saveAndLoadTwice(first)
+        atTurn1.signBriefing()
+        assertTrue(atTurn1.selectCrisisChoice("choice_cheap"))
+        atTurn1.advanceTurn()
+        assertEquals(1, atTurn1.narrative.missCount(NarrativeKind.BRIEFING))
+        assertEquals(1, saveAndLoadTwice(atTurn1).narrative.missCount(NarrativeKind.BRIEFING))
+    }
+
+    @Test
     fun briefingTemplateCorpusPassesEveryValidatorRule() {
         val denied = AiBriefingCoordinator.deniedLeaderNames(emptySet())
         val state = NationStateFactory.createSimulationState("KOR")

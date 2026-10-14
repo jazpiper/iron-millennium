@@ -45,6 +45,8 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
     private var speculationTurn = -1
     private var speculatedCandidates: Map<String, Candidate> = emptyMap()
     private var resolvedChoiceId: String? = null
+    /** Turn whose briefing the budget rejected; counted when that turn is shown, so a load that re-speculates can't recount. */
+    private var budgetMissTurn = -1
     /** Command feedback is FOREGROUND text outside the store; kept in memory only, as before N1. */
     private var lastCommandFeedback: AiContent? = null
 
@@ -56,6 +58,7 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         speculationTurn = -1
         speculatedCandidates = emptyMap()
         resolvedChoiceId = null
+        budgetMissTurn = -1
         lastCommandFeedback = null
         narrative = NarrativeStore.EMPTY
     }
@@ -102,7 +105,7 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
     /**
      * The briefing for [turn]: the stored AI briefing if this turn already showed one, else the validated pre-generated
      * report of the resolved choice (stored the moment it is shown), else the template. [handoverNews] (session-written,
-     * never model text) is added to the world news on either path.
+     * never model text) is added to the world news on either path. A budget miss recorded for [turn] is counted here, once.
      */
     fun briefing(
         turn: Int,
@@ -114,6 +117,10 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         sealLabel: String,
         handoverNews: String? = null
     ): BriefingReportState {
+        if (budgetMissTurn == turn) {
+            narrative = narrative.recordMiss(NarrativeKind.BRIEFING)
+            budgetMissTurn = -1
+        }
         val generated = acquireGenerated(turn)
         if (generated != null && storedBriefing(turn) == null) record(turn, generated.report)
         // The first display reads the store too, so it is byte-identical to every replay.
@@ -150,7 +157,7 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
      * Queues the next-turn briefing for [choice] of [event] only (ONDEVICE_RUNTIME_SPEC §4.1: one most likely
      * branch); nothing after the campaign's final turn, which may end at the scorecard. Another resolved choice
      * falls back to the template briefing. A briefing the turn's [GenerationBudget][com.ironmillennium.core.ai.narrative.GenerationBudget]
-     * rejects is never queued and counts as a local miss (not with narration off).
+     * rejects is never queued and counts as a local miss when the next turn is shown (not with narration off).
      */
     fun speculate(
         turn: Int,
@@ -165,7 +172,7 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         val campaignFinalTurn = session.phase == SessionPhase.CAMPAIGN && turn >= TurnClock.CAMPAIGN_TURNS
         if (event == null || choice == null || campaignFinalTurn) return
         if (NarrativeKind.BRIEFING !in aiGameMaster.admit(listOf(aiGameMaster.briefingRequest)).admitted) {
-            if (aiGameMaster.narrationModel != NarrationModel.NONE) narrative = narrative.recordMiss(NarrativeKind.BRIEFING)
+            if (aiGameMaster.narrationModel != NarrationModel.NONE) budgetMissTurn = turn + 1
             return
         }
         val nextTurn = turn + 1

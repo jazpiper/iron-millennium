@@ -27,7 +27,7 @@ class SystemPromptBuilderTest {
 
         assertEquals(SystemPromptBuilder.BASE_SYSTEM_PROMPT, built.parts.stablePrefix, "base prompt is the cacheable stable prefix")
         assertTrue(prompt.contains("Iron Millennium GM (2000-2010). Write in Korean."))
-        assertTrue(prompt.contains("never change state numbers"))
+        assertTrue(prompt.contains("수치 없이 방향과 의미만 서술."))
         assertTrue(prompt.contains("[STATE] 2000-01 T1 KOR 김대중"))
         assertTrue(prompt.contains("$85B +1.1B/m PP120 Oil65 Steel120 Elec65"))
         assertTrue(prompt.contains("GDP5.4 Inf2.8 Unemp4.1 Trade+1.2B"))

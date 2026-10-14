@@ -23,7 +23,14 @@ class NarrativeValidatorTest {
             "정치력 80을 소모했습니다.",
             "30 안정도 손실",
             "경제가 3% 성장했습니다.",
-            "여론조사에서 54.5 % 지지"
+            "여론조사에서 54.5 % 지지",
+            "지지율이 크게 올라 30퍼센트를 넘어섰다",
+            "지지율이 30프로를 넘었다",
+            "지지율이 5포인트 빠졌다",
+            "지지율이 2.5%p 하락했다",
+            "국고 잔액은 약 1,200억 원",
+            "예산 규모가 무려 3조 원에 이른다",
+            "5,000억 달러 규모의 예산"
         ]
     )
     fun stateNumbersAreRejected(text: String) {
@@ -41,10 +48,22 @@ class NarrativeValidatorTest {
             "국고 사정은 1990년대 수준으로 악화",
             "6·15 남북공동선언 이후 정치력 회복",
             "제1차 남북정상회담이 열렸습니다.",
-            "안정도와 지지율이 모두 흔들립니다."
+            "안정도와 지지율이 모두 흔들립니다.",
+            "물가 2005.3 기준 발표",
+            "정부는 제2차 물가안정대책회의를 열었다",
+            "G20 물가 공조",
+            "G7 정상들이 GDP 둔화를 우려했다",
+            "아시아 3개국 GDP",
+            "유럽 5개국가 물가 동향",
+            "1차 지지율 조사",
+            "3회 연속 지지율 하락",
+            "두 번째 조사에서 지지율 1위",
+            "의원 12명 지지율 조사",
+            "국고 사정이 지난 3개월간 나빠졌다",
+            "예산 심의가 3번째 열렸다"
         ]
     )
-    fun yearsMonthCountsAndDatesPass(text: String) {
+    fun yearsMonthCountsDatesOrdinalsAndNamesPass(text: String) {
         assertNull(NarrativeValidator.check(listOf(text), emptySet()), text)
     }
 

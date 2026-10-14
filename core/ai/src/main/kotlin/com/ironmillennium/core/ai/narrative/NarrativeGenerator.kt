@@ -21,7 +21,7 @@ sealed interface Narration {
 
 /**
  * Free-text narrative jobs ([GrammarType.NONE]) on the SPECULATIVE lane at their kind's priority, cached per
- * (turn, kind, key). [acquire] never waits or touches the engine; only a clean STOP is cached. [invalidate] drops
+ * (turn, kind, key) until a later turn is requested. [acquire] never waits or touches the engine; only a clean STOP is cached. [invalidate] drops
  * everything and late completions of the old generation are discarded. Callers validate before display.
  */
 class NarrativeGenerator(private val scheduler: InferenceScheduler, val capacity: Int = 16) : AutoCloseable {
@@ -38,19 +38,26 @@ class NarrativeGenerator(private val scheduler: InferenceScheduler, val capacity
     private var generation = 0L
     private var closed = false
 
-    /** Queues [key] unless it is known, closed or at [capacity]; a prompt over the input ceiling acquires as OVER_BUDGET. */
+    /**
+     * Queues [key] unless it is closed, at [capacity] or already known (a FAILED key may be retried); a prompt over the
+     * input ceiling acquires as OVER_BUDGET. Slots of turns before [Key.turn] are evicted first, cancelling their jobs.
+     */
     fun request(key: Key, prompt: PromptParts, sampling: SamplingParams): Boolean {
-        val gen = synchronized(lock) {
-            if (closed || key in slots || slots.size >= capacity) return false
-            if (isOverBudget(prompt)) {
-                slots[key] = Slot(Status.OVER_BUDGET)
-                return false
+        val (stale, gen) = synchronized(lock) {
+            if (closed) return false
+            val stale = evictBefore(key.turn)
+            stale to when {
+                !admits(key) -> null
+                isOverBudget(prompt) -> null.also { slots[key] = Slot(Status.OVER_BUDGET) }
+                else -> generation.also { slots[key] = Slot(Status.SUBMITTED) }
             }
-            slots[key] = Slot(Status.SUBMITTED)
-            generation
         }
+        stale.forEach { it.cancel() }
+        if (gen == null) return false
         val handle = scheduler.submit(prompt, GrammarType.NONE, sampling, InferenceScheduler.Lane.SPECULATIVE, key.kind.schedulerPriority)
-        val current = synchronized(lock) { (gen == generation).also { if (it) handles[key] = handle } }
+        val current = synchronized(lock) {
+            (gen == generation && slots[key]?.status == Status.SUBMITTED).also { if (it) handles[key] = handle }
+        }
         if (!current) {
             handle.cancel()
             return false
@@ -58,7 +65,8 @@ class NarrativeGenerator(private val scheduler: InferenceScheduler, val capacity
         scheduler.scope.launch {
             val done = handle.await()
             synchronized(lock) {
-                if (gen != generation) return@launch
+                // An evicted job no longer owns a handle entry; its late completion is dropped.
+                if (gen != generation || handles[key] !== handle) return@launch
                 handles.remove(key)
                 val text = done.text.trim()
                 slots[key] = if (done.finish == FinishReason.STOP && text.isNotEmpty()) Slot(Status.CACHED, text) else Slot(Status.FAILED)
@@ -97,6 +105,16 @@ class NarrativeGenerator(private val scheduler: InferenceScheduler, val capacity
     override fun close() {
         synchronized(lock) { closed = true }
         invalidate()
+    }
+
+    /** A FAILED key may be replaced in place; any other known key, or a full table, refuses. Caller holds [lock]. */
+    private fun admits(key: Key): Boolean = slots[key]?.let { it.status == Status.FAILED } ?: (slots.size < capacity)
+
+    /** Drops slots of turns before [turn] and returns their running jobs for the caller to cancel. Caller holds [lock]. */
+    private fun evictBefore(turn: Int): List<InferenceHandle> {
+        slots.keys.removeAll { it.turn < turn }
+        val old = handles.keys.filter { it.turn < turn }
+        return old.mapNotNull { handles.remove(it) }
     }
 
     private fun isOverBudget(prompt: PromptParts): Boolean =

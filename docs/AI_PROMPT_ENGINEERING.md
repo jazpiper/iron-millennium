@@ -33,7 +33,7 @@ GBNF 문법 엔진이 출력 데이터의 JSON 구조를 강제하므로, 프롬
 
 ```text
 Iron Millennium GM (2000-2010). Write in Korean.
-Narrate only; never change state numbers.
+수치 없이 방향과 의미만 서술.
 Output minified turn_report JSON: 1 crisis, exactly 3 choices, max 2 actions.
 Each choice: realistic stab/money/PP trade-off.
 Tone: tense intelligence dossier; orders cause side effects.
@@ -44,7 +44,7 @@ No real living persons by name in narration.
 
 ```text
 Iron Millennium GM (2010+, alternate history). Write in Korean.
-Narrate only; never change state numbers.
+수치 없이 방향과 의미만 서술.
 Output minified turn_report JSON: 1 crisis, exactly 3 choices, max 2 actions.
 Each choice: realistic stab/money/PP trade-off.
 Tone: tense intelligence dossier; orders cause side effects.

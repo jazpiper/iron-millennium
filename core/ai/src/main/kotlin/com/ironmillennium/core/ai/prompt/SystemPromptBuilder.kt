@@ -43,7 +43,10 @@ data class PromptStateSnapshot(
     val forexBillions: Double = 96.0
 )
 
-/** Applied in declaration order: [MEMORY] line by line, [CAST] down to one member, then the documented cascade. */
+/**
+ * Applied in declaration order: [MEMORY] line by line, [CAST] down to one member, then the documented cascade;
+ * a second [CAST] after [HARD_TRUNCATE] drops the last member before the prompt is declared over budget.
+ */
 enum class PruneStage { MEMORY, CAST, WORLD_RECORDS, DOSSIER, PLAYER_ORDER, DIPLOMACY, HARD_TRUNCATE }
 
 /** Selects the stable prefix: the 2000-2010 campaign or the alternate-history extended reign (T121+). */
@@ -72,7 +75,7 @@ object SystemPromptBuilder {
 
     /** Cacheable stable prefix (≤120 heuristic tokens); the JSON schema itself is enforced by the GBNF grammar. */
     const val BASE_SYSTEM_PROMPT: String = """Iron Millennium GM (2000-2010). Write in Korean.
-Narrate only; never change state numbers.
+수치 없이 방향과 의미만 서술.
 Output minified turn_report JSON: 1 crisis, exactly 3 choices, max 2 actions.
 Each choice: realistic stab/money/PP trade-off.
 Tone: tense intelligence dossier; orders cause side effects.
@@ -80,7 +83,7 @@ No real living persons by name in narration."""
 
     /** [BASE_SYSTEM_PROMPT] for the post-campaign reign (T121+); the person rule also bans post-2010 events (≤120 tokens). */
     const val EXTENDED_SYSTEM_PROMPT: String = """Iron Millennium GM (2010+, alternate history). Write in Korean.
-Narrate only; never change state numbers.
+수치 없이 방향과 의미만 서술.
 Output minified turn_report JSON: 1 crisis, exactly 3 choices, max 2 actions.
 Each choice: realistic stab/money/PP trade-off.
 Tone: tense intelligence dossier; orders cause side effects.
@@ -192,6 +195,13 @@ Never name real persons or reference real post-2010 events."""
                 lastPlayerOrder = activeState.lastPlayerOrder.let { if (it.length > 8) it.take(8) + "..." else it },
                 diplomaticRelations = activeState.diplomaticRelations.entries.take(1).associate { it.key to it.value }
             )
+            reassemble()
+        }
+
+        // Last resort before overBudget: the one CAST member the cascade kept.
+        if (over() && castMembers.isNotEmpty()) {
+            pruned += PruneStage.CAST
+            castMembers = emptyList()
             reassemble()
         }
 

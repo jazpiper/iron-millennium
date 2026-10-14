@@ -93,6 +93,40 @@ class NarrativeGeneratorTest {
     }
 
     @Test
+    fun olderTurnsFreeCapacityWithoutInvalidateAndAFailedKeyCanBeRetried() = runTest {
+        val fake = GatedFakeLlmEngine()
+        val generator = NarrativeGenerator(InferenceScheduler(fake, backgroundScope))
+        val kinds = NarrativeKind.entries.take(4)
+        for (turn in 1..10) {
+            for ((index, kind) in kinds.withIndex()) {
+                val key = NarrativeGenerator.Key(turn, kind)
+                assertTrue(generator.request(key, prompt, sampling), "turn $turn $kind must be accepted")
+                runCurrent()
+                // Leave every state behind: cached, failed, and the turn's last job still in flight.
+                when (index) {
+                    1 -> fake.complete(fake.lastRequest().id, "", FinishReason.MAX_TOKENS)
+                    kinds.lastIndex -> Unit
+                    else -> fake.complete(fake.lastRequest().id, "글")
+                }
+                runCurrent()
+            }
+        }
+        assertEquals(9, fake.events.count { it.startsWith("cancel:") }, "each older turn's running job was cancelled on eviction")
+        fake.complete(fake.lastRequest().id, "글")
+        runCurrent()
+
+        val failed = NarrativeGenerator.Key(10, kinds[1])
+        assertEquals(MissReason.FAILED, reason(generator.acquire(failed, "")))
+        assertTrue(generator.request(failed, prompt, sampling), "a FAILED key can be requested again")
+        assertFalse(generator.request(failed, prompt, sampling), "but not while the retry is in flight")
+        runCurrent()
+        fake.complete(fake.lastRequest().id, "재시도 성공")
+        runCurrent()
+        assertEquals(Narration.Generated("재시도 성공"), generator.acquire(failed, ""))
+        assertEquals(MissReason.NOT_REQUESTED, reason(generator.acquire(NarrativeGenerator.Key(9, kinds[0]), "")), "turn 9 was evicted")
+    }
+
+    @Test
     fun overCeilingPromptsAndAClosedGeneratorNeverReachTheEngine() = runTest {
         val fake = GatedFakeLlmEngine()
         val generator = NarrativeGenerator(InferenceScheduler(fake, backgroundScope))

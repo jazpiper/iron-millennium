@@ -161,4 +161,21 @@ class PromptBudgetTest {
         assertTrue(suffix.contains("[CAST] ${cast.first()}") && !suffix.contains(cast[1]), "CAST keeps one member: $suffix")
         assertFalse(built.overBudget, "${built.tokens} tokens")
     }
+
+    @Test
+    @DisplayName("After HARD_TRUNCATE the last CAST member is dropped before the prompt is declared over budget")
+    fun testCastDropsToZeroBeforeOverBudget() {
+        // The policy focus is never pruned, so padding it (1 token per char) pins the prompt just under the ceiling.
+        fun state(padding: Int) = PromptStateSnapshot(policyFocus = "가".repeat(padding))
+        fun build(padding: Int, members: List<String>) =
+            SystemPromptBuilder.build(state(padding), null, AiPersona.SATIRICAL_CYNIC, counter, PromptEra.CAMPAIGN, members)
+        val padding = (0..400).last { !build(it, emptyList()).overBudget }
+
+        val built = build(padding, cast)
+        assertFalse(built.overBudget, "${built.tokens} tokens, pruned=${built.pruned}")
+        assertEquals(listOf(PruneStage.HARD_TRUNCATE, PruneStage.CAST), built.pruned.takeLast(2), "pruned=${built.pruned}")
+        assertEquals(PruneStage.CAST, built.pruned.first(), "the cascade still trims CAST to one member first: ${built.pruned}")
+        assertFalse(built.parts.dynamicSuffix.contains("[CAST]"))
+        assertTrue(build(padding + 1, cast).overBudget, "one token more is still honestly over budget")
+    }
 }
