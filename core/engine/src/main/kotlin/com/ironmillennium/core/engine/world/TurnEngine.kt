@@ -52,6 +52,9 @@ class TurnEngine(
 ) {
     val turn: Int get() = playerEngine.state.turn
 
+    /** The cast's opposition leader (NARRATIVE_PLAN §3.1): an opposition election win seats this person; null → pool name. */
+    var playerOppositionLeader: String? = null
+
     // Values written by the last world → domestic coupling; the domestic step's drift from them flows back to the world.
     private var coupledAlly: NationId? = null
     private var coupledRelation: Double = 0.0
@@ -126,7 +129,8 @@ class TurnEngine(
             democracy = state.government == Government.DEMOCRACY,
             opinion = state.publicOpinion,
             powerStruggle = state.powerStruggleRisk,
-            meanRelation = NationId.MAJOR_NATIONS.filter { it != playerNation }.map { worldState.getRelation(playerNation, it) }.average()
+            meanRelation = NationId.MAJOR_NATIONS.filter { it != playerNation }.map { worldState.getRelation(playerNation, it) }.average(),
+            oppositionLeader = playerOppositionLeader
         )
     }
 

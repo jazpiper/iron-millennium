@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "description": "Fictional cast (NARRATIVE_PLAN §3.1). Names come from castNames in data/leaders/succession.json. Loyalty and influence are 0-100 engine values; events fire on the thresholds below with the session seed. Modifier keys are the crisis choice keys.",
+  "rivals": {
+    "KOR": "CHN", "USA": "CHN", "CHN": "USA", "RUS": "USA", "JPN": "CHN",
+    "DEU": "RUS", "GBR": "RUS", "FRA": "RUS", "IND": "CHN", "BRA": "USA"
+  },
+  "speechStyles": {
+    "terse": "짧고 단호한 군대식 어투",
+    "formal": "신중하고 격식 있는 관료 화법",
+    "numbers": "근거와 자료를 앞세우는 실무형 화법",
+    "cynical": "냉소적이고 날 선 화법",
+    "orator": "청중을 흔드는 연설조",
+    "quiet": "말을 아끼는 은밀한 화법",
+    "probing": "집요하게 캐묻는 기자 화법"
+  },
+  "background": "{career} 출신. {leaning} 성향, {speech}.",
+  "roles": {
+    "DEFENSE": {
+      "title": "국방 장관", "short": "국방", "categories": ["군사"],
+      "leaningWeights": {"HAWKISH": 3, "CENTRIST": 2, "DOVISH": 1},
+      "speech": ["terse", "formal", "quiet"],
+      "careers": ["합동참모본부 작전본부장", "육군 군단장", "해군 작전사령관", "국방대학교 총장", "방위사업 감독관"],
+      "quotes": {
+        "HAWKISH": "\"도발에는 즉각 응징할 태세를 갖추겠습니다\"",
+        "CENTRIST": "\"억제력과 대화 채널을 함께 유지하겠습니다\"",
+        "DOVISH": "\"충돌을 키우지 않는 것이 최선의 방어입니다\""
+      }
+    },
+    "FOREIGN": {
+      "title": "외교 장관", "short": "외교", "categories": ["외교"],
+      "leaningWeights": {"HAWKISH": 1, "CENTRIST": 2, "DOVISH": 3},
+      "speech": ["formal", "numbers", "quiet"],
+      "careers": ["주유엔 대사", "외교부 차관", "통상교섭 수석대표", "정상회담 의전 총괄", "국제법 교수"],
+      "quotes": {
+        "HAWKISH": "\"원칙을 내주는 협상은 하지 않겠습니다\"",
+        "CENTRIST": "\"동맹과 실리를 함께 챙기는 외교를 하겠습니다\"",
+        "DOVISH": "\"대화의 문은 끝까지 열어 두겠습니다\""
+      }
+    },
+    "FINANCE": {
+      "title": "경제 장관", "short": "경제", "categories": ["경제"],
+      "leaningWeights": {"HAWKISH": 1, "CENTRIST": 3, "DOVISH": 2},
+      "speech": ["numbers", "formal", "cynical"],
+      "careers": ["중앙은행 부총재", "예산실장", "국책연구원 원장", "금융감독 위원장", "대형 은행 행장"],
+      "quotes": {
+        "HAWKISH": "\"경제도 안보입니다. 전략 산업부터 지키겠습니다\"",
+        "CENTRIST": "\"재정 건전성과 성장을 함께 보겠습니다\"",
+        "DOVISH": "\"서민 경제부터 살리는 것이 우선입니다\""
+      }
+    },
+    "INTEL": {
+      "title": "정보 수장", "short": "정보", "categories": ["첩보"],
+      "leaningWeights": {"HAWKISH": 2, "CENTRIST": 2, "DOVISH": 1},
+      "speech": ["quiet", "terse", "cynical"],
+      "careers": ["해외 정보 차장", "방첩 수사단장", "대테러 센터장", "정보 분석국장", "사이버 안보 단장"],
+      "quotes": {
+        "HAWKISH": "\"적의 의도는 언제나 최악으로 가정해야 합니다\"",
+        "CENTRIST": "\"정보는 판단의 재료일 뿐, 판단은 정부의 몫입니다\"",
+        "DOVISH": "\"막후 채널이 전쟁을 막는 가장 싼 수단입니다\""
+      }
+    },
+    "OPPOSITION": {
+      "title": "야당 대표", "short": "야당", "categories": ["정치", "사회"],
+      "leaningWeights": {"HAWKISH": 1, "CENTRIST": 1, "DOVISH": 1},
+      "speech": ["orator", "cynical", "formal"],
+      "careers": ["3선 의원", "시민운동가", "광역단체장", "노동운동가", "법조인"],
+      "quotes": {}
+    },
+    "REPORTER": {
+      "title": "정치부 기자", "short": "기자", "categories": [],
+      "leaningWeights": {"HAWKISH": 1, "CENTRIST": 2, "DOVISH": 1},
+      "speech": ["probing", "cynical"],
+      "careers": ["일간지 정치부 데스크", "방송사 국회 출입기자", "탐사보도 팀장", "통신사 정치 에디터"],
+      "quotes": {}
+    },
+    "RIVAL": {
+      "title": "실세", "short": "실세", "categories": ["외교", "군사"],
+      "leaningWeights": {"HAWKISH": 3, "CENTRIST": 1, "DOVISH": 1},
+      "speech": ["quiet", "terse", "orator"],
+      "careers": ["국가안보 실세", "집권당 핵심 실세", "군부 최고 실력자", "정보기관 수장", "경제 사령탑"],
+      "quotes": {}
+    }
+  },
+  "loyalty": {
+    "start": [55, 80],
+    "influence": [30, 70],
+    "reversion": 0.05,
+    "alignedChoice": 3.0,
+    "opposedChoice": -4.0,
+    "domainMultiplier": 2.0,
+    "warStart": {"HAWKISH": 4.0, "DOVISH": -6.0},
+    "warEnd": {"HAWKISH": -2.0, "DOVISH": 3.0},
+    "scandalKeywords": ["비리", "스캔들", "게이트", "부패", "뇌물", "의혹"],
+    "scandalInfluence": -6.0,
+    "scandalOppositionInfluence": 5.0,
+    "reporterOpinion": 1.5,
+    "followRate": 0.1,
+    "governmentBias": 2
+  },
+  "thresholds": {
+    "unrest": 30.0,
+    "betrayalLoyalty": 15.0,
+    "betrayalInfluence": 60.0,
+    "resignInfluence": 45.0,
+    "chance": 0.25,
+    "returnAfterTurns": 18,
+    "returnChance": 0.5,
+    "returnLoyalty": 65.0,
+    "formerKept": 8
+  },
+  "events": {
+    "RESIGNATION": {"modifiers": {"opinion_delta": -1}, "notice": "{title} {name} 사임: 정부 노선과 부딪친 끝에 물러났습니다."},
+    "DISMISSAL": {"modifiers": {"political_power_delta": -2}, "notice": "{title} {name} 경질: 등을 돌린 장관을 정부가 교체했습니다."},
+    "BETRAYAL": {"modifiers": {"opposition_delta": 2, "stability_delta": -1}, "notice": "{title} {name} 이탈: 내부 사정을 들고 야당 편에 섰습니다."},
+    "RETURN": {"modifiers": {"opinion_delta": 1}, "notice": "{title} {name} 복귀: 물러났던 인물이 다시 기용됐습니다."}
+  }
+}

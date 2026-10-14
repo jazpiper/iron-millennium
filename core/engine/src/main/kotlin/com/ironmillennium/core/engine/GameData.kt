@@ -1,5 +1,6 @@
 package com.ironmillennium.core.engine
 
+import com.ironmillennium.core.engine.cast.CastRules
 import com.ironmillennium.core.engine.world.agent.LeaderSuccession
 import java.io.File
 
@@ -9,5 +10,6 @@ object GameData {
         set(value) {
             field = value
             LeaderSuccession.resetCache()
+            CastRules.resetCache()
         }
 }

@@ -27,7 +27,9 @@ data class SuccessionRule(
     val ideologyDrift: Double,
     val goals: List<StrategicGoal>,
     /** Fictional names only; real politicians never appear past the 2009 timeline. */
-    val names: List<String>
+    val names: List<String>,
+    /** Fictional cast pool (NARRATIVE_PLAN §3.1), disjoint from [names] so cast draws never shift leader names. */
+    val castNames: List<String> = emptyList()
 )
 
 /** Ruling NPC leader in the extended reign (T121+), persisted in `WorldState.leaderTerms`. */
@@ -131,7 +133,8 @@ object LeaderSuccession {
                 ideologyMax = ideologyMax,
                 ideologyDrift = o.getDouble("ideologyDrift", 0.2).coerceIn(0.0, 1.0),
                 goals = o.getStringList("goals").mapNotNull { g -> StrategicGoal.entries.firstOrNull { it.name == g } },
-                names = names
+                names = names,
+                castNames = o.getStringList("castNames").filter { it.isNotBlank() && it !in names }
             )
         }.toMap()
     }
@@ -186,6 +189,7 @@ object LeaderSuccession {
     /**
      * The player's term end at [turn] on the NPC stream of (gameSeed, nation, turn): [democracy] holds an election on
      * [opinion], other governments follow the A3 succession, a power struggle when P1's [powerStruggle] flag is set.
+     * An opposition win seats [oppositionLeader] (the cast's, NARRATIVE_PLAN §3.1) when given, else the next pool name.
      */
     fun holdPlayerTerm(
         rule: SuccessionRule,
@@ -195,7 +199,8 @@ object LeaderSuccession {
         democracy: Boolean,
         opinion: Double,
         powerStruggle: Boolean,
-        meanRelation: Double
+        meanRelation: Double,
+        oppositionLeader: String? = null
     ): PlayerSuccession {
         val rng = DeterministicRng.fromSeed(gameSeed, SALT_LEADER, turn.toLong(), rule.nation.ordinal.toLong())
         val nextElection = nextElectionTurn(rule, turn, rng)
@@ -215,6 +220,7 @@ object LeaderSuccession {
                 holds && eligible -> PlayerSuccessionKind.RE_ELECTED to stays
                 holds -> PlayerSuccessionKind.RULING_SUCCESSOR to successor(term.ideology + (swing * 2.0 - 1.0) * drift * 0.3)
                 else -> PlayerSuccessionKind.OPPOSITION_WIN to successor(opposingIdeology(rule, term, swing))
+                    .let { next -> oppositionLeader?.let { next.copy(name = it) } ?: next }
             }
             return PlayerSuccession(kind, term, next, opinion, p, share)
         }

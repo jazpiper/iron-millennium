@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Extended reign (T121+) leader succession rules. All successor names are fictional; firstElectionTurn follows each system's term calendar after 2009 (turn = (year-2000)*12 + month). ideology: 0 = dovish/multilateral, 1 = hawkish/nationalist.",
+  "description": "Extended reign (T121+) leader succession rules. All successor names are fictional; firstElectionTurn follows each system's term calendar after 2009 (turn = (year-2000)*12 + month). ideology: 0 = dovish/multilateral, 1 = hawkish/nationalist. castNames: the fictional cast pool (NARRATIVE_PLAN §3.1: ministers, opposition leader, reporter, rival power figure), disjoint from names.",
   "nations": {
     "USA": {
       "system": "PRESIDENTIAL", "termMonths": 48, "termJitterMonths": 0, "maxTerms": 2, "firstElectionTurn": 157,
@@ -13,6 +13,16 @@
         "퍼트리샤 케이넌 (Patricia Keynan)", "월터 핀치먼 (Walter Finchman)", "엘리너 브룩시 (Eleanor Brooksey)",
         "조너선 레이크먼 (Jonathan Rakeman)", "다이앤 코벌리 (Diane Coverley)", "새뮤얼 트렌섬 (Samuel Trentham)",
         "헬렌 보스버그 (Helen Vossberg)"
+      ],
+      "castNames": [
+        "러셀 앰버게이트 (Russell Ambergate)", "마거릿 콜든 (Margaret Colden)", "데릭 해스브룩 (Derek Hasbrook)",
+        "앤절라 위트모어 (Angela Whitmore)", "브랜던 칼리스 (Brandon Kallis)", "노라 펜윅 (Nora Fenwick)",
+        "클레이턴 브로드허스트 (Clayton Broadhurst)", "셸비 애커리 (Shelby Ackerly)", "해럴드 윈섬 (Harold Winsome)",
+        "그웬 톨리버 (Gwen Tolliver)", "에번 크레스웰 (Evan Creswell)", "미리엄 슬로컴 (Miriam Slocum)",
+        "루퍼스 데일워스 (Rufus Daleworth)", "코린 마스던 (Corinne Marsden)", "와이엇 펠럼 (Wyatt Pelham)",
+        "엘리스 브랜트우드 (Elise Brantwood)", "오스틴 크로필드 (Austin Crofield)", "테사 렌프로 (Tessa Renfrow)",
+        "마일스 하버섬 (Miles Habersham)", "로잘린 비커스태프 (Rosalyn Bickerstaff)", "더글러스 앤스트루서 (Douglas Anstruther)",
+        "페이 홀링워스 (Faye Hollingworth)", "레지널드 크레인 (Reginald Crane)", "질리언 스트랫퍼드 (Jillian Stratford)"
       ]
     },
     "CHN": {
@@ -24,6 +34,14 @@
         "탕무천 (Tang Muchen)", "루정캉 (Lu Zhengkang)", "샤오징란 (Xiao Jinglan)", "궈한치 (Guo Hanqi)",
         "셰톈위 (Xie Tianyu)", "위밍페이 (Yu Mingfei)", "펑쉬둥 (Peng Xudong)", "쩡리후이 (Zeng Lihui)",
         "뤄젠칭 (Luo Jianqing)", "바이수항 (Bai Suhang)", "천쯔위안 (Chen Ziyuan)", "롄웨이궈 (Lian Weiguo)"
+      ],
+      "castNames": [
+        "쑹이판 (Song Yifan)", "허루천 (He Luchen)", "차오지밍 (Cao Jiming)", "라이수란 (Lai Shulan)",
+        "둥하오위 (Dong Haoyu)", "판칭윈 (Pan Qingyun)", "진무량 (Jin Muliang)", "샤훙타오 (Xia Hongtao)",
+        "멍웨화 (Meng Yuehua)", "옌즈칭 (Yan Ziqing)", "페이원보 (Pei Wenbo)", "쑤리팅 (Su Liting)",
+        "잔춘린 (Zhan Chunlin)", "웨이샤오훙 (Wei Xiaohong)", "구전양 (Gu Zhenyang)", "탄쓰위 (Tan Siyu)",
+        "야오젠핑 (Yao Jianping)", "니윈샤 (Ni Yunxia)", "거린펑 (Ge Linfeng)", "화쯔첸 (Hua Ziqian)",
+        "런쑹보 (Ren Songbo)", "팡이눙 (Fang Yinong)", "지쑤허 (Ji Suhe)", "쉐밍위안 (Xue Mingyuan)"
       ]
     },
     "RUS": {
@@ -38,6 +56,16 @@
         "올가 드루지니나 (Olga Druzhinina)", "표트르 야로슬라베츠 (Pyotr Yaroslavets)", "막심 오스트로긴 (Maxim Ostrogin)",
         "콘스탄틴 베르홀라노프 (Konstantin Verkholanov)", "안톤 리소고로프 (Anton Lysogorov)",
         "세묜 가브릴첸코 (Semyon Gavrilchenko)", "마리나 콜체바 (Marina Koltseva)"
+      ],
+      "castNames": [
+        "보리스 칼라시닌 (Boris Kalashnin)", "예카테리나 볼로시나 (Yekaterina Voloshina)", "드미트리 오솔킨 (Dmitry Osolkin)",
+        "알렉세이 투만스키 (Alexei Tumansky)", "나탈리야 포고렐로바 (Natalia Pogorelova)", "이고르 벨로제르체프 (Igor Belozertsev)",
+        "파벨 쿠르간스키 (Pavel Kurgansky)", "율리야 메드노바 (Yulia Mednova)", "로만 스타로셀스키 (Roman Staroselsky)",
+        "키릴 오제로프 (Kirill Ozerov)", "빅토르 랴잔체프 (Viktor Ryazantsev)", "갈리나 수보티나 (Galina Subbotina)",
+        "블라디슬라프 테레흐킨 (Vladislav Terekhkin)", "아나스타시야 고르데예바 (Anastasia Gordeyeva)", "미하일 자볼린 (Mikhail Zabolin)",
+        "예고르 크리보노소프 (Yegor Krivonosov)", "베라 랴비니나 (Vera Ryabinina)", "티무르 가이눌린 (Timur Gainullin)",
+        "표도르 바르스키 (Fyodor Barsky)", "소피야 레비츠카야 (Sofia Levitskaya)", "아르툠 고로디셰프 (Artyom Gorodishchev)",
+        "루슬란 체르노브로프 (Ruslan Chernobrov)", "다리야 오볼렌체바 (Darya Obolentseva)", "겐나디 시로코프 (Gennady Shirokov)"
       ]
     },
     "JPN": {
@@ -51,6 +79,16 @@
         "기리타니 노부히코 (Kiritani Nobuhiko)", "야쓰시로 아키 (Yatsushiro Aki)", "히무로 세이지 (Himuro Seiji)",
         "나기사와 도모에 (Nagisawa Tomoe)", "사에구사 히로키 (Saegusa Hiroki)", "아마기 슌스케 (Amagi Shunsuke)",
         "가자미 노리코 (Kazami Noriko)"
+      ],
+      "castNames": [
+        "가미시로 데쓰야 (Kamishiro Tetsuya)", "우스이 가오리 (Usui Kaori)", "히노데 마코토 (Hinode Makoto)",
+        "세키가와 준 (Sekigawa Jun)", "도도로키 겐 (Todoroki Gen)", "아카바네 미호 (Akabane Miho)",
+        "오쿠무라 렌 (Okumura Ren)", "하야세 고타로 (Hayase Kotaro)", "미야비 사토미 (Miyabi Satomi)",
+        "기타조노 이사오 (Kitazono Isao)", "쓰쓰미 아야네 (Tsutsumi Ayane)", "니시오지 다카시 (Nishioji Takashi)",
+        "후지쿠라 유이 (Fujikura Yui)", "이누즈카 슈 (Inuzuka Shu)", "요코미조 겐타 (Yokomizo Kenta)",
+        "다카미네 나쓰 (Takamine Natsu)", "오가사와라 신 (Ogasawara Shin)", "시노미야 레이 (Shinomiya Rei)",
+        "가미야 다쓰키 (Kamiya Tatsuki)", "구스노키 하나 (Kusunoki Hana)", "아오야기 도루 (Aoyagi Toru)",
+        "이치조 마이 (Ichijo Mai)", "미나미카와 소타 (Minamikawa Sota)", "히라사와 에미 (Hirasawa Emi)"
       ]
     },
     "DEU": {
@@ -64,6 +102,16 @@
         "안케 슈테르니켈 (Anke Sternickel)", "베른트 할버슈타트 (Bernd Halberstadt)", "질케 아이히발트 (Silke Eichwald)",
         "하랄트 뵈티거 (Harald Boettiger)", "미리암 케슬라우 (Miriam Kesslau)", "콘라트 피셔링 (Konrad Fischerling)",
         "페트라 로젠탈러 (Petra Rosenthaler)"
+      ],
+      "castNames": [
+        "디트마어 볼케나우 (Dietmar Wolkenau)", "브리기테 잘츠만 (Brigitte Salzmann)", "위르겐 하이데캄프 (Juergen Heidekamp)",
+        "울리케 탄넨베르크 (Ulrike Tannenberg)", "라이너 브루너스하임 (Rainer Brunnersheim)", "코르넬리아 바이스뮐러 (Cornelia Weissmueller)",
+        "홀거 슈타인펠스 (Holger Steinfels)", "다그마어 렌첼 (Dagmar Renzel)", "폴커 아이젠로어 (Volker Eisenlohr)",
+        "크리스티아네 묄러스 (Christiane Moellers)", "에크하르트 탈하임 (Eckhart Talheim)", "지그리트 펠트캄프 (Sigrid Feldkamp)",
+        "마티아스 그뤼나우 (Matthias Gruenau)", "하이케 오스터만 (Heike Ostermann)", "루츠 베르크하우스 (Lutz Berghaus)",
+        "안드레아 쾰블 (Andrea Koelbl)", "니코 바르텐슈타인 (Nico Wartenstein)", "이름가르트 리히터펠트 (Irmgard Lichterfeld)",
+        "슈테펜 클라우스탈 (Steffen Klaustal)", "바르바라 호펜탈 (Barbara Hoffental)", "오토카르 빌덴 (Ottokar Wilden)",
+        "요나스 뮈렌슈타트 (Jonas Muehrenstadt)", "리자 엥겔하르트 (Lisa Engelhardt)", "베르너 쿠르츠바흐 (Werner Kurzbach)"
       ]
     },
     "GBR": {
@@ -77,6 +125,16 @@
         "휴 펠브리지 (Hugh Felbridge)", "이머전 스톡데일 (Imogen Stockdale)", "로버트 핀즈버리 (Robert Finsbury)",
         "엘리너 휫컴 (Eleanor Whitcombe)", "개러스 랜드레스 (Gareth Landreth)", "캐럴라인 애시그로브 (Caroline Ashgrove)",
         "토머스 렌들섬 (Thomas Rendlesham)"
+      ],
+      "castNames": [
+        "나이절 퍼시벌 (Nigel Percival)", "에이미 서더크로프트 (Amy Southercroft)", "크리스핀 헤일우드 (Crispin Halewood)",
+        "버나뎃 클래리지 (Bernadette Claridge)", "퍼거스 애버내시 (Fergus Abernethy)", "로즈메리 킨케이드 (Rosemary Kincaid)",
+        "줄리언 페어브라더 (Julian Fairbrother)", "시오반 맥가비 (Siobhan McGarvie)", "에드먼드 홀크로프트 (Edmund Holcroft)",
+        "클레멘타인 애트우드 (Clementine Atwood)", "데이미언 스크리븐 (Damian Scriven)", "페넬로피 그레인저 (Penelope Granger)",
+        "루퍼트 블랙모어 (Rupert Blackmore)", "이소벨 크레이그헤드 (Isobel Craighead)", "마커스 펠텀 (Marcus Feltham)",
+        "애너벨 라이트시 (Annabel Lightsey)", "콜린 애시던 (Colin Ashdon)", "브리짓 우드퍼드 (Bridget Woodford)",
+        "앵거스 맥크린들 (Angus McCrindle)", "헤일리 프레스트버리 (Hayley Prestbury)", "스튜어트 벨링엄 (Stuart Bellingham)",
+        "그레이스 오클리 (Grace Oakley)", "레너드 킬번 (Leonard Kilburn)", "모이라 손힐 (Moira Thornhill)"
       ]
     },
     "FRA": {
@@ -90,6 +148,16 @@
         "이자벨 퐁크레 (Isabelle Foncret)", "앙투안 브레비에르 (Antoine Breviere)", "클로에 사베른 (Chloe Saverne)",
         "마티외 라루이 (Mathieu Larrouy)", "폴린 지라르데 (Pauline Girardet)", "에티엔 볼랑제 (Etienne Vaulanger)",
         "노에미 카스텔브라크 (Noemie Castelbrac)"
+      ],
+      "castNames": [
+        "바스티앙 르브라 (Bastien Lebras)", "아델 모리소 (Adele Morisseau)", "쥘리앵 데샹보 (Julien Deschambault)",
+        "마농 피카르디 (Manon Picardie)", "그레구아르 뒤발롱 (Gregoire Duvallon)", "세실 라퐁드 (Cecile Lafonde)",
+        "위그 마르슬랭 (Hugues Marcelin)", "오드 벨쿠르 (Aude Bellecour)", "로맹 사뉴 (Romain Sagne)",
+        "쥐스틴 오베르니 (Justine Auverny)", "파트리스 드랑시 (Patrice Drancy)", "소피 몽클라르 (Sophie Montclar)",
+        "레미 퐁타뇽 (Remy Pontagnon)", "엘레오노르 바셰 (Eleonore Vacher)", "다미앵 로슈베르 (Damien Rochevert)",
+        "마르그리트 샤틀랭 (Marguerite Chatelain)", "시릴 부아세 (Cyrille Boisset)", "앙젤 투르넬 (Angele Tournel)",
+        "프레데리크 졸리베 (Frederic Jolivet)", "클라라 마르상 (Clara Marsant)", "브누아 레스칼 (Benoit Lescal)",
+        "앙브루아즈 페랭 (Ambroise Perrin)", "루이즈 데마레 (Louise Desmarais)", "테오 샹베리 (Theo Chambery)"
       ]
     },
     "IND": {
@@ -103,6 +171,16 @@
         "수레시 판다르카르 (Suresh Pandharkar)", "니르말 카시바르 (Nirmal Kashivar)", "아누라다 벨란카르 (Anuradha Velankar)",
         "하리시 마트루 (Harish Matroo)", "디팍 우파랄 (Deepak Uparal)", "사비트리 나가르코트 (Savitri Nagarkot)",
         "로히트 데사이카르 (Rohit Desaikar)"
+      ],
+      "castNames": [
+        "아디티야 사르나이크 (Aditya Sarnaik)", "메그나 콜하트카르 (Meghna Kolhatkar)", "비벡 다르마디카리 (Vivek Dharmadhikari)",
+        "난디니 벨루르카르 (Nandini Velurkar)", "프라카시 무다가비 (Prakash Mudagavi)", "이샤 바랄리 (Isha Varali)",
+        "카란 데브라지 (Karan Devraj)", "슈웨타 코라디 (Shweta Koradi)", "마헤시 탐바레 (Mahesh Tambare)",
+        "디비야 사트푸테 (Divya Satpute)", "아자이 판데리 (Ajay Panderi)", "레카 마할링감 (Rekha Mahalingam)",
+        "니킬 바스와니 (Nikhil Vaswani)", "푸자 라이차우두리 (Pooja Raichaudhuri)", "고팔 셰노이 (Gopal Shenoy)",
+        "아누파마 치플룬카르 (Anupama Chiplunkar)", "비노드 탈와르카르 (Vinod Talwarkar)", "시탈 메흐로트라 (Sheetal Mehrotra)",
+        "칼리안 바르데 (Kalyan Barde)", "자얀티 날라왈라 (Jayanti Nalawala)", "수디르 카마트카르 (Sudhir Kamatkar)",
+        "파드미니 가이콰르 (Padmini Gaikwar)", "라가브 사흐니 (Raghav Sahni)", "타루나 비슈트 (Taruna Bisht)"
       ]
     },
     "BRA": {
@@ -116,6 +194,16 @@
         "치아구 라고아세카 (Tiago Lagoa-Seca)", "파트리시아 아마랄리나 (Patricia Amaralina)", "호드리구 파르나미링 (Rodrigo Parnamirim)",
         "시모니 이타베라바 (Simone Itaberaba)", "카이우 벤투렐리 (Caio Venturelli)", "라리사 몬치베르지 (Larissa Monteverde)",
         "비니시우스 아라카치 (Vinicius Aracati)"
+      ],
+      "castNames": [
+        "레안드루 바헤이라 (Leandro Barreira)", "이자벨라 콘세이상 (Isabela Conceicao)", "마테우스 카브랄리나 (Mateus Cabralina)",
+        "아드리아나 피멘테이라 (Adriana Pimenteira)", "디에구 사바라 (Diego Sabara)", "가브리엘라 우바타 (Gabriela Ubata)",
+        "페드루 파라나과 (Pedro Paranagua)", "카롤리나 이리리 (Carolina Iriri)", "브루누 마카하니 (Bruno Macahani)",
+        "아만다 소로카바 (Amanda Sorocaba)", "엔히키 투카누 (Henrique Tucano)", "레치시아 브라가니나 (Leticia Braganina)",
+        "주앙 파울루 이타쿠루 (Joao Paulo Itacuru)", "마리아나 칸타갈루 (Mariana Cantagalo)", "펠리피 아라우카리아 (Felipe Araucaria)",
+        "비토리아 세하두 (Vitoria Serrado)", "레오나르두 쿠이아바누 (Leonardo Cuiabano)", "다니엘라 이포주카 (Daniela Ipojuca)",
+        "세르지우 망가리바 (Sergio Mangariba)", "하켈 지라소우 (Raquel Girassol)", "아우구스투 카누두스 (Augusto Canudos)",
+        "탈리타 모헤치스 (Talita Morretes)", "에두아르두 파카라이마 (Eduardo Pacaraima)", "헤베카 사비아라 (Rebeca Sabiara)"
       ]
     },
     "KOR": {
@@ -127,6 +215,14 @@
         "독고민재 (Dokgo Min-jae)", "서문하린 (Seomun Ha-rin)", "사공준혁 (Sagong Jun-hyeok)", "동방서율 (Dongbang Seo-yul)",
         "탁세온 (Tak Se-on)", "편도하 (Pyeon Do-ha)", "빈서강 (Bin Seo-gang)", "기태율 (Gi Tae-yul)",
         "봉하진 (Bong Ha-jin)", "위서준 (Wi Seo-jun)", "맹도겸 (Maeng Do-gyeom)", "견우람 (Gyeon U-ram)"
+      ],
+      "castNames": [
+        "표진우 (Pyo Jin-u)", "석하람 (Seok Ha-ram)", "옥재경 (Ok Jae-gyeong)", "단서윤 (Dan Seo-yun)",
+        "국태호 (Guk Tae-ho)", "계민성 (Gye Min-seong)", "모지환 (Mo Ji-hwan)", "어경수 (Eo Gyeong-su)",
+        "반서하 (Ban Seo-ha)", "천도율 (Cheon Do-yul)", "엄하윤 (Eom Ha-yun)", "채무겸 (Chae Mu-gyeom)",
+        "왕지석 (Wang Ji-seok)", "육선재 (Yuk Seon-jae)", "마태령 (Ma Tae-ryeong)", "길한솔 (Gil Han-sol)",
+        "도윤겸 (Do Yun-gyeom)", "하서림 (Ha Seo-rim)", "진규담 (Jin Gyu-dam)", "염세진 (Yeom Se-jin)",
+        "설도현 (Seol Do-hyeon)", "원하경 (Won Ha-gyeong)", "금채윤 (Geum Chae-yun)", "남태주 (Nam Tae-ju)"
       ]
     }
   }
