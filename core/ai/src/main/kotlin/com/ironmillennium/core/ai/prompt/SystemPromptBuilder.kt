@@ -43,7 +43,8 @@ data class PromptStateSnapshot(
     val forexBillions: Double = 96.0
 )
 
-enum class PruneStage { WORLD_RECORDS, DOSSIER, PLAYER_ORDER, DIPLOMACY, HARD_TRUNCATE }
+/** Applied in declaration order: [MEMORY] line by line, [CAST] down to one member, then the documented cascade. */
+enum class PruneStage { MEMORY, CAST, WORLD_RECORDS, DOSSIER, PLAYER_ORDER, DIPLOMACY, HARD_TRUNCATE }
 
 /** Selects the stable prefix: the 2000-2010 campaign or the alternate-history extended reign (T121+). */
 enum class PromptEra { CAMPAIGN, EXTENDED }
@@ -65,6 +66,9 @@ object SystemPromptBuilder {
     const val INPUT_TOKEN_CEILING: Int = 400
     const val WORLD_MAX_RECORDS: Int = 3
     const val WORLD_MAX_TOKENS: Int = 25
+    const val CAST_MAX_MEMBERS: Int = 3
+    const val CAST_MAX_TOKENS: Int = 30
+    const val MEMORY_MAX_TOKENS: Int = 40
 
     /** Cacheable stable prefix (≤120 heuristic tokens); the JSON schema itself is enforced by the GBNF grammar. */
     const val BASE_SYSTEM_PROMPT: String = """Iron Millennium GM (2000-2010). Write in Korean.
@@ -91,23 +95,30 @@ Never name real persons or reference real post-2010 events."""
         PromptEra.EXTENDED -> EXTENDED_SYSTEM_PROMPT
     }
 
+    /** [cast]: pre-formatted members, most important first; [memory]: chronicle lines, most relevant first (N2 fills both). */
     fun build(
         state: PromptStateSnapshot,
         world: PromptWorld?,
         persona: AiPersona,
         counter: TokenCounter,
-        era: PromptEra = PromptEra.CAMPAIGN
+        era: PromptEra = PromptEra.CAMPAIGN,
+        cast: List<String> = emptyList(),
+        memory: List<String> = emptyList()
     ): BuiltPrompt {
         val base = basePrompt(era)
         var activeState = state
         var records = world?.records.orEmpty().take(WORLD_MAX_RECORDS)
         var worldDossier = world?.dossier
+        var castMembers = cast.take(CAST_MAX_MEMBERS)
+        var memoryLines = memory
         val pruned = mutableListOf<PruneStage>()
 
         fun assemble(): PromptParts = PromptParts(
             stablePrefix = base,
             dynamicSuffix = persona.promptModifier + "\n\n" +
-                formatStateSnapshot(activeState, records, worldDossier, world?.gravityTag, counter)
+                formatStateSnapshot(activeState, records, worldDossier, world?.gravityTag, counter) +
+                listOf(formatCastBlock(castMembers, counter), formatMemoryBlock(memoryLines, counter))
+                    .filter { it.isNotEmpty() }.joinToString("") { "\n$it" }
         )
         fun measure(parts: PromptParts) = counter.count(parts.stablePrefix) + counter.count(parts.dynamicSuffix)
 
@@ -117,6 +128,22 @@ Never name real persons or reference real post-2010 events."""
         fun reassemble() {
             parts = assemble()
             tokens = measure(parts)
+        }
+
+        if (over() && formatMemoryBlock(memoryLines, counter).isNotEmpty()) {
+            pruned += PruneStage.MEMORY
+            while (over() && memoryLines.isNotEmpty()) {
+                memoryLines = memoryLines.dropLast(1)
+                reassemble()
+            }
+        }
+
+        if (over() && castMembers.size > 1) {
+            pruned += PruneStage.CAST
+            while (over() && castMembers.size > 1) {
+                castMembers = castMembers.dropLast(1)
+                reassemble()
+            }
         }
 
         if (over() && records.isNotEmpty()) {
@@ -172,11 +199,22 @@ Never name real persons or reference real post-2010 events."""
     }
 
     /** `[WORLD] r1 | r2 | r3`, capped at [WORLD_MAX_RECORDS] records and [WORLD_MAX_TOKENS] tokens; empty if none fit. */
-    fun formatWorldBlock(records: List<String>, counter: TokenCounter): String {
-        var kept = records.take(WORLD_MAX_RECORDS)
+    fun formatWorldBlock(records: List<String>, counter: TokenCounter): String =
+        cappedBlock("[WORLD] ", records.take(WORLD_MAX_RECORDS), WORLD_MAX_TOKENS, counter)
+
+    /** `[CAST] m1 | m2 | m3`, capped at [CAST_MAX_MEMBERS] members and [CAST_MAX_TOKENS] tokens; empty if none fit. */
+    fun formatCastBlock(members: List<String>, counter: TokenCounter): String =
+        cappedBlock("[CAST] ", members.take(CAST_MAX_MEMBERS), CAST_MAX_TOKENS, counter)
+
+    /** `[MEMORY] l1 | l2 ...`, the leading lines that fit [MEMORY_MAX_TOKENS]; empty if none fit. */
+    fun formatMemoryBlock(lines: List<String>, counter: TokenCounter): String =
+        cappedBlock("[MEMORY] ", lines, MEMORY_MAX_TOKENS, counter)
+
+    private fun cappedBlock(tag: String, items: List<String>, maxTokens: Int, counter: TokenCounter): String {
+        var kept = items
         while (kept.isNotEmpty()) {
-            val block = "[WORLD] " + kept.joinToString(" | ")
-            if (counter.count(block) <= WORLD_MAX_TOKENS) return block
+            val block = tag + kept.joinToString(" | ")
+            if (counter.count(block) <= maxTokens) return block
             kept = kept.dropLast(1)
         }
         return ""

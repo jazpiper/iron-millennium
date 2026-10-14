@@ -175,8 +175,14 @@ class AiGameMaster private constructor(
     )
 
     /** Measured with [TokenCounter.HEURISTIC]: the engine is owned by the inference thread and must not be called from here. */
-    fun buildTurnPrompt(state: PromptStateSnapshot, digest: EngineWorldDigest? = null): BuiltPrompt =
-        SystemPromptBuilder.build(state, digest?.let(WorldDigestMapper::toPromptWorld), activePersona, TokenCounter.HEURISTIC, promptEra)
+    fun buildTurnPrompt(
+        state: PromptStateSnapshot,
+        digest: EngineWorldDigest? = null,
+        cast: List<String> = emptyList(),
+        memory: List<String> = emptyList()
+    ): BuiltPrompt = SystemPromptBuilder.build(
+        state, digest?.let(WorldDigestMapper::toPromptWorld), activePersona, TokenCounter.HEURISTIC, promptEra, cast, memory
+    )
 
     fun speculate(turn: Int, candidates: List<Candidate>): EnqueueResult = preGenQueue.beginSpeculation(turn, candidates)
 
