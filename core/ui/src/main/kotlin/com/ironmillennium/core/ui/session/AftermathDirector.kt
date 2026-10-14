@@ -88,8 +88,8 @@ class AftermathDirector {
 
     /**
      * Rolls the records due by [turn] (probability, then condition): passing ones become ready, failing ones are dropped,
-     * as are due ones whose follow-up is [AftermathContext.recent]. When [slotFree], the oldest ready one becomes [turn]'s
-     * firing; otherwise ready ones keep waiting.
+     * as are due ones whose follow-up is [AftermathContext.recent]. When [slotFree], the oldest ready one whose condition
+     * still holds becomes [turn]'s firing (staler ones are dropped); otherwise ready ones keep waiting.
      */
     fun next(turn: Int, context: AftermathContext, gameSeed: Long, slotFree: Boolean): AftermathFiring? {
         val rolled = state.pending.mapNotNull { r ->
@@ -101,8 +101,10 @@ class AftermathDirector {
                 else -> null
             }
         }
-        val fired = rolled.filter { it.ready }.minWithOrNull(compareBy<PendingAftermath>({ it.dueTurn }, { it.seq }))?.takeIf { slotFree }
-        state = if (fired == null) state.copy(pending = rolled) else state.copy(pending = rolled - fired, current = AftermathFiring(turn, fired))
+        val queue = if (slotFree) rolled.filter { it.ready }.sortedWith(compareBy({ it.dueTurn }, { it.seq })) else emptyList()
+        val stale = queue.takeWhile { !holds(it, context) }
+        val fired = queue.getOrNull(stale.size)
+        state = if (fired == null) state.copy(pending = rolled - stale.toSet()) else state.copy(pending = rolled - stale.toSet() - fired, current = AftermathFiring(turn, fired))
         return state.current?.takeIf { fired != null }
     }
 
