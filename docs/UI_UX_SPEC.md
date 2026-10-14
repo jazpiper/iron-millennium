@@ -702,6 +702,8 @@ graph TD
 +-------------------------------------------------------------------+
 ```
 
+**헤더 체제·지도자 줄(POLITICS_PLAN P5).** CLI 대시보드 헤더의 DEFCON 줄 아래에 `체제: 민주주의 | 지도자: 김대중 (Kim Dae-jung) · 성향 온건`이 붙는다. 값은 `DashboardHeaderState.governmentLabel`(체제 한국어 이름), `leaderName`(`WorldState.leaders`의 현직), `leaderLeaning`(정부 성향 온건·중도·강경, 없으면 생략)이다. 체제가 바뀌거나(체제 전환 위기·개헌) 지도자가 교체되면 같은 턴에 바뀐다. 줄이 화면 폭을 넘으면 다른 헤더 줄처럼 잘린다.
+
 #### Jetpack Compose 구현 코드
 ```kotlin
 @Composable

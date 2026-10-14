@@ -20,6 +20,9 @@ data class DashboardHeaderState(
     val nationId: String = "KOR",
     val nationName: String = "대한민국",
     val leaderName: String = "김대중",
+    val governmentLabel: String = "민주주의",
+    /** Ruling government's leaning label (온건/중도/강경); null when the caller has no leader profile. */
+    val leaderLeaning: String? = null,
     val theaterLabel: String = "동아시아",
     val difficulty: Difficulty = Difficulty.NORMAL
 )

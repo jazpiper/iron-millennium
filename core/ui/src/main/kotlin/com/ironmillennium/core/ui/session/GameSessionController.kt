@@ -12,6 +12,7 @@ import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.Government
+import com.ironmillennium.core.engine.model.Leaning
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.model.TurnSnapshot
@@ -376,7 +377,13 @@ class GameSessionController(
             "- 정권 교체: ${it.previous} → ${it.successor}. 새 정부 허니문으로 야당 압력이 " +
                 "${SimulationConstants.OPPOSITION_HONEYMOON.toInt()} 줄어듭니다."
         } ?: reignRecords.governmentChanges.lastOrNull()?.takeIf { it.turn == turn - 1 }?.let {
-            "- 체제 전환(${it.cause.labelKo}): ${it.from.labelKo} → ${it.to.labelKo}, 지도자 ${it.leader}."
+            if (it.cause == GovernmentChangeCause.AMENDMENT) "- 개헌 발효: ${it.from.labelKo} → ${it.to.labelKo}, 지도자 ${it.leader} 유임."
+            else "- 체제 전환(${it.cause.labelKo}): ${it.from.labelKo} → ${it.to.labelKo}, 지도자 ${it.leader}."
+        }
+        // Started last turn = billed once; derived from the project so a load of this turn shows it again.
+        val amendmentStart = projects.activeAmendment?.takeIf { it.remainingMonths == it.durationMonths - 1 }?.let {
+            "- 개헌 착수: ${it.projectName.removePrefix("개헌: ")}, ${TurnClock.dotted(turn + it.remainingMonths - 1)} 말 발효 예정. " +
+                "진행 중 야당 압력이 매달 ${ConstitutionalAmendment.OPPOSITION_MONTHLY.toInt()} 오릅니다."
         }
         // A pending regime crisis comes first: its new leader replaces the term, so no election is announced under it.
         val termEnd = worldState.leaderTerms[turnEngine.playerNation]
@@ -389,7 +396,7 @@ class GameSessionController(
             val label = modal.choices.firstOrNull { it.choiceId == modal.selectedChoiceId }?.label ?: modal.selectedChoiceId
             "- 직전 위기 결단: $label 조치 채택 및 현장 집행 착수."
         }
-        return listOfNotNull(scheduledNotice, leaderNotice, termEnd, warNotice, lastCmd, lastChoice).joinToString("\n").ifBlank { null }
+        return listOfNotNull(scheduledNotice, amendmentStart, leaderNotice, termEnd, warNotice, lastCmd, lastChoice).joinToString("\n").ifBlank { null }
     }
 
     /** T121 world-news lines for the "continue" handover of every major (the player's first), as the old T122 digest showed. */
@@ -451,7 +458,9 @@ class GameSessionController(
     private fun resolveRegimeCrisis(modal: CrisisModalState, choiceId: String): Boolean {
         val choice = RegimeTransition.Choice.byId(choiceId)?.takeIf { c -> modal.choices.any { it.choiceId == c.id } } ?: return false
         RegimeTransition.applyCosts(choice, turnEngine)
-        changeGovernment(choice.target(government), choice.cause)
+        val target = choice.target(government)
+        if (target != government) projects.voidAmendment()
+        changeGovernment(target, choice.cause)
         regimeCrisisPending = false
         reignRecords = reignRecords.copy(lowStabilityStreak = 0)
 
@@ -624,7 +633,10 @@ class GameSessionController(
     /** Steps 1-2 of [advanceTurn]: project / covert-op billing, then the domestic + world step. */
     private fun stepSimulation(): TurnEngineResult {
         val state = engine.state
-        if (crisis.addFlags(projects.advanceMonth(state))) publishSessionFlags()
+        val month = projects.advanceMonth(state)
+        if (crisis.addFlags(month.flags)) publishSessionFlags()
+        // A completed amendment takes effect before this month's step, so the step already runs under the new government.
+        month.amendedTo?.let { changeGovernment(it, GovernmentChangeCause.AMENDMENT) }
         val completedOps = covert.advanceMonth(state, playerNation())
         if (completedOps.isNotEmpty()) {
             pendingOrders = pendingOrders.copy(covertOperations = pendingOrders.covertOperations + completedOps)
@@ -728,6 +740,26 @@ class GameSessionController(
         val cancelled = projects.cancel(projectId, engine.state)
         if (cancelled) publishAll()
         return cancelled
+    }
+
+    /** The running constitutional amendment (a project in [activeProjects]), if any. */
+    val activeAmendment: NationalProjectState? get() = projects.activeAmendment
+
+    /** Governments a constitutional amendment could target now; empty outside the extended reign, under a regime crisis or while one runs. */
+    fun amendmentTargets(): List<Government> =
+        if (amendmentBlocker() != null || projects.activeAmendment != null) emptyList() else ConstitutionalAmendment.targets(government)
+
+    /** Starts the constitutional amendment toward [target] (POLITICS_PLAN P5); it takes effect through [changeGovernment] when done. */
+    fun startAmendment(target: Government): ProjectStartResult {
+        val result = amendmentBlocker() ?: projects.startAmendment(government, target, engine.state)
+        if (result == ProjectStartResult.STARTED) publishAll()
+        return result
+    }
+
+    private fun amendmentBlocker(): ProjectStartResult? = when {
+        _sessionState.value.phase != SessionPhase.EXTENDED -> ProjectStartResult.NOT_EXTENDED
+        regimeCrisisPending -> ProjectStartResult.REGIME_CRISIS_PENDING
+        else -> null
     }
 
     // ---- Research (engine-owned ResearchManager; costs are billed inside the engine step) ----
@@ -1040,6 +1072,7 @@ class GameSessionController(
             nationId = session.playerNationId,
             nationName = session.playerNationName,
             leaderName = session.playerLeaderName,
+            leaderLeaning = Leaning.of(governmentIdeology),
             theaterLabel = identity.theaterLabel,
             difficulty = engine.difficulty
         )

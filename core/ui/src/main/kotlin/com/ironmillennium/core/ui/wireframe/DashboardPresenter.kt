@@ -1,6 +1,7 @@
 package com.ironmillennium.core.ui.wireframe
 
 import com.ironmillennium.core.engine.model.Difficulty
+import com.ironmillennium.core.engine.model.Leaning
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.rules.SimulationFormulas
 import com.ironmillennium.core.ui.model.*
@@ -42,6 +43,7 @@ object DashboardPresenter {
         nationId: String = "KOR",
         nationName: String = "대한민국",
         leaderName: String = "김대중",
+        leaderLeaning: Leaning? = null,
         theaterLabel: String = "동아시아",
         difficulty: Difficulty = Difficulty.NORMAL
     ): DashboardUiState {
@@ -66,6 +68,8 @@ object DashboardPresenter {
             nationId = nationId,
             nationName = nationName,
             leaderName = leaderName,
+            governmentLabel = state.government.labelKo,
+            leaderLeaning = leaderLeaning?.labelKo,
             theaterLabel = theaterLabel,
             difficulty = difficulty
         )
