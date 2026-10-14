@@ -204,6 +204,7 @@ fun executeCommand(
         CliCommand.Continue -> handleContinueCommand(controller)
         CliCommand.Retire -> handleRetireCommand(controller)
         is CliCommand.Report -> handleReportCommand(controller, command)
+        is CliCommand.ReportHistory -> handleReportHistoryCommand(controller, command)
         CliCommand.Cast -> println(castScreen(controller))
         CliCommand.Press -> println(renderer.renderPress(controller.press()))
         CliCommand.Letters -> println(renderer.renderLetters(controller.letters()))
@@ -372,6 +373,23 @@ fun handleAutoCommand(controller: GameSessionController, driver: TurnDriver, req
 fun handleReportCommand(controller: GameSessionController, command: CliCommand.Report): Long? {
     val id = controller.reportGeneratedContent(command.reason, command.note)
     if (id == null) println("[-] 신고할 AI 생성 콘텐츠가 아직 없습니다.") else println("[+] 신고가 접수되었습니다 (#$id)")
+    return id
+}
+
+/** `report history [N]`: chapter N as `history` numbers it (default the latest); its other paragraphs are templates. */
+fun handleReportHistoryCommand(controller: GameSessionController, command: CliCommand.ReportHistory): Long? {
+    val chapters = controller.eraChapters()
+    if (chapters.isEmpty()) {
+        println("[-] 아직 쓰인 역사책 장이 없습니다.")
+        return null
+    }
+    val number = command.chapter ?: chapters.size
+    if (number > chapters.size) {
+        println("[-] Usage: report history [1..${chapters.size}] <사유> [메모] (신고 역사)")
+        return null
+    }
+    val id = controller.reportEraChapter(command.reason, command.note, number)
+    if (id == null) println("[-] 역사책 제${chapters[number - 1].number}장에는 신고할 AI 생성 문단이 없습니다.") else println("[+] 신고가 접수되었습니다 (#$id)")
     return id
 }
 
@@ -611,8 +629,10 @@ fun printHelp() {
         auto <N>          - Advance up to N turns (max 3); stops on crisis, resource deficit or DEFCON change
         continue          - After the Turn 120 scorecard: keep ruling into the extended reign (2010+)
         retire            - From the Turn 120 scorecard or the extended reign: end the session
-        report <사유> [메모]- Report the last AI-generated text, any kind (신고; offensive|hateful|sexual|violent|
+        report <사유> [메모]- Report the latest AI-generated text shown (신고; offensive|hateful|sexual|violent|
                             misinformation|real_person|other / 불쾌|혐오|선정|폭력|허위|실존인물|기타)
+        report history [N] <사유> [메모]
+                          - Report the AI paragraphs of era chapter N (default: latest; 신고 역사 [N])
         reports           - Show the number of submitted AI content reports
         reports export <p>- Export all AI content reports as JSONL to path <p>
         q, quit           - Exit Situation Room

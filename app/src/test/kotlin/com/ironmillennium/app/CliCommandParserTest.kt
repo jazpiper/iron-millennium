@@ -139,6 +139,16 @@ class CliCommandParserTest {
     }
 
     @Test
+    fun reportHistoryTargetsAnEraChapter() {
+        assertEquals(CliCommand.ReportHistory(null, AiReportReason.OTHER, null), parse("report history other"))
+        assertEquals(CliCommand.ReportHistory(2, AiReportReason.MISINFORMATION, "날짜가 틀림"), parse("신고 역사 2 허위 날짜가 틀림"))
+        assertEquals(CliCommand.ReportHistory(1, AiReportReason.REAL_PERSON, null), parse("report HISTORY 1 실존인물"))
+        for (bad in listOf("report history", "report history 2", "report history 0 기타", "신고 역사 둘 기타")) {
+            assertEquals(CliCommand.Usage(CliCommandParser.REPORT_USAGE), parse(bad), bad)
+        }
+    }
+
+    @Test
     fun reportsCountAndExport() {
         assertEquals(CliCommand.ReportCount, parse("reports"))
         assertEquals(CliCommand.ReportExport("/tmp/r.jsonl"), parse("reports export /tmp/r.jsonl"))

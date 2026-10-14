@@ -3,6 +3,7 @@ package com.ironmillennium.app
 import com.ironmillennium.core.ai.engine.MockLlmEngine
 import com.ironmillennium.core.ai.engine.UnavailableLlmEngine
 import com.ironmillennium.core.ai.service.AiGameMaster
+import com.ironmillennium.core.database.model.AiContentKind
 import com.ironmillennium.core.database.model.AiReportReason
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.ui.audio.NoOpAudioEngineService
@@ -68,6 +69,38 @@ class CliSessionCommandsTest {
         val lines = Files.readAllLines(out).filter { it.isNotBlank() }
         assertEquals(1, lines.size)
         assertTrue(lines[0].contains("MISINFORMATION") && lines[0].contains("사실과 다름"))
+        controller.close()
+    }
+
+    @Test
+    fun reportHistoryReportsTheChaptersModelParagraphsWhateverWasShownLater() {
+        val overview = "거센 시련 속에서도 나라는 방향을 잃지 않았고, 그 선택들은 다음 시대의 토대가 되었다."
+        val ai = AiGameMaster(MockLlmEngine().apply { setResponseForPrompt("[PART] 개관", overview) })
+        val controller = GameSessionController(aiGameMaster = ai, audioService = NoOpAudioEngineService())
+        controller.startSession("KOR", gameSeed = 11L)
+        val renderer = AnsiBunkerRenderer(enableAnsiColor = false)
+        val driver = TurnDriver(controller)
+        fun run(line: String) = captureOut {
+            executeCommand(controller, renderer, driver, CliCommandParser.parse(line, controller.sessionState.value.activeView, driver.hasPendingCrisis())!!)
+        }
+
+        assertTrue(run("신고 역사 기타").contains("아직 쓰인 역사책 장이 없습니다"))
+        driver.playthrough(GameSessionController.CAMPAIGN_TURNS)
+        assertTrue(ai.awaitIdle(5_000))
+        assertTrue(run("report history 2 기타").contains("Usage: report history [1..1]"))
+        assertTrue(run("신고 역사 기타 문단 확인").contains("신고가 접수되었습니다"))
+
+        assertTrue(controller.continueCampaign())
+        driver.autoResolveCrisis()
+        controller.advanceTurn()
+        assertTrue(run("report history 1 허위").contains("신고가 접수되었습니다"))
+        val reports = controller.gameStateRepository.aiContentReports.list()
+        assertEquals(2, reports.size)
+        for (r in reports) {
+            assertEquals(GameSessionController.CAMPAIGN_TURNS, r.turnNumber)
+            assertEquals(AiContentKind.CHRONICLE, r.contentKind)
+            assertTrue(r.contentExcerpt.contains(overview), r.contentExcerpt)
+        }
         controller.close()
     }
 

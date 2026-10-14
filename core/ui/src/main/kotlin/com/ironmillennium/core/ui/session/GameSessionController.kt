@@ -1194,6 +1194,12 @@ class GameSessionController(
         kind: NarrativeKind = NarrativeKind.BRIEFING
     ): Long? = briefings.report(gameStateRepository.aiContentReports, activeSlotId, reason, note, turn, kind)
 
+    /** Reports the AI paragraphs of era chapter [number] (1-based, as [eraChapters] lists them); null without such. */
+    fun reportEraChapter(reason: AiReportReason, note: String?, number: Int): Long? {
+        val digest = era.closed.getOrNull(number - 1) ?: return null
+        return reportGeneratedContent(reason, note, requireNotNull(digest.metrics).turn, NarrativeKind.ERA)
+    }
+
     /** Displayed AI text and budget misses of this session (persisted with every save). */
     internal val narrative: NarrativeStore get() = briefings.narrative
 

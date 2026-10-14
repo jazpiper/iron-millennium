@@ -32,6 +32,9 @@ sealed class CliCommand {
     data object Retire : CliCommand()
     data class Auto(val turns: Int) : CliCommand()
     data class Report(val reason: AiReportReason, val note: String?) : CliCommand()
+
+    /** Reports the AI paragraphs of an era chapter; [chapter] is null (the latest) or numbered as `history` shows it. */
+    data class ReportHistory(val chapter: Int?, val reason: AiReportReason, val note: String?) : CliCommand()
     data object ReportCount : CliCommand()
 
     /** The fictional cast and the latest chronicle lines (NARRATIVE_PLAN N2). */
@@ -68,7 +71,7 @@ object CliCommandParser {
     )
 
     const val REPORT_USAGE =
-        "[-] Usage: report|신고 <offensive|hateful|sexual|violent|misinformation|real_person|other> [메모] " +
+        "[-] Usage: report|신고 [history|역사 [N]] <offensive|hateful|sexual|violent|misinformation|real_person|other> [메모] " +
             "(한글: 불쾌|혐오|선정|폭력|허위|실존인물|기타)"
 
     const val DIPLO_USAGE = "[-] Usage: diplo <USA|CHN|RUS|JPN|DEU|GBR|FRA|IND|BRA|KOR> <서한 내용> (외교)"
@@ -139,11 +142,25 @@ object CliCommandParser {
         }
     }
 
+    /** `report <reason> [note]`, or `report history [N] <reason> [note]` for an era chapter (reasons are never numbers). */
     private fun parseReport(arg: String): CliCommand {
         val tokens = arg.split("\\s+".toRegex(), limit = 2)
-        val reason = tokens.firstOrNull()?.takeIf { it.isNotEmpty() }?.let(::reportReason)
-            ?: return CliCommand.Usage(REPORT_USAGE)
-        return CliCommand.Report(reason, tokens.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() })
+        if (tokens[0].lowercase() !in setOf("history", "역사")) {
+            val (reason, note) = reasonAndNote(arg) ?: return CliCommand.Usage(REPORT_USAGE)
+            return CliCommand.Report(reason, note)
+        }
+        val rest = tokens.getOrNull(1)?.trim().orEmpty()
+        val head = rest.split("\\s+".toRegex(), limit = 2)
+        val chapter = head[0].toIntOrNull()
+        val (reason, note) = reasonAndNote(if (chapter == null) rest else head.getOrNull(1)?.trim().orEmpty())
+            ?.takeIf { chapter == null || chapter >= 1 } ?: return CliCommand.Usage(REPORT_USAGE)
+        return CliCommand.ReportHistory(chapter, reason, note)
+    }
+
+    private fun reasonAndNote(arg: String): Pair<AiReportReason, String?>? {
+        val tokens = arg.split("\\s+".toRegex(), limit = 2)
+        val reason = tokens.firstOrNull()?.takeIf { it.isNotEmpty() }?.let(::reportReason) ?: return null
+        return reason to tokens.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     private fun parseReports(arg: String): CliCommand {
