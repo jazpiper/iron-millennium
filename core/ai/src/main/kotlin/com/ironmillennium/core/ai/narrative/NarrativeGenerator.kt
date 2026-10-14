@@ -20,7 +20,7 @@ sealed interface Narration {
 }
 
 /**
- * Free-text narrative jobs ([GrammarType.NONE]) on the SPECULATIVE lane at their kind's priority, cached per
+ * Free-text narrative jobs ([GrammarType.NONE]) on the SPECULATIVE lane at their kind's (or the caller's) priority, cached per
  * (turn, kind, key) until a later turn is requested. [acquire] never waits or touches the engine; only a clean STOP is cached. [invalidate] drops
  * everything and late completions of the old generation are discarded. Callers validate before display.
  */
@@ -42,7 +42,7 @@ class NarrativeGenerator(private val scheduler: InferenceScheduler, val capacity
      * Queues [key] unless it is closed, at [capacity] or already known (a FAILED key may be retried); a prompt over the
      * input ceiling acquires as OVER_BUDGET. Slots of turns before [Key.turn] are evicted first, cancelling their jobs.
      */
-    fun request(key: Key, prompt: PromptParts, sampling: SamplingParams): Boolean {
+    fun request(key: Key, prompt: PromptParts, sampling: SamplingParams, priority: Int = key.kind.schedulerPriority): Boolean {
         val (stale, gen) = synchronized(lock) {
             if (closed) return false
             val stale = evictBefore(key.turn)
@@ -54,7 +54,7 @@ class NarrativeGenerator(private val scheduler: InferenceScheduler, val capacity
         }
         stale.forEach { it.cancel() }
         if (gen == null) return false
-        val handle = scheduler.submit(prompt, GrammarType.NONE, sampling, InferenceScheduler.Lane.SPECULATIVE, key.kind.schedulerPriority)
+        val handle = scheduler.submit(prompt, GrammarType.NONE, sampling, InferenceScheduler.Lane.SPECULATIVE, priority)
         val current = synchronized(lock) {
             (gen == generation && slots[key]?.status == Status.SUBMITTED).also { if (it) handles[key] = handle }
         }

@@ -104,16 +104,18 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
     /**
      * Queues the unstored, not yet requested [items] for the window of [turn], after the briefing in the turn's budget
      * ([GenerationBudget][com.ironmillennium.core.ai.narrative.GenerationBudget] admits in kind priority order). Without
-     * [briefing] (a halted session's result screen) the window has no briefing to make room for.
+     * [briefing] (a halted session's result screen) the window has no briefing to make room for. A [chapterTurn] admits and
+     * runs era paragraphs ahead of chronicle lines and cast backgrounds ([NarrativeKind.CHAPTER_TURN_ORDER]).
      */
-    fun requestNarration(turn: Int, items: List<NarrationItem>, gameSeed: Long, briefing: Boolean = true) {
+    fun requestNarration(turn: Int, items: List<NarrationItem>, gameSeed: Long, briefing: Boolean = true, chapterTurn: Boolean = false) {
+        val order = if (chapterTurn) NarrativeKind.CHAPTER_TURN_ORDER else NarrativeKind.entries
         val (fixed, open) = items.filter { stored(it.kind, it.key) == null && (it.kind to it.key) !in requested }
-            .sortedBy { it.kind.ordinal }
+            .sortedBy { order.indexOf(it.kind) }
             .partition { it.templateOnly }
         fixed.forEach { requested[it.kind to it.key] = Requested(turn, rejected = false) }
         if (open.isEmpty()) return
         val briefingRequests = if (briefing) listOf(aiGameMaster.briefingRequest) else emptyList()
-        val admission = aiGameMaster.admit(briefingRequests + open.map { GenerationRequest(it.kind, it.maxTokens) })
+        val admission = aiGameMaster.admit(briefingRequests + open.map { GenerationRequest(it.kind, it.maxTokens) }, order)
         val left = admission.admitted.groupingBy { it }.eachCount().toMutableMap()
         if (briefing) left[NarrativeKind.BRIEFING] = (left[NarrativeKind.BRIEFING] ?: 0) - 1
         for (item in open) {
@@ -121,7 +123,7 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
             if (admitted) {
                 left[item.kind] = left.getValue(item.kind) - 1
                 val sampling = SamplingParams(maxTokens = item.maxTokens, seed = narrativeSeed(gameSeed, item.turn, item.kind, item.key))
-                aiGameMaster.narrative.request(NarrativeGenerator.Key(turn, item.kind, item.key), item.prompt, sampling)
+                aiGameMaster.narrative.request(NarrativeGenerator.Key(turn, item.kind, item.key), item.prompt, sampling, item.kind.schedulerPriority(order))
             }
             // NONE never calls the model and, as for the briefing, is not counted as a miss.
             requested[item.kind to item.key] = Requested(turn, rejected = !admitted && aiGameMaster.narrationModel != NarrationModel.NONE)

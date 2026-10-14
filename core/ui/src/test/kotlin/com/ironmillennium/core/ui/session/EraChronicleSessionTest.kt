@@ -5,6 +5,7 @@ import com.ironmillennium.core.ai.engine.LlmEngine
 import com.ironmillennium.core.ai.engine.LlmEvent
 import com.ironmillennium.core.ai.engine.LlmRequest
 import com.ironmillennium.core.ai.engine.MockLlmEngine
+import com.ironmillennium.core.ai.engine.PromptParts
 import com.ironmillennium.core.ai.narrative.Narration
 import com.ironmillennium.core.ai.narrative.NarrativeGenerator
 import com.ironmillennium.core.ai.narrative.NarrativeKind
@@ -208,6 +209,27 @@ class EraChronicleSessionTest {
         assertTrue(ai.awaitIdle(10_000))
         assertTrue(engine.eraPrompts.size <= 1, "only the paragraph already running at continue may have started: ${engine.eraPrompts.size}")
         assertTrue(c.narrative.entries.none { it.kind == NarrativeKind.ERA && it.source == NarrativeSource.AI })
+    }
+
+    @Test
+    fun aChapterTurnAdmitsItsParagraphsAheadOfChronicleLinesAndBackgroundsAndOtherTurnsKeepThemLast() {
+        fun misses(chapterTurn: Boolean): Map<NarrativeKind, Int> {
+            val ai = AiGameMaster(MockLlmEngine())
+            try {
+                val coordinator = AiBriefingCoordinator(ai, "mock")
+                fun item(kind: NarrativeKind, key: String, tokens: Int) = NarrationItem(kind, 241, key, PromptParts("S", key), "template $key", tokens, 200)
+                // Briefing 400 + advisor 70 of 1,600: 15 lines (900) and 3 backgrounds (240) leave no room for 3 paragraphs (300).
+                val items = (1..15).map { item(NarrativeKind.CHRONICLE, "c$it", 60) } + (1..3).map { item(NarrativeKind.CAST, "m$it", 80) } +
+                    (1..3).map { item(NarrativeKind.ERA, EraChapters.key(2, it), 100) } + item(NarrativeKind.ADVISOR, "a", 70)
+                coordinator.requestNarration(241, items, 1L, chapterTurn = chapterTurn)
+                coordinator.settleNarration(items)
+                return NarrativeKind.entries.associateWith { coordinator.narrative.missCount(it) }.filterValues { it > 0 }
+            } finally {
+                ai.close()
+            }
+        }
+        assertEquals(mapOf(NarrativeKind.CAST to 1, NarrativeKind.ERA to 3), misses(chapterTurn = false))
+        assertEquals(mapOf(NarrativeKind.CHRONICLE to 2, NarrativeKind.CAST to 3), misses(chapterTurn = true))
     }
 
     @Test

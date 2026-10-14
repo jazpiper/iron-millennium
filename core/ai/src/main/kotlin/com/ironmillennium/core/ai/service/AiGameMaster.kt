@@ -134,7 +134,8 @@ class AiGameMaster private constructor(
     val briefingRequest: GenerationRequest
         get() = GenerationRequest(NarrativeKind.BRIEFING, preGenQueue.profile.maxTokens)
 
-    fun admit(requests: List<GenerationRequest>): Admission = GenerationBudget.admit(narrationModel, thermalLevel, requests)
+    fun admit(requests: List<GenerationRequest>, order: List<NarrativeKind> = NarrativeKind.entries): Admission =
+        GenerationBudget.admit(narrationModel, thermalLevel, requests, order)
 
     /** Stable-prefix era (single writer: the session). A change drops every briefing pre-generated on the old prefix. */
     @Volatile

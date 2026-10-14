@@ -11,14 +11,22 @@ enum class NarrativeKind {
     CHRONICLE,
     /** A cast member's one-line background (N2), written once when the member joins. */
     CAST,
-    /** A paragraph of an era chapter (N6 "역사책"), last so it never takes a turn's budget or lane time from the others. */
+    /** A paragraph of an era chapter (N6 "역사책"); last, except in the turn its chapter is requested ([CHAPTER_TURN_ORDER]). */
     ERA;
 
     /**
      * SPECULATIVE-lane priority, higher starts first: the advisor debate (read this turn) before next turn's briefing
      * speculation, then declaration order. The budget still admits in declaration order.
      */
-    val schedulerPriority: Int get() = if (this == ADVISOR) entries.size + 1 else entries.size - ordinal
+    val schedulerPriority: Int get() = schedulerPriority(entries)
+
+    /** [schedulerPriority] with [order] in place of declaration order (a chapter's turn, [CHAPTER_TURN_ORDER]). */
+    fun schedulerPriority(order: List<NarrativeKind>): Int = if (this == ADVISOR) entries.size + 1 else entries.size - order.indexOf(this)
+
+    companion object {
+        /** The turn a chapter is requested in: its paragraphs follow the letters, ahead of chronicle lines and cast backgrounds. */
+        val CHAPTER_TURN_ORDER: List<NarrativeKind> = listOf(BRIEFING, ADVISOR, PRESS, LETTER, ERA, CHRONICLE, CAST)
+    }
 }
 
 enum class NarrativeSource { AI, TEMPLATE }

@@ -16,7 +16,8 @@ data class Admission(val admitted: List<NarrativeKind>, val rejected: List<Narra
 
 /**
  * Output tokens one decision window (45-75 s) may spend on the SPECULATIVE lane, by effective model and thermal level.
- * Requests are admitted in [NarrativeKind] priority order until one does not fit; it and every later kind are rejected.
+ * Requests are admitted in [NarrativeKind] priority order (or a turn's own order) until one does not fit; it and every
+ * later kind are rejected.
  */
 object GenerationBudget {
 
@@ -29,11 +30,16 @@ object GenerationBudget {
 
     fun tokensPerTurn(model: NarrationModel, thermal: ThermalLevel): Int = TOKENS_PER_TURN.getValue(model).getValue(thermal)
 
-    fun admit(model: NarrationModel, thermal: ThermalLevel, requests: List<GenerationRequest>): Admission {
+    fun admit(
+        model: NarrationModel,
+        thermal: ThermalLevel,
+        requests: List<GenerationRequest>,
+        order: List<NarrativeKind> = NarrativeKind.entries
+    ): Admission {
         var left = tokensPerTurn(model, thermal)
         val admitted = mutableListOf<NarrativeKind>()
         val rejected = mutableListOf<NarrativeKind>()
-        for (request in requests.sortedBy { it.kind.ordinal }) {
+        for (request in requests.sortedBy { order.indexOf(it.kind) }) {
             if (rejected.isEmpty() && request.maxTokens <= left) {
                 left -= request.maxTokens
                 admitted += request.kind

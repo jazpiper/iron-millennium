@@ -497,8 +497,8 @@ class GameSessionController(
 
     /**
      * Queues this turn's unwritten chronicle lines, cast backgrounds, press, letters, debate and a just-closed era chapter in
-     * one budget (settled by the turn's end; the chapter comes last). Called once per prepared turn, so a turn is never
-     * admitted twice.
+     * one budget (settled by the turn's end; the chapter goes after the letters, ahead of chronicle lines and backgrounds).
+     * Called once per prepared turn, so a turn is never admitted twice.
      */
     private fun requestNarration() {
         val turn = engine.state.turn
@@ -507,7 +507,8 @@ class GameSessionController(
             turn, gameSeed, castCoordinator.cast, engine.history.takeLast(2), name, Leaning.of(governmentIdeology),
             extended = _sessionState.value.phase == SessionPhase.EXTENDED
         )
-        briefings.requestNarration(turn, castCoordinator.narrationItems(name) + deskItems + eraItems(), gameSeed)
+        val chapter = eraItems()
+        briefings.requestNarration(turn, castCoordinator.narrationItems(name) + deskItems + chapter, gameSeed, chapterTurn = chapter.isNotEmpty())
     }
 
     /** The month's press (NARRATIVE_PLAN §3.4); the first call stores its text. */

@@ -47,6 +47,21 @@ class GenerationBudgetTest {
     }
 
     @Test
+    fun aChapterTurnOrderPutsEraParagraphsAfterTheLettersInTheBudgetAndOnTheLane() {
+        val turn = requests.filter { it.kind != NarrativeKind.CHRONICLE } + List(3) { GenerationRequest(NarrativeKind.CHRONICLE, 60) } +
+            GenerationRequest(NarrativeKind.CAST, 80) + List(3) { GenerationRequest(NarrativeKind.ERA, 100) }
+        val ordinary = GenerationBudget.admit(NarrationModel.GEMMA4_E2B, ThermalLevel.NONE, turn)
+        assertEquals(List(3) { NarrativeKind.ERA }, ordinary.rejected)
+        val chapter = GenerationBudget.admit(NarrationModel.GEMMA4_E2B, ThermalLevel.NONE, turn, NarrativeKind.CHAPTER_TURN_ORDER)
+        assertEquals(List(3) { NarrativeKind.CHRONICLE } + NarrativeKind.CAST, chapter.rejected)
+        assertEquals(List(3) { NarrativeKind.ERA }, chapter.admitted.filter { it == NarrativeKind.ERA })
+
+        assertEquals(listOf(7, 8, 5, 4, 3, 2, 1), NarrativeKind.entries.map { it.schedulerPriority }, "ordinary turns keep their lane order")
+        val lane = NarrativeKind.entries.sortedByDescending { it.schedulerPriority(NarrativeKind.CHAPTER_TURN_ORDER) }
+        assertEquals(listOf(NarrativeKind.ADVISOR, NarrativeKind.BRIEFING, NarrativeKind.PRESS, NarrativeKind.LETTER, NarrativeKind.ERA, NarrativeKind.CHRONICLE, NarrativeKind.CAST), lane)
+    }
+
+    @Test
     fun narrationOffAdmitsNothingAtAnyTemperature() {
         for (level in ThermalLevel.entries) {
             assertEquals(0, GenerationBudget.tokensPerTurn(NarrationModel.NONE, level))
