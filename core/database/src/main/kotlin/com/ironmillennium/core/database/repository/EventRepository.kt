@@ -77,7 +77,7 @@ class EventRepository {
      */
     fun getConditionalGenericEvents(): List<HistoricalEvent> {
         return eventsById.values.filter { event ->
-            event.trigger.year == null && event.trigger.month == null && event.trigger.targetCountry == null
+            event.trigger.year == null && event.trigger.month == null && event.trigger.targetCountry == null && !event.isFollowup
         }
     }
 
@@ -95,6 +95,7 @@ class EventRepository {
      * - Fixed historical events matching (year, month)
      * - Nation unique events matching (year, month, nationId)
      * - Conditional generic events whose requiredFlags are satisfied by activeFlags.
+     * Follow-up events (N3 aftermath) never match.
      */
     fun getEventsMatchingTriggers(
         year: Int,
@@ -103,6 +104,7 @@ class EventRepository {
         activeFlags: Set<String>
     ): List<HistoricalEvent> {
         return eventsById.values.filter { event ->
+            if (event.isFollowup) return@filter false
             val trigger = event.trigger
 
             // Case 1: Scheduled historical event

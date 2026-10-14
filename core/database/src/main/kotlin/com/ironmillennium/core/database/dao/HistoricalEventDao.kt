@@ -71,7 +71,7 @@ internal class HistoricalEventDao(private val conn: Connection) {
     fun conditionalGeneric(): List<HistoricalEvent> = conn.queryList(
         "SELECT * FROM historical_events WHERE trigger_year IS NULL AND trigger_month IS NULL AND target_country IS NULL",
         map = ::read
-    )
+    ).filterNot { it.isFollowup }
 
     fun nationUnique(nationId: String): List<HistoricalEvent> = conn.queryList(
         "SELECT * FROM historical_events WHERE target_country = ? COLLATE NOCASE",
@@ -98,7 +98,8 @@ internal class HistoricalEventDao(private val conn: Connection) {
             sfxCue = rs.getString("sfx_cue"),
             isDeterministic = rs.getInt("is_deterministic") == 1,
             isBlackSwan = precondition.isBlackSwan,
-            recurrence = precondition.recurrence
+            recurrence = precondition.recurrence,
+            isFollowup = precondition.isFollowup
         )
     }
 }

@@ -1,8 +1,10 @@
 package com.ironmillennium.core.database.loader
 
+import com.ironmillennium.core.database.model.AftermathRule
 import com.ironmillennium.core.database.model.EventJsonCodec
 import com.ironmillennium.core.database.model.HistoricalEvent
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
 
@@ -51,8 +53,19 @@ object EventJsonLoader {
     }
 
     /**
-     * Loads all canonical events from the data/events directory.
-     * Guaranteed to load exactly 180 unique canonical events without data loss.
+     * Hand-written aftermath files (NARRATIVE_PLAN N3), kept apart from the generated event files so a rebuild keeps them:
+     * `choices` attach rules to an event's choice, `procedural` attaches a category's rules to the extended-only
+     * templates of that category, and `followups` are event entries that only aftermath rules fire.
+     */
+    val AFTERMATH_FILES = listOf(
+        "events_aftermath_2000_2004.json",
+        "events_aftermath_2005_2009.json",
+        "events_aftermath_procedural.json"
+    )
+
+    /**
+     * Loads all canonical events from the data/events directory, then the follow-up events and aftermath rules of
+     * [AFTERMATH_FILES] ([CANONICAL_EVENT_COUNT] canonical events plus the follow-ups).
      */
     fun loadAllFromDirectory(eventsDir: File): List<HistoricalEvent> {
         require(eventsDir.exists() && eventsDir.isDirectory) {
@@ -72,6 +85,45 @@ object EventJsonLoader {
             }
         }
 
-        return allEvents
+        val overlays = AFTERMATH_FILES.map { fileName ->
+            val file = File(eventsDir, fileName)
+            require(file.exists()) { "Missing aftermath event file: $fileName" }
+            JSONObject(file.readText(Charsets.UTF_8))
+        }
+        return withAftermath(allEvents, overlays)
     }
+
+    /** Adds the follow-ups of [overlays] to [events] and attaches their rules; unknown targets or follow-up ids fail the load. */
+    fun withAftermath(events: List<HistoricalEvent>, overlays: List<JSONObject>): List<HistoricalEvent> {
+        val followups = overlays.flatMap { o -> objects(o.optJSONArray("followups")).map { EventJsonCodec.parseEvent(it).copy(isFollowup = true) } }
+        val byChoice = mutableMapOf<Pair<String, String>, List<AftermathRule>>()
+        val byCategory = mutableMapOf<String, List<AftermathRule>>()
+        for (o in overlays) {
+            for (e in objects(o.optJSONArray("choices"))) {
+                val key = e.getString("event_id") to e.getString("choice_id")
+                byChoice[key] = byChoice[key].orEmpty() + EventJsonCodec.parseAftermath(e.getJSONArray("aftermath"))
+            }
+            for (e in objects(o.optJSONArray("procedural"))) {
+                val category = e.getString("category")
+                byCategory[category] = byCategory[category].orEmpty() + EventJsonCodec.parseAftermath(e.getJSONArray("aftermath"))
+            }
+        }
+        val canonicalIds = events.map { it.id }.toSet()
+        followups.firstOrNull { it.id in canonicalIds }?.let { throw IllegalArgumentException("Follow-up id ${it.id} is a canonical event id") }
+        val attached = events.map { ev ->
+            val categoryRules = if (ev.recurrence?.extendedOnly == true) byCategory[ev.category].orEmpty() else emptyList()
+            val keyed = ev.choices.any { (ev.id to it.choiceId) in byChoice }
+            if (!keyed && categoryRules.isEmpty()) ev
+            else ev.copy(choices = ev.choices.map { c -> c.copy(aftermath = (c.aftermath + byChoice[ev.id to c.choiceId].orEmpty()).ifEmpty { categoryRules }) })
+        }
+        val known = attached.flatMap { ev -> ev.choices.map { ev.id to it.choiceId } }.toSet()
+        byChoice.keys.firstOrNull { it !in known }?.let { throw IllegalArgumentException("Aftermath targets unknown choice ${it.first}/${it.second}") }
+        val all = attached + followups
+        val followupIds = followups.map { it.id }.toSet()
+        all.flatMap { ev -> ev.choices.flatMap { it.aftermath } }.firstOrNull { it.followupId !in followupIds }
+            ?.let { throw IllegalArgumentException("Aftermath references unknown follow-up ${it.followupId}") }
+        return all
+    }
+
+    private fun objects(arr: JSONArray?): List<JSONObject> = if (arr == null) emptyList() else (0 until arr.length()).map(arr::getJSONObject)
 }

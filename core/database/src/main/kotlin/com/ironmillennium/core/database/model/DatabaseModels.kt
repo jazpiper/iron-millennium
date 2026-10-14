@@ -9,8 +9,42 @@ data class EventChoice(
     val label: String,
     val expectedImpact: String,
     val stateModifiers: Map<String, Any> = emptyMap(),
-    val ministerQuip: String? = null
+    val ministerQuip: String? = null,
+    /** Delayed follow-ups this choice schedules (NARRATIVE_PLAN N3). */
+    val aftermath: List<AftermathRule> = emptyList()
 )
+
+/**
+ * A choice's delayed follow-up (NARRATIVE_PLAN §3.3): [delayMin]..[delayMax] months after the decision, follow-up event
+ * [followupId] becomes a crisis with [probability] if [condition] (null = always) holds then.
+ */
+data class AftermathRule(
+    val followupId: String,
+    val delayMin: Int,
+    val delayMax: Int,
+    val probability: Double,
+    val condition: AftermathCondition? = null
+)
+
+/** [value] is the stability or relation threshold; [nation] the actor of a relation condition. */
+data class AftermathCondition(val type: AftermathConditionType, val value: Double = 0.0, val nation: String? = null)
+
+enum class AftermathConditionType(val code: String) {
+    /** The leader and government type of the decision are still in power. */
+    SAME_GOVERNMENT("same_government"),
+    AT_WAR("at_war"),
+    NOT_AT_WAR("not_at_war"),
+    STABILITY_BELOW("stability_below"),
+    STABILITY_ABOVE("stability_above"),
+    RELATION_BELOW("relation_below"),
+    RELATION_ABOVE("relation_above");
+
+    val needsNation: Boolean get() = this == RELATION_BELOW || this == RELATION_ABOVE
+
+    companion object {
+        fun parse(code: String): AftermathConditionType? = entries.firstOrNull { it.code == code }
+    }
+}
 
 /**
  * Trigger condition for Historical Events.
@@ -50,7 +84,9 @@ data class HistoricalEvent(
     val sfxCue: String? = null,
     val isDeterministic: Boolean = true,
     val isBlackSwan: Boolean = false,
-    val recurrence: EventRecurrence? = null
+    val recurrence: EventRecurrence? = null,
+    /** Fires only through an [AftermathRule], never in the normal draw. */
+    val isFollowup: Boolean = false
 )
 
 /**

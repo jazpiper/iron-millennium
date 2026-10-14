@@ -96,6 +96,8 @@ data class SessionExtras(
     val cast: Cast? = null,
     /** Structured chronicle records (N2), bounded like their store lines; empty in older saves. */
     val chronicle: List<ChronicleRecord> = emptyList(),
+    /** Scheduled decision follow-ups and the latest firing (N3); empty in older saves. */
+    val aftermath: AftermathState = AftermathState(),
     /** Fields of a loaded save that were unreadable and fell back to their defaults (never written). */
     val damagedFields: List<String> = emptyList()
 )
@@ -425,6 +427,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .apply { if (!e.narrative.isEmpty) put("narrative", NarrativeStoreCodec.encode(e.narrative)) }
                 .apply { e.cast?.let { put("cast", CastCodec.encodeCast(it)) } }
                 .apply { if (e.chronicle.isNotEmpty()) put("chronicle", CastCodec.encodeChronicle(e.chronicle)) }
+                .apply { if (!e.aftermath.isEmpty) put("aftermath", AftermathCodec.encode(e.aftermath)) }
                 .toString()
         }
 
@@ -512,6 +515,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 narrative = field("narrative", NarrativeStore.EMPTY) { NarrativeStoreCodec.decode(o.optJSONObject("narrative")) },
                 cast = field("cast", null) { CastCodec.decodeCast(o.optJSONObject("cast")) },
                 chronicle = field("chronicle", emptyList()) { CastCodec.decodeChronicle(o.optJSONArray("chronicle")) },
+                aftermath = field("aftermath", AftermathState()) { AftermathCodec.decode(o.optJSONObject("aftermath")) },
                 damagedFields = damaged
             )
         }

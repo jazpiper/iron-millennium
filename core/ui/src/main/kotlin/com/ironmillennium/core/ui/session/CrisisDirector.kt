@@ -64,12 +64,17 @@ class CrisisDirector(
         currentEvent = current
     }
 
-    /** Re-installs a saved turn's still-pending crisis instead of selecting again. */
+    /** Installs [event] as this turn's open crisis (a saved turn's, or a follow-up), re-armed so [resolve] accepts it again. */
     fun restoreCurrent(event: HistoricalEvent?) {
+        event?.let { resolved.remove(it.id) }
         currentEvent = event
     }
 
     fun eventById(id: String): HistoricalEvent? = eventRepository.getEventById(id)?.let(::scaled)
+
+    /** Follow-up [id] (N3) scaled like any crisis, its description opened by the aftermath [lead] line. */
+    fun followup(id: String, lead: String): HistoricalEvent? =
+        eventRepository.getEventById(id)?.let { scaled(it.copy(description = "$lead\n${it.description}")) }
 
     fun addFlags(newFlags: Collection<String>): Boolean = flags.addAll(newFlags)
 
