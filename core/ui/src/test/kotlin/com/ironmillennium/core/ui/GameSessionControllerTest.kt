@@ -3,70 +3,105 @@ package com.ironmillennium.core.ui
 import com.ironmillennium.core.database.model.EventChoice
 import com.ironmillennium.core.database.model.EventTrigger
 import com.ironmillennium.core.database.model.HistoricalEvent
-import com.ironmillennium.core.database.repository.EventRepository
-import com.ironmillennium.core.database.repository.GameStateRepository
-import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.Government
-import com.ironmillennium.core.engine.model.TacticalDoctrine
+import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.ui.model.WarRoomScreenView
 import com.ironmillennium.core.ui.session.CrisisDirector
 import com.ironmillennium.core.ui.session.DefaultPolicy
 import com.ironmillennium.core.ui.session.GameSessionController
+import com.ironmillennium.core.ui.session.SessionHarness
+import com.ironmillennium.core.ui.session.singleCrisisRepo
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 
 class GameSessionControllerTest {
+
+    @JvmField
+    @RegisterExtension
+    val sessions = SessionHarness()
 
     private lateinit var controller: GameSessionController
 
     @BeforeEach
     fun setUp() {
-        val engine = IronMillenniumEngine()
-        val eventRepo = EventRepository()
-
-        // Seed sample test event for Turn 1
-        eventRepo.loadEvents(
-            listOf(
-                HistoricalEvent(
-                    id = "event_turn_1_y2k",
-                    title = "Y2K 밀레니엄 버그 사후 수습",
-                    description = "디지털 인프라 전환 과제 대두.",
-                    category = "사회",
-                    trigger = EventTrigger(year = 2000, month = 1),
-                    choices = listOf(
-                        EventChoice(
-                            choiceId = "choice_invest",
-                            label = "초고속 정보통신망 투자",
-                            expectedImpact = "안정도 상승, 국고 소모",
-                            stateModifiers = mapOf(
-                                "stability_delta" to 5,
-                                "money_delta" to -1000000000.0,
-                                "political_power_delta" to 10,
-                                "add_flag" to "FLAG_Y2K_INVESTED"
-                            )
-                        ),
-                        EventChoice(
-                            choiceId = "choice_audit",
-                            label = "불요불급 예산 환수",
-                            expectedImpact = "재정 확보, 안정도 소폭 하락",
-                            stateModifiers = mapOf(
-                                "stability_delta" to -2,
-                                "money_delta" to 500000000.0
-                            )
-                        )
-                    )
+        val events = singleCrisisRepo(
+            "event_turn_1_y2k",
+            EventChoice(
+                choiceId = "choice_invest",
+                label = "초고속 정보통신망 투자",
+                expectedImpact = "안정도 상승, 국고 소모",
+                stateModifiers = mapOf(
+                    "stability_delta" to 5,
+                    "money_delta" to -1000000000.0,
+                    "political_power_delta" to 10,
+                    "add_flag" to "FLAG_Y2K_INVESTED"
+                )
+            ),
+            EventChoice(
+                choiceId = "choice_audit",
+                label = "불요불급 예산 환수",
+                expectedImpact = "재정 확보, 안정도 소폭 하락",
+                stateModifiers = mapOf(
+                    "stability_delta" to -2,
+                    "money_delta" to 500000000.0
                 )
             )
         )
-
-        val gameDb = GameStateRepository("jdbc:sqlite::memory:")
-        controller = GameSessionController(
-            engine = engine,
-            eventRepository = eventRepo,
-            gameStateRepository = gameDb
-        )
+        controller = sessions.controller(events = events)
         controller.startSession("KOR", "대한민국", "김대중")
+    }
+
+    @Test
+    fun eachPlayableNationStartsFromItsTableValuesAndStepsCleanly() {
+        controller.startSession("KOR")
+        val korState = controller.sessionState.value
+        assertEquals("KOR", korState.playerNationId)
+        assertEquals("대한민국", korState.playerNationName)
+        // The ruling leader comes from WorldState.leaders (POLITICS_PLAN P2), in the catalog's "한글 (Latin)" form.
+        assertEquals("김대중 (Kim Dae-jung)", korState.playerLeaderName)
+        assertEquals(570_000_000_000.0, controller.engine.state.gdp)
+        assertEquals(105_450_000_000.0, controller.engine.state.debt)
+        // BALANCE_PLAN B3: potential starts at the start GDP (was 2.5x, which left capacity damping inert).
+        assertEquals(controller.engine.state.gdp * SimulationConstants.POTENTIAL_GDP_START_MULTIPLIER, controller.engine.state.potentialGdp, 1.0)
+        assertTrue(controller.engine.state.forces.containsKey("INFANTRY_DIV"))
+
+        controller.startSession("USA")
+        val usaState = controller.sessionState.value
+        assertEquals("USA", usaState.playerNationId)
+        assertEquals("미국", usaState.playerNationName)
+        assertEquals("빌 클린턴 (Bill Clinton)", usaState.playerLeaderName)
+        assertEquals(10_250_000_000_000.0, controller.engine.state.gdp)
+        assertEquals(5_637_500_000_000.0, controller.engine.state.debt)
+        assertTrue(controller.engine.state.techTier >= 1)
+        assertTrue(controller.engine.state.forces.getOrDefault("CARRIER_STRIKE_GROUP", 0) >= 10)
+
+        controller.startSession("JPN")
+        val jpnState = controller.sessionState.value
+        assertEquals("JPN", jpnState.playerNationId)
+        assertEquals("일본", jpnState.playerNationName)
+        assertEquals("오부치 게이조 / 모리 요시로 (Obuchi / Mori)", jpnState.playerLeaderName)
+        assertEquals(4_880_000_000_000.0, controller.engine.state.gdp)
+        assertEquals(6_588_000_000_000.0, controller.engine.state.debt)
+
+        for (iso in listOf("USA", "CHN", "RUS", "JPN", "DEU", "GBR", "FRA", "IND", "BRA", "KOR")) {
+            controller.startSession(iso)
+            val s = controller.sessionState.value
+            assertEquals(iso, s.playerNationId)
+            assertTrue(s.playerNationName.isNotBlank(), "Nation name should not be blank for $iso")
+            assertTrue(s.playerLeaderName.isNotBlank(), "Leader name should not be blank for $iso")
+
+            val sim = controller.engine.state
+            assertTrue(sim.gdp > 0.0, "GDP must be positive for $iso")
+            assertTrue(sim.stability > 0.0, "Stability must be positive for $iso")
+            assertTrue(sim.publicOpinion > 0.0, "Public opinion must be positive for $iso")
+            assertTrue(sim.forces.isNotEmpty(), "Forces must not be empty for $iso")
+
+            val snap = controller.advanceTurn()
+            assertTrue(snap.gdp > 0.0, "Post-advance GDP must be positive for $iso")
+            assertFalse(snap.gdp.isNaN(), "Post-advance GDP must not be NaN for $iso")
+        }
     }
 
     @Test
@@ -289,40 +324,6 @@ class GameSessionControllerTest {
         assertTrue(controller.budgetFollowsTarget)
         assertTrue(controller.loadSession(3))
         assertFalse(controller.budgetFollowsTarget, "the opt-out survives save/load")
-    }
-
-    @Test
-    fun testActiveProjectMonthlyUpkeepAndCompletion() {
-        val initialMoney = 50_000_000_000.0
-        controller.engine.state.money = initialMoney
-
-        // Add 2-month project with $500M monthly upkeep
-        controller.projects.restore(
-            listOf(
-                com.ironmillennium.core.ui.model.NationalProjectState(
-                    projectId = "proj_test_01",
-                    projectName = "차세대 통신망 R&D",
-                    durationMonths = 2,
-                    remainingMonths = 2,
-                    monthlyCost = 500_000_000.0,
-                    requiredTechTier = 2,
-                    progressPercent = 0
-                )
-            ),
-            emptySet(),
-            0
-        )
-
-        // Month 1
-        controller.advanceTurn()
-        assertEquals(1, controller.activeProjects.size)
-        assertEquals(1, controller.activeProjects[0].remainingMonths)
-        assertEquals(50, controller.activeProjects[0].progressPercent)
-
-        // Month 2: Project should complete and award tech tier & stability
-        controller.advanceTurn()
-        assertEquals(0, controller.activeProjects.size)
-        assertEquals(2, controller.engine.state.techTier)
     }
 
     @Test

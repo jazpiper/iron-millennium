@@ -1,12 +1,8 @@
 package com.ironmillennium.core.ui.session
 
-import com.ironmillennium.core.ai.engine.MockLlmEngine
 import com.ironmillennium.core.ai.persona.PersonaMetrics
 import com.ironmillennium.core.ai.persona.PersonaOrchestrator
 import com.ironmillennium.core.database.model.EventChoice
-import com.ironmillennium.core.database.model.EventTrigger
-import com.ironmillennium.core.database.model.HistoricalEvent
-import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.database.loader.EventJsonLoader
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
@@ -15,27 +11,23 @@ import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.engine.world.diplomacy.DiplomaticActionCatalog
 import com.ironmillennium.core.ui.model.SessionPhase
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.File
 
 /** POLITICS_PLAN P3 in the session: election notices, save/load across an election, leaning effects, power struggle. */
 class PlayerElectionSessionTest {
 
-    private val opened = mutableListOf<AutoCloseable>()
-
-    @AfterEach
-    fun tearDown() {
-        opened.reversed().forEach { runCatching { it.close() } }
-    }
+    @JvmField
+    @RegisterExtension
+    val sessions = SessionHarness()
 
     private fun controller(repo: GameStateRepository = GameStateRepository(GameStateRepository.IN_MEMORY_URL)) =
-        GameSessionController(eventRepository = EventRepository(), gameStateRepository = repo, aiGameMaster = AiGameMaster(MockLlmEngine()))
-            .also { opened += it; opened += repo }
+        sessions.controller(repo = repo)
 
     private fun GameSessionController.playTo(turn: Int) {
         while (engine.state.turn < turn) {
@@ -98,11 +90,10 @@ class PlayerElectionSessionTest {
         assertEquals(-5.0, cost(dovish + ("opposition_delta" to -5), Leaning.DOVISH), 1e-9)
 
         // The selected crisis already carries the scaled cost, so the modal and the applied delta agree.
-        val event = HistoricalEvent(
-            id = "leaning_test", title = "t", description = "d", category = "정치", trigger = EventTrigger(year = 2000, month = 1),
-            choices = listOf(EventChoice("hawk", "강경", "x", hawkish), EventChoice("dove", "온건", "x", dovish))
+        val events = singleCrisisRepo(
+            "leaning_test", EventChoice("hawk", "강경", "x", hawkish), EventChoice("dove", "온건", "x", dovish), category = "정치"
         )
-        val director = CrisisDirector(EventRepository().apply { loadEvents(listOf(event)) }, governmentIdeology = { 0.1 })
+        val director = CrisisDirector(events, governmentIdeology = { 0.1 })
         val picked = director.selectEvent(1, "KOR", emptySet(), 1L)!!
         assertEquals(13.0, (picked.choices.first { it.choiceId == "hawk" }.stateModifiers["opposition_delta"] as Number).toDouble(), 1e-9)
         val state = SimulationState(opposition = 0.0)

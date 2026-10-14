@@ -20,23 +20,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-class AnsiBunkerRendererM4Test {
-
-    private fun stripAnsi(text: String): String {
-        return text.replace(Regex("\u001B\\[[;\\d]*m"), "")
-    }
-
-    private fun calculateVisualWidth(line: String): Int {
-        var w = 0
-        for (ch in line) {
-            val code = ch.code
-            val isWide = (code in 0x1100..0x11FF || code in 0x2E80..0x9FFF ||
-                code in 0xAC00..0xD7AF || code in 0xF900..0xFAFF ||
-                code in 0xFE30..0xFE4F)
-            w += if (isWide) 2 else 1
-        }
-        return w
-    }
+/** What each screen shows; frame widths are checked through the layout suite's [assertAllLinesAre69Columns]. */
+class AnsiBunkerRendererContentTest {
 
     @Test
     fun testFitWidthCalculations() {
@@ -54,7 +39,7 @@ class AnsiBunkerRendererM4Test {
 
         // Mixed ASCII + CJK
         val mixed = renderer.fitWidth("KOR한국", 6) // KOR (3) + 한 (2) = 5, 국 would exceed 6 -> "KOR한 "
-        assertEquals(6, calculateVisualWidth(mixed))
+        assertEquals(6, TerminalText.visibleWidth(mixed))
     }
 
     @Test
@@ -98,12 +83,7 @@ class AnsiBunkerRendererM4Test {
         assertTrue(clean.contains("RUS(1)"))
         assertTrue(clean.contains("USA"))
         assertTrue(clean.contains("PRK"))
-
-        // Verify line widths do not blow up beyond 67 columns
-        clean.lines().filter { it.isNotBlank() }.forEach { line ->
-            val w = calculateVisualWidth(line)
-            assertTrue(w <= 69, "Line visual width $w exceeds 69: '$line'")
-        }
+        assertAllLinesAre69Columns("diplomacy-populated", rendered)
     }
 
     @Test
@@ -176,11 +156,8 @@ class AnsiBunkerRendererM4Test {
         assertTrue(cleanPop.contains("[PRK] 휴민트 공작 (SIGINT/HUMINT) [TIER 1]"))
         assertTrue(cleanPop.contains("[CHN] 친한파 포섭 (COUP/INFLUENCE) [TIER 3]"))
         assertTrue(cleanPop.contains("SWEEP ACTIVE"))
-
-        cleanPop.lines().filter { it.isNotBlank() }.forEach { line ->
-            val w = calculateVisualWidth(line)
-            assertTrue(w <= 69, "Covert ops line width $w exceeds 69: '$line'")
-        }
+        assertAllLinesAre69Columns("covert-empty", emptyRendered)
+        assertAllLinesAre69Columns("covert-populated", popRendered)
     }
 
     @Test
@@ -235,11 +212,7 @@ class AnsiBunkerRendererM4Test {
         assertTrue(clean.contains("탄소나노튜브"))
         assertTrue(clean.contains("(선행 미충족)"))
         assertTrue(clean.contains("노드 카탈로그 로드 대기 중"))
-
-        clean.lines().filter { it.isNotBlank() }.forEach { line ->
-            val w = calculateVisualWidth(line)
-            assertTrue(w <= 69, "Tech tree line width $w exceeds 69: '$line'")
-        }
+        assertAllLinesAre69Columns("techtree-crash-program", rendered)
     }
 
     @Test
@@ -253,14 +226,12 @@ class AnsiBunkerRendererM4Test {
         assertEquals(listOf("MIL", "IT", "MAT", "AERO"), state.repeatables.map { it.discipline })
         assertEquals("MAT 연구 반복 Lv.1", state.activeProjects.single().techNameKo)
 
-        val clean = stripAnsi(AnsiBunkerRenderer(enableAnsiColor = true).renderTechTree(state))
+        val rendered = AnsiBunkerRenderer(enableAnsiColor = true).renderTechTree(state)
+        val clean = stripAnsi(rendered)
         assertTrue(clean.contains("tech_repeat_it") && clean.contains("연구 반복 Lv.2 (연구 가능)"))
         assertTrue(clean.contains("연구 반복 Lv.0 (연구 중)"))
         assertTrue(clean.contains("다음 Lv.3 비용"))
-        clean.lines().filter { it.isNotBlank() }.forEach { line ->
-            val w = calculateVisualWidth(line)
-            assertTrue(w <= 69, "Tech tree line width $w exceeds 69: '$line'")
-        }
+        assertAllLinesAre69Columns("techtree-repeatable", rendered)
     }
 
     @Test
@@ -312,10 +283,6 @@ class AnsiBunkerRendererM4Test {
         assertTrue(clean.contains("[DEFCON 2]"))
         assertTrue(clean.contains("[DEFCON 4]"))
         assertTrue(clean.contains("[EMPTY]"))
-
-        clean.lines().filter { it.isNotBlank() }.forEach { line ->
-            val w = calculateVisualWidth(line)
-            assertTrue(w <= 69, "Save slots line width $w exceeds 69: '$line'")
-        }
+        assertAllLinesAre69Columns("saveslots", rendered)
     }
 }

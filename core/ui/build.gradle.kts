@@ -14,6 +14,16 @@ dependencies {
 }
 
 tasks.test {
-    useJUnitPlatform()
+    useJUnitPlatform { excludeTags("balance") }
+    systemProperty("ironmillennium.audio", "off")
+}
+
+// Long full-campaign grade-band checks kept out of `test`: ./gradlew :core:ui:balanceTest
+tasks.register<Test>("balanceTest") {
+    group = "verification"
+    description = "Runs the core/ui tests tagged \"balance\" (full 120-turn campaigns per nation)."
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("balance") }
     systemProperty("ironmillennium.audio", "off")
 }

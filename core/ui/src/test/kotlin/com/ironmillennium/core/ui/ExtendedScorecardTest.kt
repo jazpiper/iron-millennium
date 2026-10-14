@@ -1,37 +1,28 @@
 package com.ironmillennium.core.ui
 
-import com.ironmillennium.core.ai.engine.MockLlmEngine
-import com.ironmillennium.core.ai.service.AiGameMaster
-import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.ui.model.ReignRecords
 import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.session.GameSessionController
+import com.ironmillennium.core.ui.session.SessionHarness
 import com.ironmillennium.core.ui.session.advancePastRegimeCrisis
 import com.ironmillennium.core.ui.session.TurnStateCodec
 import com.ironmillennium.core.ui.terminal.AnsiBunkerRenderer
 import com.ironmillennium.core.ui.terminal.TerminalText
 import org.json.JSONObject
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 
 /** EXTENDED_RULE_PLAN A6: frozen official grade, "최근 10년 통치 평가" and reign records past T120. */
 class ExtendedScorecardTest {
 
-    private val opened = mutableListOf<AutoCloseable>()
+    @JvmField
+    @RegisterExtension
+    val sessions = SessionHarness()
 
-    private fun newController(repo: GameStateRepository = GameStateRepository(GameStateRepository.IN_MEMORY_URL)): GameSessionController {
-        val controller = GameSessionController(eventRepository = EventRepository(), gameStateRepository = repo, aiGameMaster = AiGameMaster(MockLlmEngine()))
-        opened += controller
-        opened += repo
-        return controller
-    }
-
-    @AfterEach
-    fun tearDown() {
-        opened.reversed().forEach { runCatching { it.close() } }
-    }
+    private fun newController(repo: GameStateRepository = GameStateRepository(GameStateRepository.IN_MEMORY_URL)): GameSessionController =
+        sessions.controller(repo = repo)
 
     @Test
     fun officialGradeStaysFrozenThrough240ExtendedTurnsWhileTheRecentDecadeIsRescored() {

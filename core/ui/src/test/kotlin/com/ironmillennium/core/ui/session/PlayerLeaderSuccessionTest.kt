@@ -1,31 +1,24 @@
 package com.ironmillennium.core.ui.session
 
-import com.ironmillennium.core.ai.engine.MockLlmEngine
-import com.ironmillennium.core.ai.service.AiGameMaster
-import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.ui.model.SessionPhase
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 
 /** POLITICS_PLAN P2: the player's leader follows the historical schedule in the campaign and is fictional from "continue". */
 class PlayerLeaderSuccessionTest {
 
-    private val opened = mutableListOf<AutoCloseable>()
-
-    @AfterEach
-    fun tearDown() {
-        opened.reversed().forEach { runCatching { it.close() } }
-    }
+    @JvmField
+    @RegisterExtension
+    val sessions = SessionHarness()
 
     private fun controller(repo: GameStateRepository = GameStateRepository(GameStateRepository.IN_MEMORY_URL)) =
-        GameSessionController(eventRepository = EventRepository(), gameStateRepository = repo, aiGameMaster = AiGameMaster(MockLlmEngine()))
-            .also { opened += it; opened += repo }
+        sessions.controller(repo = repo)
 
     private fun GameSessionController.playTo(turn: Int) {
         while (engine.state.turn < turn) {

@@ -6,6 +6,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 
@@ -342,6 +343,42 @@ class AudioEngineServiceTest {
         executor.shutdown()
         assertTrue(completed == true, "Concurrent dispatches must complete within timeout")
         assertEquals(threadCount * dispatchesPerThread, mock.playedHistory.size, "Thread-safe history must record all concurrent events")
+    }
+
+    @Test
+    fun javaSoundCountsEveryConcurrentDispatchExactly() {
+        val service = JavaSoundAudioEngineService(resolveSfxDirectory(), hardwareAvailable = false)
+        val threadCount = 16
+        val dispatchesPerThread = 500
+        val executor = Executors.newFixedThreadPool(threadCount)
+        val startLatch = CountDownLatch(1)
+        val endLatch = CountDownLatch(threadCount)
+        val errors = AtomicInteger(0)
+
+        for (t in 0 until threadCount) {
+            executor.submit {
+                try {
+                    startLatch.await()
+                    for (i in 0 until dispatchesPerThread) {
+                        service.playSfx(AudioClipId.values()[(t + i) % AudioClipId.values().size])
+                        if (i % 100 == 0) service.volume = 0.5f
+                    }
+                } catch (e: Throwable) {
+                    errors.incrementAndGet()
+                } finally {
+                    endLatch.countDown()
+                }
+            }
+        }
+
+        startLatch.countDown()
+        val finished = endLatch.await(10, TimeUnit.SECONDS)
+        executor.shutdown()
+
+        assertTrue(finished, "High throughput concurrent dispatches must complete within 10s")
+        assertEquals(0, errors.get(), "Zero exceptions must occur during concurrent dispatches")
+        assertEquals((threadCount * dispatchesPerThread).toLong(), service.dispatchCount)
+        assertTrue(service.playedHistory.size <= 256, "History must stay capped at 256")
     }
 
     @Test
