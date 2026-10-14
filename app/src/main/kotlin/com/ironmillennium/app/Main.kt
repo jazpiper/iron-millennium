@@ -3,10 +3,13 @@ package com.ironmillennium.app
 import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.database.model.SaveGameRecord
 import com.ironmillennium.core.database.repository.GameStateRepository
+import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.ui.audio.createDefaultAudioService
 import com.ironmillennium.core.ui.model.*
+import com.ironmillennium.core.ui.session.ConstitutionalAmendment
 import com.ironmillennium.core.ui.session.GameSessionController
+import com.ironmillennium.core.ui.session.ProjectStartResult
 import com.ironmillennium.core.ui.session.SaveSlotMetadata
 import com.ironmillennium.core.ui.terminal.AnsiBunkerRenderer
 import com.ironmillennium.core.ui.wireframe.CrisisModalPresenter
@@ -451,6 +454,26 @@ fun handleProjectCommand(controller: GameSessionController, args: String) {
                     println("  - [${p.id}] ${p.name} (Tier ${p.requiredTier}, ${p.durationMonths} mo, $${p.monthlyCost / 1e6}M/mo)")
                 }
             }
+            val targets = controller.amendmentTargets()
+            if (targets.isNotEmpty()) {
+                println("=== 개헌 (proj amend <체제>) ===")
+                println("  현재 ${controller.government.labelKo} → 가능: ${targets.joinToString(", ") { "${it.name}(${it.labelKo})" }}")
+                println("  ${ConstitutionalAmendment.DURATION_MONTHS}개월, 정치력 ${ConstitutionalAmendment.POLITICAL_POWER_COST.toInt()}, " +
+                    "$${ConstitutionalAmendment.MONTHLY_COST / 1e6}M/mo, 진행 중 야당 압력 월 +${ConstitutionalAmendment.OPPOSITION_MONTHLY.toInt()}")
+            }
+        }
+        "amend" -> {
+            val target = Government.parse(tokens.getOrNull(1))
+            if (target == null) {
+                println("[-] Usage: proj amend <${Government.entries.joinToString("|") { it.name }}>")
+            } else {
+                val result = controller.startAmendment(target)
+                if (result == ProjectStartResult.STARTED) {
+                    println("[+] 개헌 착수: ${controller.government.labelKo} → ${target.labelKo} (${ConstitutionalAmendment.DURATION_MONTHS}개월)")
+                } else {
+                    println("[-] 개헌 불가: ${ConstitutionalAmendment.refusalKo(result)}")
+                }
+            }
         }
         "start" -> {
             val projId = tokens.getOrNull(1)
@@ -483,7 +506,7 @@ fun handleProjectCommand(controller: GameSessionController, args: String) {
             if (ok) {
                 println("[+] Successfully initiated national project: ${tokens[0]}")
             } else {
-                println("[-] Usage: proj <list|start <ID>|cancel <ID>>")
+                println("[-] Usage: proj <list|start <ID>|cancel <ID>|amend <GOVERNMENT>>")
             }
         }
     }
@@ -529,7 +552,7 @@ fun printHelp() {
         c <directive>     - Issue natural language presidential directive
         min <1..5|name>   - Switch ministry tab in council console
         p <sector> <val>  - Adjust budget policy shares (def, inf, rd, soc)
-        proj [cmd]        - Manage multi-year megaprojects (list|start <id>|cancel <id>)
+        proj [cmd]        - Manage multi-year megaprojects (list|start <id>|cancel <id>|amend <government>, T121+)
         n, next           - Advance to next monthly turn (blocked while a crisis awaits a decision)
         auto <N>          - Advance up to N turns (max 3); stops on crisis, resource deficit or DEFCON change
         continue          - After the Turn 120 scorecard: keep ruling into the extended reign (2010+)

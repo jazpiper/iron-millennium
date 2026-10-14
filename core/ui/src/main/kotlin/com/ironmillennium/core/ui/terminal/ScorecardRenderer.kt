@@ -109,6 +109,8 @@ internal class ScorecardRenderer(private val palette: AnsiPalette) {
         sb.appendLine(boxLine("  최장 평화: ${records.longestPeaceStreak}턴 · $now"))
         val capNote = if (records.regimeCrises >= RegimeTransition.MAX_CRISES) ", 다음 붕괴는 종료" else ""
         sb.appendLine(boxLine("  체제 전환 위기: ${records.regimeCrises}회 (최대 ${RegimeTransition.MAX_CRISES}회$capNote)"))
+        val amendments = records.governmentChanges.count { it.cause == GovernmentChangeCause.AMENDMENT }
+        if (amendments > 0) sb.appendLine(boxLine("  개헌: ${amendments}회 (체제 전환 위기 횟수에 들어가지 않음)"))
         for (change in records.governmentChanges) {
             sb.appendLine(
                 boxLine("  · T${change.turn} (${TurnClock.dotted(change.turn)}) ${change.cause.labelKo}: ${change.from.labelKo} → ${change.to.labelKo}, ${change.leader}")

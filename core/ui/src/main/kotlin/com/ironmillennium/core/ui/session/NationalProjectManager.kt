@@ -1,5 +1,6 @@
 package com.ironmillennium.core.ui.session
 
+import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.engine.project.CanonicalNationalProject
 import com.ironmillennium.core.engine.project.NationalProjectCatalog
@@ -7,7 +8,14 @@ import com.ironmillennium.core.ui.model.NationalProjectState
 import kotlin.math.max
 import kotlin.math.min
 
-enum class ProjectStartResult { STARTED, UNKNOWN_PROJECT, CAP_REACHED, TIER_TOO_LOW, INSUFFICIENT_FUNDS, ALREADY_ACTIVE, ALREADY_COMPLETED }
+enum class ProjectStartResult {
+    STARTED, UNKNOWN_PROJECT, CAP_REACHED, TIER_TOO_LOW, INSUFFICIENT_FUNDS, ALREADY_ACTIVE, ALREADY_COMPLETED,
+    // Constitutional amendment only
+    NOT_EXTENDED, REGIME_CRISIS_PENDING, INVALID_TARGET, INSUFFICIENT_POLITICAL_POWER
+}
+
+/** One billed month: event flags the completed projects' rewards raised, and the government a completed amendment installs. */
+data class ProjectMonth(val flags: List<String>, val amendedTo: Government? = null)
 
 /**
  * Multi-year national projects: catalog projects and free-command conversions share one concurrency cap and
@@ -53,6 +61,28 @@ class NationalProjectManager {
         return ProjectStartResult.STARTED
     }
 
+    /** The running constitutional amendment, if any (at most one). */
+    val activeAmendment: NationalProjectState? get() = active.firstOrNull { ConstitutionalAmendment.targetOf(it.projectId) != null }
+
+    /**
+     * Starts a constitutional amendment from [current] to [target] under the shared cap/funds rules and spends its
+     * political power; the session checks the extended-reign and regime-crisis conditions first.
+     */
+    fun startAmendment(current: Government, target: Government, state: SimulationState): ProjectStartResult {
+        if (target !in ConstitutionalAmendment.targets(current)) return ProjectStartResult.INVALID_TARGET
+        if (activeAmendment != null) return ProjectStartResult.ALREADY_ACTIVE
+        capacityCheck(ConstitutionalAmendment.MONTHLY_COST, state)?.let { return it }
+        if (state.politicalPower < ConstitutionalAmendment.POLITICAL_POWER_COST) return ProjectStartResult.INSUFFICIENT_POLITICAL_POWER
+        CrisisDirector.adjustPoliticalPower(state, -ConstitutionalAmendment.POLITICAL_POWER_COST)
+        active.add(ConstitutionalAmendment.project(current, target))
+        return ProjectStartResult.STARTED
+    }
+
+    /** Voids the running amendment without refund: a regime crisis replaced the constitution it was amending. */
+    fun voidAmendment() {
+        active.removeAll { ConstitutionalAmendment.targetOf(it.projectId) != null }
+    }
+
     /** Id the next free-command conversion would receive in [turn]; [startConverted] consumes it. */
     fun nextCommandProjectId(turn: Int): String = "cmd_${turn}_$commandSequence"
 
@@ -81,14 +111,21 @@ class NationalProjectManager {
         return true
     }
 
-    /** Bills one month of every project and completes due ones; returns the event flags their rewards raised. */
-    fun advanceMonth(state: SimulationState): List<String> {
+    /** Bills one month of every project and completes due ones; an amendment also adds opposition while it runs. */
+    fun advanceMonth(state: SimulationState): ProjectMonth {
         val earnedFlags = mutableListOf<String>()
+        var amendedTo: Government? = null
         for (i in active.indices.reversed()) {
             val proj = active[i]
             val newRemaining = proj.remainingMonths - 1
             state.money = max(0.0, state.money - proj.monthlyCost)
-            if (newRemaining <= 0) {
+            val amendment = ConstitutionalAmendment.targetOf(proj.projectId)
+            if (amendment != null) state.opposition += ConstitutionalAmendment.OPPOSITION_MONTHLY
+            if (newRemaining <= 0 && amendment != null) {
+                // Repeatable, so not added to the completed set; the session installs the government.
+                active.removeAt(i)
+                amendedTo = amendment
+            } else if (newRemaining <= 0) {
                 active.removeAt(i)
                 completed.add(proj.projectId)
                 val canonical = NationalProjectCatalog.getById(proj.projectId)
@@ -106,7 +143,7 @@ class NationalProjectManager {
                 )
             }
         }
-        return earnedFlags
+        return ProjectMonth(earnedFlags, amendedTo)
     }
 
     fun restore(activeProjects: List<NationalProjectState>, completedIds: Set<String>, commandSequence: Int) {

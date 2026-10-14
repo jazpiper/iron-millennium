@@ -9,13 +9,14 @@ import com.ironmillennium.core.engine.model.Government
 enum class GovernmentChangeCause(val labelKo: String, val regimeCrisis: Boolean, val newLeader: Boolean) {
     MILITARY_TAKEOVER("군부 집권", regimeCrisis = true, newLeader = true),
     REVOLUTION("혁명 정부 수립", regimeCrisis = true, newLeader = true),
-    MARTIAL_LAW("계엄 선포", regimeCrisis = true, newLeader = false);
+    MARTIAL_LAW("계엄 선포", regimeCrisis = true, newLeader = false),
+    AMENDMENT("개헌", regimeCrisis = false, newLeader = false);
 
     /** Leaning (0 dovish .. 1 hawkish) of the leader this cause seats: a junta leans hawkish, a revolution flips the incumbent's. */
     fun successorIdeology(incumbent: Double): Double = when (this) {
         MILITARY_TAKEOVER -> maxOf(incumbent, MILITARY_LEADER_MIN_IDEOLOGY)
         REVOLUTION -> 1.0 - incumbent
-        MARTIAL_LAW -> incumbent
+        MARTIAL_LAW, AMENDMENT -> incumbent
     }
 
     companion object {

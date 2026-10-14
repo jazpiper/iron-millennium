@@ -24,6 +24,7 @@ internal class DashboardRenderer(private val palette: AnsiPalette) {
         sb.appendLine(
             boxLine(" $defconColor$BOLD[DEFCON ${h.defcon}]$RESET $TEXT_PRIMARY| PP: ${h.politicalPower.toInt()} PP | 국고: ${h.treasuryDisplay} | 난이도: ${h.difficulty.labelKo}$RESET")
         )
+        sb.appendLine(boxLine(" $TEXT_PRIMARY${governmentLine(h)}$RESET"))
         sb.appendLine("+$BORDER_LINE+")
 
         // Stability & Public Opinion Gauges
@@ -144,5 +145,11 @@ internal class DashboardRenderer(private val palette: AnsiPalette) {
         )
         sb.appendLine("+$BORDER_LINE+")
         sb.toString()
+    }
+
+    companion object {
+        /** Header's government line (POLITICS_PLAN P5), e.g. "체제: 민주주의 | 지도자: 빈서강 (Bin Seo-gang) · 성향 중도". */
+        fun governmentLine(h: DashboardHeaderState): String =
+            "체제: ${h.governmentLabel} | 지도자: ${h.leaderName}" + (h.leaderLeaning?.let { " · 성향 $it" } ?: "")
     }
 }
