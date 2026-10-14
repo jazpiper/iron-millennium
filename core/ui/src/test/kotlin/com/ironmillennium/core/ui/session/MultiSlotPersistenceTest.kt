@@ -1,29 +1,44 @@
 package com.ironmillennium.core.ui.session
 
-import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
-import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.ui.model.NationalProjectState
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import java.sql.DriverManager
 
 class MultiSlotPersistenceTest {
+
+    @JvmField
+    @RegisterExtension
+    val sessions = SessionHarness()
+
+    @TempDir
+    lateinit var tempDir: Path
 
     private lateinit var controller: GameSessionController
     private lateinit var gameStateRepo: GameStateRepository
 
     @BeforeEach
     fun setUp() {
-        gameStateRepo = GameStateRepository("jdbc:sqlite::memory:")
-        val eventRepo = EventRepository()
-        controller = GameSessionController(
-            engine = IronMillenniumEngine(),
-            eventRepository = eventRepo,
-            gameStateRepository = gameStateRepo
-        )
+        gameStateRepo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
+        controller = sessions.controller(repo = gameStateRepo)
         controller.startSession("KOR", "대한민국", "김대중")
     }
+
+    /** A KOR session on a file database, so a raw JDBC connection can corrupt its rows; returns the session and its URL. */
+    private fun fileBackedSession(): Pair<GameSessionController, String> {
+        val url = "jdbc:sqlite:${tempDir.resolve("corrupt.db").toAbsolutePath()}"
+        val session = sessions.controller(repo = GameStateRepository(url))
+        session.startSession("KOR")
+        return session to url
+    }
+
+    private fun executeRaw(url: String, vararg updates: String) =
+        DriverManager.getConnection(url).use { conn -> conn.createStatement().use { stmt -> updates.forEach { stmt.executeUpdate(it) } } }
 
     @Test
     fun testManualSaveSlots1To10() {
@@ -72,27 +87,80 @@ class MultiSlotPersistenceTest {
     }
 
     @Test
-    fun testSaveSessionRejectsSlot0() {
-        // Manual saving to slot 0 is forbidden because slot 0 is strictly reserved for autosave
-        val result = controller.saveSession(0, "Illegal Manual Autosave")
-        assertFalse(result, "saveSession must reject slot 0")
+    fun slotBoundsAllowManual1To10AndAutosave0AndRejectEverythingElse() {
+        // Slot 0 is reserved for the autosave; 11..13 are read-only act-checkpoint slots.
+        for (slot in listOf(-999, -1, 0, 11, 99, 100)) {
+            assertFalse(controller.saveSession(slot, "Invalid$slot"), "saveSession($slot) must be rejected")
+        }
+        assertTrue(controller.saveSession(1, "ValidSlot1"))
+        assertTrue(controller.saveSession(10, "ValidSlot10"))
+        assertTrue(controller.saveAutosave("AutosaveTest"), "saveAutosave must write slot 0")
+
+        // 11 is in range but empty; 14 is the first slot above the checkpoints.
+        for (slot in listOf(-1, 11, 14, 99)) assertFalse(controller.loadSession(slot), "loadSession($slot) must fail")
+        for (slot in listOf(0, 1, 10)) assertTrue(controller.loadSession(slot), "loadSession($slot) must succeed")
+
+        for (slot in listOf(-1, 14, 50, 99)) assertFalse(controller.deleteSession(slot), "deleteSession($slot) must be rejected")
+        assertTrue(controller.deleteSession(1))
+        assertTrue(controller.deleteSession(10))
+
+        for (slot in listOf(-1, 11, 99)) assertNull(controller.getSaveSlot(slot), "getSaveSlot($slot) must be null")
     }
 
     @Test
-    fun testInvalidSlotIdRejection() {
-        assertFalse(controller.saveSession(-1, "InvalidNeg"), "saveSession must reject negative slot ID")
-        // 11..13 are read-only act-checkpoint slots: manual saves are rejected there
-        assertFalse(controller.saveSession(11, "Invalid11"), "saveSession must reject act checkpoint slot 11")
-        assertFalse(controller.saveSession(100, "Invalid100"), "saveSession must reject slot 100")
+    fun corruptedProjectTechAndNationJsonLoadsWithEmptyDefaults() {
+        val (session, url) = fileBackedSession()
+        assertTrue(session.saveSession(3, "BeforeCorruption"))
+        executeRaw(
+            url,
+            "UPDATE tech_progress SET active_projects_json = '{malformed: [broken json' WHERE slot_id = 3",
+            "UPDATE tech_progress SET unlocked_techs_json = '<<NOT_JSON>>' WHERE slot_id = 3",
+            "UPDATE nation_states SET resources_json = '{\"money\": \"not_a_number\", [corrupt' WHERE slot_id = 3",
+            "UPDATE nation_states SET economy_json = 'INVALID_JSON_STREAM' WHERE slot_id = 3"
+        )
 
-        assertFalse(controller.loadSession(-1), "loadSession must reject negative slot ID")
-        assertFalse(controller.loadSession(11), "loadSession must fail for an empty checkpoint slot 11")
-        assertFalse(controller.loadSession(14), "loadSession must reject slot 14 (above the last checkpoint slot)")
-        assertFalse(controller.loadSession(99), "loadSession must reject slot 99")
+        assertNotNull(session.listSaveSlots().firstOrNull { it.slotId == 3 }, "Slot 3 metadata must still be readable")
+        assertTrue(session.loadSession(3), "loadSession(3) must recover without crashing")
+        assertTrue(session.activeProjects.isEmpty(), "Corrupted projects JSON must parse as an empty list")
+        assertTrue(session.completedProjectIds.isEmpty(), "Corrupted unlocked techs JSON must parse as an empty set")
+    }
 
-        assertFalse(controller.deleteSession(-1), "deleteSession must reject negative slot ID")
-        assertFalse(controller.deleteSession(14), "deleteSession must reject slot 14")
-        assertFalse(controller.deleteSession(50), "deleteSession must reject slot 50")
+    @Test
+    fun corruptedEventFlagsJsonLoadsWithNoFlags() {
+        val (session, url) = fileBackedSession()
+        assertTrue(session.saveSession(5, "BeforeFlagCorruption"))
+        executeRaw(url, "UPDATE save_games SET event_flags_json = '{\"unclosed\":' WHERE slot_id = 5")
+
+        assertNotNull(session.listSaveSlots().firstOrNull { it.slotId == 5 }, "Slot 5 must still be listed")
+        assertTrue(session.loadSession(5), "loadSession(5) must recover cleanly")
+        assertTrue(session.activeEventFlags.isEmpty(), "Corrupted event flags must default to empty")
+    }
+
+    @Test
+    fun aFreshControllerOnAnotherNationRestoresTheSavedNationLeaderProjectAndFlags() {
+        val state = controller.engine.state
+        state.gdp = 654_321_000_000.0
+        state.stability = 85.5
+        state.publicOpinion = 72.0
+        state.techTier = 2
+        controller.addEventFlags(listOf("flag_sunshine_policy", "flag_semi_fab_online"))
+        assertTrue(controller.startProject("PROJ_HIGH_SPEED_RAIL"))
+        assertTrue(controller.saveSession(7, "HighFidelitySlot7"))
+
+        val other = sessions.controller(repo = gameStateRepo)
+        other.startSession("USA", "미국", "빌 클린턴")
+        assertEquals("USA", other.sessionState.value.playerNationId)
+        assertTrue(other.loadSession(7))
+
+        assertEquals("KOR", other.sessionState.value.playerNationId)
+        assertEquals("대한민국", other.sessionState.value.playerNationName)
+        assertEquals("김대중", other.sessionState.value.playerLeaderName)
+        assertEquals(85.5, other.engine.state.stability, 0.001)
+        assertEquals(72.0, other.engine.state.publicOpinion, 0.001)
+        assertEquals(2, other.engine.state.techTier)
+        assertEquals(654_321_000_000.0, other.engine.state.gdp, 1.0)
+        assertEquals(listOf("PROJ_HIGH_SPEED_RAIL"), other.activeProjects.map { it.projectId })
+        assertTrue(other.activeEventFlags.containsAll(listOf("flag_sunshine_policy", "flag_semi_fab_online")))
     }
 
     @Test

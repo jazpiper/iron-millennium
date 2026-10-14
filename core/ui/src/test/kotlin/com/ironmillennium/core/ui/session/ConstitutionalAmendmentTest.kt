@@ -1,8 +1,5 @@
 package com.ironmillennium.core.ui.session
 
-import com.ironmillennium.core.ai.engine.MockLlmEngine
-import com.ironmillennium.core.ai.service.AiGameMaster
-import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.model.SimulationState
@@ -12,27 +9,21 @@ import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.ui.model.GovernmentChangeCause
 import com.ironmillennium.core.ui.terminal.AnsiBunkerRenderer
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 
 /** POLITICS_PLAN.md P5: the constitutional-amendment project and the dashboard's government/leader line. */
 class ConstitutionalAmendmentTest {
 
-    private val opened = mutableListOf<AutoCloseable>()
+    @JvmField
+    @RegisterExtension
+    val sessions = SessionHarness()
+
     private val authoritarian = ConstitutionalAmendment.projectId(Government.AUTHORITARIAN)
 
-    private fun newController(repo: GameStateRepository = GameStateRepository(GameStateRepository.IN_MEMORY_URL)): GameSessionController {
-        val controller = GameSessionController(eventRepository = EventRepository(), gameStateRepository = repo, aiGameMaster = AiGameMaster(MockLlmEngine()))
-        opened += controller
-        opened += repo
-        return controller
-    }
-
-    @AfterEach
-    fun tearDown() {
-        opened.reversed().forEach { runCatching { it.close() } }
-    }
+    private fun newController(repo: GameStateRepository = GameStateRepository(GameStateRepository.IN_MEMORY_URL)): GameSessionController =
+        sessions.controller(repo = repo)
 
     /** KOR seed 7 at T124 (three extended turns played). */
     private fun extendedController(repo: GameStateRepository = GameStateRepository(GameStateRepository.IN_MEMORY_URL)): GameSessionController {

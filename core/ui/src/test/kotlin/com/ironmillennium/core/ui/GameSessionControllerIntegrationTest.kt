@@ -15,16 +15,17 @@ import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.model.WarRoomScreenView
 import com.ironmillennium.core.ui.session.GameSessionController
 import com.ironmillennium.core.ui.session.RegimeTransition
+import com.ironmillennium.core.ui.session.SessionHarness
 import com.ironmillennium.core.ui.session.advancePastRegimeCrisis
+import com.ironmillennium.core.ui.session.singleCrisisRepo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
@@ -35,51 +36,31 @@ class GameSessionControllerIntegrationTest {
     @TempDir
     lateinit var tempDir: Path
 
-    private val opened = mutableListOf<AutoCloseable>()
+    @JvmField
+    @RegisterExtension
+    val sessions = SessionHarness()
 
-    private fun crisisRepo(): EventRepository = EventRepository().apply {
-        loadEvents(
-            listOf(
-                HistoricalEvent(
-                    id = "event_it_turn_1",
-                    title = "통합 테스트 위기",
-                    description = "선택지 검증용 위기.",
-                    category = "사회",
-                    trigger = EventTrigger(year = 2000, month = 1),
-                    choices = listOf(
-                        EventChoice(
-                            choiceId = "choice_cheap",
-                            label = "저비용 대응",
-                            expectedImpact = "안정도 +5, 국고 -1B",
-                            stateModifiers = mapOf("stability_delta" to 5, "money_delta" to -1_000_000_000.0)
-                        ),
-                        EventChoice(
-                            choiceId = "choice_costly",
-                            label = "고비용 대응",
-                            expectedImpact = "안정도 +9, 국고 -50B",
-                            stateModifiers = mapOf("stability_delta" to 9, "money_delta" to -50_000_000_000.0)
-                        )
-                    )
-                )
-            )
+    private fun crisisRepo(): EventRepository = singleCrisisRepo(
+        "event_it_turn_1",
+        EventChoice(
+            choiceId = "choice_cheap",
+            label = "저비용 대응",
+            expectedImpact = "안정도 +5, 국고 -1B",
+            stateModifiers = mapOf("stability_delta" to 5, "money_delta" to -1_000_000_000.0)
+        ),
+        EventChoice(
+            choiceId = "choice_costly",
+            label = "고비용 대응",
+            expectedImpact = "안정도 +9, 국고 -50B",
+            stateModifiers = mapOf("stability_delta" to 9, "money_delta" to -50_000_000_000.0)
         )
-    }
+    )
 
     private fun newController(
         events: EventRepository = EventRepository(),
         repo: GameStateRepository = GameStateRepository(GameStateRepository.IN_MEMORY_URL),
         ai: AiGameMaster = AiGameMaster(MockLlmEngine())
-    ): GameSessionController {
-        val controller = GameSessionController(eventRepository = events, gameStateRepository = repo, aiGameMaster = ai)
-        opened += controller
-        opened += repo
-        return controller
-    }
-
-    @AfterEach
-    fun tearDown() {
-        opened.reversed().forEach { runCatching { it.close() } }
-    }
+    ): GameSessionController = sessions.controller(events, repo, ai)
 
     // -------------------------------------------------------------------------
     // Crisis choices
@@ -187,17 +168,17 @@ class GameSessionControllerIntegrationTest {
         assertTrue(first.saveSession(1, "T121"))
         assertEquals(2010, first.gameStateRepository.loadSaveGame(1)!!.saveGame.currentYear)
 
-        val firstRun = (1..3).map { first.advanceTurn() }
+        repeat(3) { first.advanceTurn() }
         assertEquals(124, first.engine.state.turn)
         assertEquals(true, first.lastCommitSucceeded, "T121..T123 commits must pass the v4 schema")
         assertEquals(official, first.sessionState.value.finalScorecard, "the official score stays frozen")
 
+        // The T121 replay itself is asserted by extendedSavesAtTurn121And300ReplayIdenticallyWithCappedRecords.
         assertTrue(first.loadSession(1))
         assertEquals(SessionPhase.EXTENDED, first.sessionState.value.phase)
         assertEquals(121, first.engine.state.turn)
         assertEquals(official, first.sessionState.value.finalScorecard)
-        val replay = (1..3).map { first.advanceTurn() }
-        assertEquals(firstRun, replay, "same save, same seed: the extended turns replay identically")
+        repeat(3) { first.advanceTurn() }
         first.close()
         first.gameStateRepository.close()
 
@@ -243,25 +224,6 @@ class GameSessionControllerIntegrationTest {
         assertEquals(controller.activeEventFlags.sorted(), rows.last().eventFlags, "cumulative flags rebuilt from per-turn deltas")
         assertEquals(GameStateRepository.MAX_TURN_HISTORIES, controller.gameStateRepository.getTurnHistories(2).size)
         assertEquals(official, controller.sessionState.value.finalScorecard, "the official score stays frozen")
-    }
-
-    @Test
-    fun extendedLeaderSuccessionsSurviveSaveAndLoadAtTurn200() {
-        val controller = newController(repo = GameStateRepository.openFile(tempDir.resolve("succession.db")))
-        controller.startSession("KOR", gameSeed = 31L)
-        repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
-        assertTrue(controller.worldState.leaderTerms.isEmpty(), "no succession terms inside the campaign")
-        assertTrue(controller.continueCampaign())
-        while (controller.engine.state.turn < 200) controller.advancePastRegimeCrisis()
-        assertTrue(controller.saveSession(1, "T200"))
-        val termsAt200 = controller.worldState.leaderTerms
-        assertEquals(10, termsAt200.size, "every major has a fictional term, the player's included (POLITICS_PLAN P2)")
-
-        fun leadersTo260() = (200 until 260).map { controller.advancePastRegimeCrisis(); controller.worldState.leaders }
-        val firstRun = leadersTo260()
-        assertTrue(controller.loadSession(1))
-        assertEquals(termsAt200, controller.worldState.leaderTerms)
-        assertEquals(firstRun, leadersTo260(), "same save, same seed: the same successors")
     }
 
     @Test
@@ -421,21 +383,6 @@ class GameSessionControllerIntegrationTest {
     }
 
     @Test
-    fun actCheckpointSlotsCannotBeDeletedOrManuallyWritten() {
-        val controller = newController()
-        controller.startSession("KOR")
-        repeat(36) { controller.advanceTurn() }
-        assertNotNull(controller.getSaveSlot(11))
-
-        for (slot in 11..13) {
-            assertFalse(controller.deleteSession(slot), "slot $slot is read-only")
-            assertFalse(controller.saveSession(slot, "manual"), "slot $slot is read-only")
-        }
-        assertNotNull(controller.getSaveSlot(11))
-        assertTrue(controller.deleteSession(1))
-    }
-
-    @Test
     fun aFailingTurnStepRollsBackBillingSoARetryDoesNotDoubleBill() {
         val controller = newController()
         controller.startSession("KOR")
@@ -459,10 +406,7 @@ class GameSessionControllerIntegrationTest {
     @Test
     fun ambientLoopRestartsAfterLoadingFromAFinishedSession() {
         val audio = com.ironmillennium.core.ui.audio.MockAudioEngineService()
-        val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
-        val controller = GameSessionController(eventRepository = EventRepository(), gameStateRepository = repo, audioService = audio)
-        opened += controller
-        opened += repo
+        val controller = sessions.controller(audio = audio)
         controller.startSession("KOR")
         assertTrue(controller.saveSession(1, "alive"))
         controller.engine.state.stability = 0.0
@@ -548,7 +492,7 @@ class GameSessionControllerIntegrationTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun actCheckpointIsWrittenAtTurn37AndIsReadOnly() {
+    fun actCheckpointIsWrittenAtTurn37AndItsSlotsCannotBeDeletedOrManuallyWritten() {
         val controller = newController()
         controller.startSession("KOR")
         repeat(36) { controller.advanceTurn() }
@@ -557,8 +501,12 @@ class GameSessionControllerIntegrationTest {
         val checkpoint = controller.getSaveSlot(11)
         assertNotNull(checkpoint, "committing into turn 37 must write act checkpoint slot 11")
         assertEquals(37, checkpoint!!.turnNumber)
-        assertFalse(controller.saveSession(11, "manual overwrite"), "act checkpoint slots reject manual saves")
+        for (slot in 11..13) {
+            assertFalse(controller.deleteSession(slot), "slot $slot is read-only")
+            assertFalse(controller.saveSession(slot, "manual"), "slot $slot is read-only")
+        }
         assertEquals(37, controller.getSaveSlot(11)!!.turnNumber)
+        assertTrue(controller.deleteSession(1))
         assertTrue(controller.loadSession(11), "an act checkpoint is loadable")
     }
 

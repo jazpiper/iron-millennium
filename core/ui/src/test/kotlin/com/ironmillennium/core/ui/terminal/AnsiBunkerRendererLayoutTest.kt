@@ -25,28 +25,33 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-class AnsiBunkerRendererLayoutTest {
+private val ansi = Regex("\u001B\\[[;\\d]*m")
 
-    private val ansi = Regex("\u001B\\[[;\\d]*m")
+internal fun stripAnsi(text: String): String = ansi.replace(text, "")
 
-    private fun assertAllLinesAre69Columns(screen: String, output: String) {
-        val lines = ansi.replace(output, "").lines().filter { it.isNotEmpty() }
-        assertTrue(lines.isNotEmpty(), "$screen rendered nothing")
-        for (line in lines) {
-            assertEquals(69, TerminalText.visibleWidth(line), "[$screen] wrong width for line: '$line'")
-        }
+/** Every non-empty line of a rendered screen, ANSI stripped, is exactly the 69-column frame. */
+internal fun assertAllLinesAre69Columns(screen: String, output: String) {
+    val lines = stripAnsi(output).lines().filter { it.isNotEmpty() }
+    assertTrue(lines.isNotEmpty(), "$screen rendered nothing")
+    for (line in lines) {
+        assertEquals(69, TerminalText.visibleWidth(line), "[$screen] wrong width for line: '$line'")
     }
+}
+
+class AnsiBunkerRendererLayoutTest {
 
     private fun renderAllScreens(renderer: AnsiBunkerRenderer): Map<String, String> {
         val sim = SimulationState(turn = 7, gdp = 570_000_000_000.0, money = 85_000_000_000.0, stability = 42.0)
 
         val longText = "전 세계적인 유가 급등과 전략물자 품귀 현상이 심화되고 있으며 동북아 안보 환경이 급변하고 있습니다. " +
             "초광대역전산망 ".repeat(10)
+        // Content that already carries ANSI color codes must not shift the frame.
+        val coloredText = "\u001B[31;1m[긴급속보]\u001B[0m " + "\u001B[38;2;0;255;102m초광대역전산망\u001B[0m ".repeat(5)
         val briefing = BriefingReportState(
             folderCode = "NSC-2000-07-CONFIDENTIAL",
             dateFormatted = "2000.07",
             turnNumber = 7,
-            worldNews = longText,
+            worldNews = "$longText $coloredText",
             previousTurnAudit = longText,
             betrayalHazardWarning = "동맹국의 비밀 군사협정 파기 첩보 입수"
         )
@@ -98,12 +103,17 @@ class AnsiBunkerRendererLayoutTest {
         )
         val slots = listOf(
             SaveSlotMetadata(0, "AUTOSAVE", 1700000000000L, "KOR", 14, 4, 85.0, 75.0),
-            SaveSlotMetadata(5, "DEFCON-1-Crisis", 1700002000000L, "KOR", 42, 1, 45.0, 38.0)
+            SaveSlotMetadata(5, "DEFCON-1-Crisis", 1700002000000L, "KOR", 42, 1, 45.0, 38.0),
+            SaveSlotMetadata(7, "수동저장-전시작전", 1700003000000L, "USA", 120, 4, 2500.0, 95.0)
         )
 
         return mapOf(
             "dashboard" to renderer.renderDashboard(DashboardPresenter.present(sim)),
             "briefing" to renderer.renderBriefing(briefing),
+            "briefing-signed" to renderer.renderBriefing(briefing.copy(isSigned = true)),
+            "briefing-long-classification" to renderer.renderBriefing(
+                briefing.copy(classificationLabel = "TOP SECRET // NOFORN // " + "A".repeat(100))
+            ),
             "briefing-presenter" to renderer.renderBriefing(BriefingReportPresenter.present(sim, null)),
             "crisis" to renderer.renderCrisisModal(crisis),
             "crisis-standby" to renderer.renderCrisisModal(null),

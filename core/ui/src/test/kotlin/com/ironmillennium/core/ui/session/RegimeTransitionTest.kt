@@ -1,8 +1,5 @@
 package com.ironmillennium.core.ui.session
 
-import com.ironmillennium.core.ai.engine.MockLlmEngine
-import com.ironmillennium.core.ai.service.AiGameMaster
-import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.model.Government
 import com.ironmillennium.core.engine.nation.NationStateFactory
@@ -12,30 +9,24 @@ import com.ironmillennium.core.engine.world.agent.LeaderSuccession
 import com.ironmillennium.core.ui.model.GovernmentChangeCause
 import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.terminal.AnsiBunkerRenderer
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.extension.RegisterExtension
 
 /** POLITICS_PLAN.md P4: extended collapses raise the regime-transition crisis (max 2), the single government-change path. */
 class RegimeTransitionTest {
 
-    private val opened = mutableListOf<AutoCloseable>()
+    @JvmField
+    @RegisterExtension
+    val sessions = SessionHarness()
+
     private val military = RegimeTransition.Choice.MILITARY.id
     private val revolution = RegimeTransition.Choice.REVOLUTION.id
     private val martialLaw = RegimeTransition.Choice.MARTIAL_LAW.id
 
-    private fun newController(repo: GameStateRepository = GameStateRepository(GameStateRepository.IN_MEMORY_URL)): GameSessionController {
-        val controller = GameSessionController(eventRepository = EventRepository(), gameStateRepository = repo, aiGameMaster = AiGameMaster(MockLlmEngine()))
-        opened += controller
-        opened += repo
-        return controller
-    }
-
-    @AfterEach
-    fun tearDown() {
-        opened.reversed().forEach { runCatching { it.close() } }
-    }
+    private fun newController(repo: GameStateRepository = GameStateRepository(GameStateRepository.IN_MEMORY_URL)): GameSessionController =
+        sessions.controller(repo = repo)
 
     private fun extendedController(repo: GameStateRepository = GameStateRepository(GameStateRepository.IN_MEMORY_URL)): GameSessionController {
         val controller = newController(repo)

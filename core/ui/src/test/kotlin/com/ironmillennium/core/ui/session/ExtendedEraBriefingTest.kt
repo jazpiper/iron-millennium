@@ -4,60 +4,40 @@ import com.ironmillennium.core.ai.engine.MockLlmEngine
 import com.ironmillennium.core.ai.prompt.PromptEra
 import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.database.model.EventChoice
-import com.ironmillennium.core.database.model.EventTrigger
-import com.ironmillennium.core.database.model.HistoricalEvent
-import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
 import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
 import com.ironmillennium.core.engine.world.agent.LeaderSuccession
 import com.ironmillennium.core.ui.model.SessionPhase
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 
 /** EXTENDED_RULE_PLAN §3.5 (A7): the session switches the AI to the extended prefix and leader deny-list at T121. */
 class ExtendedEraBriefingTest {
 
-    private val opened = mutableListOf<AutoCloseable>()
-
-    @AfterEach
-    fun tearDown() {
-        opened.reversed().forEach { runCatching { it.close() } }
-    }
+    @JvmField
+    @RegisterExtension
+    val sessions = SessionHarness()
 
     private fun report(worldNews: String) =
         """{"world_news":"$worldNews","previous_turn_evaluation":"평가","active_crises":[],"suggested_actions":[]}"""
 
     /** One 2010-01 crisis, so the only speculation of the run is the T121 → T122 briefing. */
-    private fun extendedCrisisRepo() = EventRepository().apply {
-        loadEvents(
-            listOf(
-                HistoricalEvent(
-                    id = "event_extended_t121",
-                    title = "연장 구간 위기",
-                    description = "T121 선행 생성 검증용 위기.",
-                    category = "사회",
-                    trigger = EventTrigger(year = 2010, month = 1),
-                    choices = listOf(
-                        EventChoice("choice_cheap", "저비용 대응", "안정도 +1", mapOf("stability_delta" to 1, "money_delta" to -1_000_000.0)),
-                        EventChoice("choice_costly", "고비용 대응", "안정도 +2", mapOf("stability_delta" to 2, "money_delta" to -50_000_000_000.0))
-                    )
-                )
-            )
-        )
-    }
+    private fun extendedCrisisRepo() = singleCrisisRepo(
+        "event_extended_t121",
+        EventChoice("choice_cheap", "저비용 대응", "안정도 +1", mapOf("stability_delta" to 1, "money_delta" to -1_000_000.0)),
+        EventChoice("choice_costly", "고비용 대응", "안정도 +2", mapOf("stability_delta" to 2, "money_delta" to -50_000_000_000.0)),
+        year = 2010
+    )
 
     /** Plays the campaign, continues into T121 and resolves its crisis; returns the T122 briefing's world news and AI flag. */
     private fun playIntoTurn122(engine: MockLlmEngine): Pair<String, Boolean> {
         val ai = AiGameMaster(engine)
-        val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
-        val controller = GameSessionController(eventRepository = extendedCrisisRepo(), gameStateRepository = repo, aiGameMaster = ai)
-        opened += controller
-        opened += repo
+        val controller = sessions.controller(events = extendedCrisisRepo(), ai = ai)
         // Seed 1: CrisisDirector's T121 extended-crisis roll fires (seed 7 rolls a quiet month, A4).
         controller.startSession("KOR", gameSeed = 1L)
         repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
@@ -124,9 +104,7 @@ class ExtendedEraBriefingTest {
     fun turn121HasFictionalLeadersForEveryNationAndNoHistoricalNameOnScreenOrInTheSave() {
         val ai = AiGameMaster(MockLlmEngine())
         val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
-        val controller = GameSessionController(eventRepository = EventRepository(), gameStateRepository = repo, aiGameMaster = ai)
-        opened += controller
-        opened += repo
+        val controller = sessions.controller(repo = repo, ai = ai)
         controller.startSession("KOR", gameSeed = 7L)
         repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
         val at120 = controller.worldState.leaders
@@ -167,10 +145,7 @@ class ExtendedEraBriefingTest {
     @Test
     fun historicalLeaderReplacedByA3SuccessionIsDeniedAtTurn130() {
         val ai = AiGameMaster(MockLlmEngine())
-        val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
-        val controller = GameSessionController(eventRepository = EventRepository(), gameStateRepository = repo, aiGameMaster = ai)
-        opened += controller
-        opened += repo
+        val controller = sessions.controller(ai = ai)
         controller.startSession("KOR", gameSeed = 7L)
         repeat(GameSessionController.CAMPAIGN_TURNS) { controller.advanceTurn() }
         val usaAt120 = controller.worldState.leaders.getValue(NationId.USA)
