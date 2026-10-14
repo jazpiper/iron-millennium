@@ -27,6 +27,7 @@ class AnsiBunkerRenderer(
     private val techTree = TechTreeRenderer(palette)
     private val saveSlots = SaveSlotsRenderer(palette)
     private val press = PressRenderer(palette)
+    private val era = EraRenderer(palette)
 
     fun renderDashboard(state: DashboardUiState): String = dashboard.render(state)
 
@@ -45,8 +46,12 @@ class AnsiBunkerRenderer(
         turn: Int,
         phase: SessionPhase = SessionPhase.ENDED,
         difficulty: Difficulty = Difficulty.NORMAL,
-        extended: ExtendedReign? = null
-    ): String = scorecard.render(result, turn, phase, difficulty, extended)
+        extended: ExtendedReign? = null,
+        chapters: List<EraChapterState> = emptyList()
+    ): String = scorecard.render(result, turn, phase, difficulty, extended, chapters)
+
+    /** The `history` screen: chapter [index] (0-based) of [chapters], which must not be empty. */
+    fun renderEraChapter(chapters: List<EraChapterState>, index: Int): String = era.render(chapters, index)
 
     fun renderDiplomacyMatrix(state: DiplomacyMatrixUiState): String = diplomacyMatrix.render(state)
 

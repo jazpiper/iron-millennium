@@ -24,9 +24,10 @@ import kotlin.math.roundToInt
 /**
  * The session's cast (NARRATIVE_PLAN §3.1) and chronicle records (§3.2): owns both, turns cast events and government
  * changes into records, and builds the [CAST]/[MEMORY] prompt lines, the cabinet overlay and the narration items.
- * Without cast data ([CastRules.CURRENT] null) the cast stays empty and only records are kept.
+ * Without cast data ([CastRules.CURRENT] null) the cast stays empty and only records are kept. Every new record is also
+ * handed to [onRecord] (the era digests, N6), which outlive the record cap.
  */
-class CastCoordinator {
+class CastCoordinator(private val onRecord: (ChronicleRecord) -> Unit = {}) {
 
     var cast: Cast? = null
         private set
@@ -80,8 +81,9 @@ class CastCoordinator {
         effect: String = ""
     ) {
         val seq = (records.maxOfOrNull { it.seq } ?: -1) + 1
-        records = (records + ChronicleRecord(seq, turn, type, importance, body, memo, category, roles, effect))
-            .takeLast(NarrativePolicy.CHRONICLE_MAX_ENTRIES)
+        val record = ChronicleRecord(seq, turn, type, importance, body, memo, category, roles, effect)
+        records = (records + record).takeLast(NarrativePolicy.CHRONICLE_MAX_ENTRIES)
+        onRecord(record)
     }
 
     /** Loyalty, influence and threshold events of one completed turn; returns the events whose modifiers the caller applies. */

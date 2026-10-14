@@ -2,6 +2,7 @@ package com.ironmillennium.core.ui.session
 
 import com.ironmillennium.core.ai.engine.MockLlmEngine
 import com.ironmillennium.core.ai.narrative.NarrativeKind
+import com.ironmillennium.core.ai.narrative.NarrativePolicy
 import com.ironmillennium.core.ai.narrative.NarrativeStore
 import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.database.model.AiReportReason
@@ -157,7 +158,8 @@ class GameSessionController(
     private val directives = CommandDirector(aiGameMaster, projects)
     private val audio = SessionAudioDirector(audioService)
     private val saves = SaveSlotService(gameStateRepository)
-    private val castCoordinator = CastCoordinator()
+    private val era = EraChronicle()
+    private val castCoordinator = CastCoordinator(era::fold)
     private val desk = NarrativeDesk(briefings)
     private val aftermath = AftermathDirector()
     private val diplomacy = DiplomacyDirector(aiGameMaster)
@@ -247,6 +249,7 @@ class GameSessionController(
             ?: nationSummary?.leader
             ?: "김대중"
         identity = NationIdentity.of(iso, resolvedNationName, nationDef)
+        era.reset()
         castCoordinator.start(turnEngine.playerNation, gameSeed)
         desk.reset()
 
@@ -298,6 +301,8 @@ class GameSessionController(
      */
     fun continueCampaign(): Boolean {
         if (_sessionState.value.phase != SessionPhase.CAMPAIGN_COMPLETE) return false
+        // Leaving the result screen fixes the T120 chapter: a paragraph still being written keeps its template.
+        briefings.settleNarration(eraItems())
         // Successors (the player's included) take office before the T121 briefing, so no 2009 leader passes the deny-list.
         val leaderBefore = worldState.leaders[turnEngine.playerNation].orEmpty()
         turnEngine.worldState = WorldAiEngine.installSuccessors(worldState, turnEngine.playerNation, gameSeed)
@@ -327,6 +332,7 @@ class GameSessionController(
         val session = _sessionState.value
         if (session.phase != SessionPhase.CAMPAIGN_COMPLETE && session.phase != SessionPhase.EXTENDED) return false
         _sessionState.value = session.copy(phase = SessionPhase.ENDED, activeView = WarRoomScreenView.SCORECARD)
+        closeEra(session.turnsCompleted, SessionPhase.ENDED)
         audio.stopAll()
         saveAutosave()
         return true
@@ -335,6 +341,76 @@ class GameSessionController(
     /** The scorecard's "최근 10년 통치 평가" section; null until a turn past T120 has been played. */
     fun extendedReign(): ExtendedReign? =
         if (_sessionState.value.turnsCompleted > CAMPAIGN_TURNS) ExtendedReign(engine.getEndingScorecard(), reignRecords) else null
+
+    // ---- Era chronicle (NARRATIVE_PLAN §3.8) ----
+
+    /**
+     * Every written chapter, oldest first. Paragraphs whose generation has ended are stored now (and a halted session's
+     * autosave rewritten, since no later turn will); one still being written shows as such, never as a template first.
+     */
+    fun eraChapters(): List<EraChapterState> {
+        val chapters = era.closed.map { it to chapterItems(it) }
+        val before = briefings.narrative
+        briefings.settleReady(chapters.flatMap { it.second })
+        if (briefings.narrative !== before && !_sessionState.value.phase.acceptsTurns && lastCommitSucceeded != false) saveAutosave()
+        return chapters.map { (digest, items) -> EraChapters.state(digest, items, { briefings.stored(it.kind, it.key) }, briefings::writing) }
+    }
+
+    /** The open and closed era digests, read by tests. */
+    internal val eraState: EraState get() = era.state
+
+    /** Items of the chapters not fully stored yet (each turn's narration request and settle include them). */
+    private fun eraItems(templateOnly: Boolean = false): List<NarrationItem> =
+        era.closed.map { chapterItems(it, templateOnly) }.filter { items -> items.any { briefings.stored(it.kind, it.key) == null } }.flatten()
+
+    private fun chapterItems(digest: EraDigest, templateOnly: Boolean = false): List<NarrationItem> =
+        EraChapters.items(digest, _sessionState.value.playerNationName, briefings.lowEndNarration, templateOnly)
+
+    /**
+     * Closes the period [completedTurn] ends: every 120 turns, or early when the session ends (an epilogue, if the open
+     * period has a played turn). A session that ended has no screen left to write on, so its chapters are templates now.
+     */
+    private fun closeEra(completedTurn: Int, phase: SessionPhase) {
+        val ended = phase == SessionPhase.ENDED
+        if (completedTurn >= era.open.fromTurn && (ended || completedTurn % EraChronicle.PERIOD_TURNS == 0)) {
+            era.close(eraMetrics(era.open.chapter, era.open.fromTurn, completedTurn, windowGrade = true))
+        }
+        if (ended) {
+            val items = eraItems(templateOnly = true)
+            briefings.requestNarration(engine.state.turn, items, gameSeed, briefing = false)
+            briefings.settleNarration(items)
+        }
+    }
+
+    /** A halted result screen (T120) writes its chapter in its own window: there is no briefing to make room for. */
+    private fun requestChapters() {
+        briefings.requestNarration(engine.state.turn, eraItems(), gameSeed, briefing = false)
+    }
+
+    /** Engine values of [from]..[to] from the history; the grade is the official one for chapter 1, else the 10-year window's. */
+    private fun eraMetrics(chapter: Int, from: Int, to: Int, windowGrade: Boolean): EraMetrics {
+        val period = engine.history.filter { it.turn in from..to }
+        val first = period.firstOrNull()?.takeIf { it.turn == from }
+        val last = period.lastOrNull()?.takeIf { it.turn == to }
+        val grade = if (chapter == 1) _sessionState.value.finalScorecard else if (windowGrade) engine.getEndingScorecard() else null
+        return EraMetrics(
+            turn = to,
+            gdpStart = first?.gdp,
+            gdpEnd = last?.gdp,
+            stabilityStart = first?.stability,
+            stabilityEnd = last?.stability,
+            approval = last?.publicOpinion,
+            peaceMonths = if (first != null && last != null) period.count { !it.isAtWar } else null,
+            grade = grade?.grade,
+            gradeTitle = grade?.title,
+            gradeScore = grade?.totalScore
+        )
+    }
+
+    /** Briefing line of the turn after a chapter closed in the extended reign (chapter 1 is on the T120 result screen). */
+    private fun eraNotice(turn: Int): String? =
+        era.closed.lastOrNull()?.takeIf { it.chapter > 1 && it.metrics?.turn == turn - 1 }
+            ?.let { "- 역사책 제${it.chapter}장(${EraChapters.period(it)})이 쓰였습니다. 'history'로 열람하십시오." }
 
     // ---- Turn flow ----
 
@@ -420,8 +496,9 @@ class GameSessionController(
     }
 
     /**
-     * Queues this turn's unwritten chronicle lines, cast backgrounds, press, letters and debate in one budget (settled by the
-     * turn's end). Called once per prepared turn, so a turn is never admitted twice.
+     * Queues this turn's unwritten chronicle lines, cast backgrounds, press, letters, debate and a just-closed era chapter in
+     * one budget (settled by the turn's end; the chapter comes last). Called once per prepared turn, so a turn is never
+     * admitted twice.
      */
     private fun requestNarration() {
         val turn = engine.state.turn
@@ -430,7 +507,7 @@ class GameSessionController(
             turn, gameSeed, castCoordinator.cast, engine.history.takeLast(2), name, Leaning.of(governmentIdeology),
             extended = _sessionState.value.phase == SessionPhase.EXTENDED
         )
-        briefings.requestNarration(turn, castCoordinator.narrationItems(name) + deskItems, gameSeed)
+        briefings.requestNarration(turn, castCoordinator.narrationItems(name) + deskItems + eraItems(), gameSeed)
     }
 
     /** The month's press (NARRATIVE_PLAN §3.4); the first call stores its text. */
@@ -592,7 +669,7 @@ class GameSessionController(
             "- 직전 위기 결단: $label 조치 채택 및 현장 집행 착수."
         }
         val castNotices = castCoordinator.notices(turn).joinToString("\n").ifBlank { null }
-        return listOfNotNull(scheduledNotice, amendmentStart, leaderNotice, termEnd, warNotice, desk.notice(turn), castNotices, lastCmd, lastChoice)
+        return listOfNotNull(scheduledNotice, amendmentStart, leaderNotice, termEnd, warNotice, desk.notice(turn), castNotices, eraNotice(turn), lastCmd, lastChoice)
             .joinToString("\n").ifBlank { null }
     }
 
@@ -812,6 +889,7 @@ class GameSessionController(
 
         val rollback = saves.capture(snapshot())
         val castBefore = castCoordinator.checkpoint()
+        val eraBefore = era.state
         val successionBefore = lastPlayerSuccession
         var snapshot: TurnSnapshot
         val collapsed: Boolean
@@ -842,11 +920,12 @@ class GameSessionController(
             session = _sessionState.value.let { it.copy(playerLeaderName = seatPlayerLeader() ?: it.playerLeaderName) }
             // Settled before the cast step: the debate's record line must still show the previous advice.
             desk.settleAll()
+            briefings.settleNarration(eraItems())
             advanceCast(completedTurn, resolvedCrisis, warBefore, result.playerSuccession, opinionBefore)
             captureDesk(completedTurn, resolvedCrisis, result, worldBefore, warBefore)
         } catch (e: Throwable) {
             lastPlayerSuccession = successionBefore
-            rollback?.let { capture -> runCatching { rollBackTo(capture, castBefore) }.exceptionOrNull()?.let(e::addSuppressed) }
+            rollback?.let { capture -> runCatching { rollBackTo(capture, castBefore, eraBefore) }.exceptionOrNull()?.let(e::addSuppressed) }
             throw e
         }
         val turnsCompleted = completedTurn
@@ -867,11 +946,14 @@ class GameSessionController(
         } else {
             session.copy(turnsCompleted = turnsCompleted)
         }
+        closeEra(completedTurn, phase)
 
-        // 4. Commit autosave + history (single transaction); a halted session queues no narration (continue plans T121)
+        // 4. Commit autosave + history (single transaction); a halted session queues no turn narration (continue plans T121)
         commitCompletedTurn(completedTurn)
         if (halted) {
             audio.stopAll()
+            // The T120 result screen writes its chapter (an ended session's chapters are already templates).
+            if (phase == SessionPhase.CAMPAIGN_COMPLETE) requestChapters()
             return snapshot
         }
 
@@ -1206,6 +1288,7 @@ class GameSessionController(
         )
         activeSlotId = slotId
 
+        restoreEra(extras, stats.turnsCompleted)
         if (gameOver) {
             audio.stopAll()
             // The press and letters of the last month played, as the scorecard showed them before the save.
@@ -1214,6 +1297,7 @@ class GameSessionController(
                 last, gameSeed, castCoordinator.cast, engine.history.filter { it.turn < last }.takeLast(2), meta.playerNationName,
                 Leaning.of(governmentIdeology), extended = last > CAMPAIGN_TURNS
             )
+            if (phase == SessionPhase.ENDED) closeEra(last, phase) else requestChapters()
         } else {
             audio.startAmbient()
             prepareTurn(extras?.turnCrisis)
@@ -1224,6 +1308,21 @@ class GameSessionController(
             saves.saveWithHistories(SaveGameRecord.AUTOSAVE_SLOT, autosaveName(), snapshot(), slotId)
         }
         return true
+    }
+
+    /**
+     * The saved digests, or for an older save digests rebuilt from the records it still keeps: they may lack some of a
+     * period ("기록 부족") unless the chronicle never reached its cap; only the latest closed period gets a window grade.
+     */
+    private fun restoreEra(extras: SessionExtras?, completed: Int) {
+        val saved = extras?.era
+        if (saved != null) {
+            era.restore(saved)
+            return
+        }
+        val records = extras?.chronicle.orEmpty()
+        val partial = extras?.cast == null || records.size >= NarrativePolicy.CHRONICLE_MAX_ENTRIES
+        era.rebuild(records, completed, partial) { d, end -> eraMetrics(d.chapter, d.fromTurn, end, windowGrade = end == completed) }
     }
 
     /** Deletes slot 0..10; act checkpoints 11..13 are read-only and only the act-checkpoint writer touches them. */
@@ -1261,10 +1360,11 @@ class GameSessionController(
     }
 
     /** Undoes a failed [advanceTurn] from the turn-start capture and cast checkpoint, keeping the still-open crisis. */
-    private fun rollBackTo(capture: LoadedSession, cast: CastCoordinator.Checkpoint) {
+    private fun rollBackTo(capture: LoadedSession, cast: CastCoordinator.Checkpoint, eraState: EraState) {
         val restored = saves.restoreEngine(capture) ?: return
         restoreSimulation(capture, restored, capture.worldState ?: worldState, crisis.currentEvent)
         castCoordinator.rollBack(cast)
+        era.restore(eraState)
         warNotice = capture.extras?.warNotice
         leaderNotice = capture.extras?.leaderNotice
         publishSessionFlags()
@@ -1334,7 +1434,8 @@ class GameSessionController(
                 desk = desk.facts,
                 deskShown = desk.shown,
                 aftermath = aftermath.state,
-                diplomacy = DiplomacyLog(diplomacy.limiter.uses, diplomacy.pendingReply)
+                diplomacy = DiplomacyLog(diplomacy.limiter.uses, diplomacy.pendingReply),
+                era = era.state
             ),
             cabinet = if (identity.persistCabinet) ministers().values else null
         )

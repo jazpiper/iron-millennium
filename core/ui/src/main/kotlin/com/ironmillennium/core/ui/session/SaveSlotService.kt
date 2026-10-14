@@ -33,6 +33,7 @@ import com.ironmillennium.core.engine.world.institution.VoteOutcome
 import com.ironmillennium.core.engine.world.state.WorldState
 import com.ironmillennium.core.engine.world.state.WorldStateCodec
 import com.ironmillennium.core.ui.model.ActiveCovertOpItem
+import com.ironmillennium.core.ui.model.EraState
 import com.ironmillennium.core.ui.model.GovernmentChange
 import com.ironmillennium.core.ui.model.GovernmentChangeCause
 import com.ironmillennium.core.ui.model.MinisterProfileState
@@ -110,6 +111,8 @@ data class SessionExtras(
     val deskShown: DeskFacts? = null,
     /** Free diplomacy (N5): messages inside the window and this turn's pending answer; empty in older saves. */
     val diplomacy: DiplomacyLog = DiplomacyLog(),
+    /** Era chronicle digests (N6); null in older saves, which rebuild them from the records still kept. */
+    val era: EraState? = null,
     /** Fields of a loaded save that were unreadable and fell back to their defaults (never written). */
     val damagedFields: List<String> = emptyList()
 )
@@ -454,6 +457,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .apply { e.desk?.let { put("desk", NarrativeDesk.encode(it)) } }
                 .apply { e.deskShown?.let { put("deskShown", NarrativeDesk.encode(it)) } }
                 .apply { if (!e.diplomacy.isEmpty) put("diplomacy", encodeDiplomacy(e.diplomacy)) }
+                .apply { e.era?.let { put("era", EraChronicle.encode(it)) } }
                 .toString()
         }
 
@@ -567,6 +571,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 desk = field("desk", null) { o.optJSONObject("desk")?.let(NarrativeDesk::decode) },
                 deskShown = field("deskShown", null) { o.optJSONObject("deskShown")?.let(NarrativeDesk::decode) },
                 diplomacy = field("diplomacy", DiplomacyLog()) { decodeDiplomacy(o.optJSONObject("diplomacy")) },
+                era = field("era", null) { o.optJSONObject("era")?.let(EraChronicle::decode) },
                 damagedFields = damaged
             )
         }

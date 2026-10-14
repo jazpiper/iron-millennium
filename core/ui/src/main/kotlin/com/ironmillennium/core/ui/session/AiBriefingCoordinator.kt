@@ -16,6 +16,7 @@ import com.ironmillennium.core.ai.narrative.narrativeSeed
 import com.ironmillennium.core.ai.persona.PersonaMetrics
 import com.ironmillennium.core.ai.pregen.Briefing
 import com.ironmillennium.core.ai.pregen.Candidate
+import com.ironmillennium.core.ai.pregen.MissReason
 import com.ironmillennium.core.ai.prompt.PromptEra
 import com.ironmillennium.core.ai.prompt.PromptStateSnapshot
 import com.ironmillennium.core.ai.service.AiGameMaster
@@ -41,6 +42,7 @@ import com.ironmillennium.core.ui.wireframe.BriefingReportPresenter
 /**
  * A one-line text written once and kept in the store (N2): stored at ([turn], [kind], [key]), [template] if the model misses.
  * A [templateOnly] item never reaches the model or the budget (low-end cast dialogue, real-leader letters, headlines).
+ * Model text must also avoid the [denied] names, and with [noDigits] any digit at all (era chapters, N6).
  */
 data class NarrationItem(
     val kind: NarrativeKind,
@@ -50,7 +52,9 @@ data class NarrationItem(
     val template: String,
     val maxTokens: Int,
     val maxChars: Int,
-    val templateOnly: Boolean = false
+    val templateOnly: Boolean = false,
+    val denied: Set<String> = emptySet(),
+    val noDigits: Boolean = false
 )
 
 /**
@@ -99,17 +103,19 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
 
     /**
      * Queues the unstored, not yet requested [items] for the window of [turn], after the briefing in the turn's budget
-     * ([GenerationBudget][com.ironmillennium.core.ai.narrative.GenerationBudget] admits in kind priority order).
+     * ([GenerationBudget][com.ironmillennium.core.ai.narrative.GenerationBudget] admits in kind priority order). Without
+     * [briefing] (a halted session's result screen) the window has no briefing to make room for.
      */
-    fun requestNarration(turn: Int, items: List<NarrationItem>, gameSeed: Long) {
+    fun requestNarration(turn: Int, items: List<NarrationItem>, gameSeed: Long, briefing: Boolean = true) {
         val (fixed, open) = items.filter { stored(it.kind, it.key) == null && (it.kind to it.key) !in requested }
             .sortedBy { it.kind.ordinal }
             .partition { it.templateOnly }
         fixed.forEach { requested[it.kind to it.key] = Requested(turn, rejected = false) }
         if (open.isEmpty()) return
-        val admission = aiGameMaster.admit(listOf(aiGameMaster.briefingRequest) + open.map { GenerationRequest(it.kind, it.maxTokens) })
+        val briefingRequests = if (briefing) listOf(aiGameMaster.briefingRequest) else emptyList()
+        val admission = aiGameMaster.admit(briefingRequests + open.map { GenerationRequest(it.kind, it.maxTokens) })
         val left = admission.admitted.groupingBy { it }.eachCount().toMutableMap()
-        left[NarrativeKind.BRIEFING] = (left[NarrativeKind.BRIEFING] ?: 0) - 1
+        if (briefing) left[NarrativeKind.BRIEFING] = (left[NarrativeKind.BRIEFING] ?: 0) - 1
         for (item in open) {
             val admitted = (left[item.kind] ?: 0) > 0
             if (admitted) {
@@ -134,11 +140,24 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
             if (request.rejected) narrative = narrative.recordMiss(item.kind)
             val line = if (request.rejected) null else {
                 (aiGameMaster.narrative.acquire(NarrativeGenerator.Key(request.turn, item.kind, item.key), item.template) as? Narration.Generated)
-                    ?.let { aiGameMaster.validLine(it.text, item.maxChars) }
+                    ?.let { aiGameMaster.validLine(it.text, item.maxChars, item.denied) }
+                    ?.takeIf { !item.noDigits || it.none(Char::isDigit) }
             }
             added += NarrativeEntry(item.turn, item.kind, item.key, line ?: item.template, if (line != null) NarrativeSource.AI else NarrativeSource.TEMPLATE)
         }
         if (added.isNotEmpty()) narrative = narrative.put(added)
+    }
+
+    /** [settleNarration] for the items whose job has ended; one the model is still [writing] stays open. */
+    fun settleReady(items: List<NarrationItem>) {
+        settleNarration(items.filterNot(::writing))
+    }
+
+    /** Requested, unstored and still generating (shown as being written, not as its template). */
+    fun writing(item: NarrationItem): Boolean {
+        val request = requested[item.kind to item.key]?.takeIf { !it.rejected } ?: return false
+        val narration = aiGameMaster.narrative.acquire(NarrativeGenerator.Key(request.turn, item.kind, item.key), item.template)
+        return (narration as? Narration.Fallback)?.reason == MissReason.IN_FLIGHT
     }
 
     /** Drops stored backgrounds of members no longer kept ([keys] = current and kept former members). */
@@ -428,7 +447,7 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
             NarrativeKind.ADVISOR -> AiContentKind.ADVISOR
             NarrativeKind.PRESS -> AiContentKind.PRESS
             NarrativeKind.LETTER -> AiContentKind.LETTER
-            NarrativeKind.CHRONICLE -> AiContentKind.CHRONICLE
+            NarrativeKind.CHRONICLE, NarrativeKind.ERA -> AiContentKind.CHRONICLE
             NarrativeKind.CAST -> AiContentKind.CAST
         }
 

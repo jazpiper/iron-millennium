@@ -12,9 +12,11 @@ import java.util.Locale
 /** Renders the Scorecard screen using the shared [AnsiPalette]. */
 internal class ScorecardRenderer(private val palette: AnsiPalette) {
 
+    private val era = EraRenderer(palette)
+
     /**
      * [turn] = turns completed; past T120 the official (T120-frozen) grade is shown with the extended reign length,
-     * followed by [extended] (recent-window grade and reign records) when given.
+     * followed by [extended] (recent-window grade and reign records) when given, then the latest of [chapters] and their list.
      * Grade thresholds are the same on every difficulty; [difficulty] is shown next to the grade.
      */
     fun render(
@@ -22,7 +24,8 @@ internal class ScorecardRenderer(private val palette: AnsiPalette) {
         turn: Int,
         phase: SessionPhase,
         difficulty: Difficulty,
-        extended: ExtendedReign? = null
+        extended: ExtendedReign? = null,
+        chapters: List<EraChapterState> = emptyList()
     ): String = with(palette) {
         val gradeColor = gradeColor(result.grade)
         val pastCampaign = turn > TurnClock.CAMPAIGN_TURNS
@@ -64,6 +67,12 @@ internal class ScorecardRenderer(private val palette: AnsiPalette) {
         sb.appendLine("+$BORDER_LINE+")
         if (extended != null && pastCampaign) {
             renderExtended(sb, extended, turn)
+            sb.appendLine("+$BORDER_LINE+")
+        }
+        chapters.lastOrNull()?.let { latest ->
+            era.appendChapter(sb, latest, "${chapters.size}/${chapters.size}")
+            sb.appendLine("|$BORDER_LINE|")
+            era.appendIndex(sb, chapters)
             sb.appendLine("+$BORDER_LINE+")
         }
         when (phase) {

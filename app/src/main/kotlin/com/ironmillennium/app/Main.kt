@@ -212,6 +212,7 @@ fun executeCommand(
             if (fb.delivered) println("[*] 외교부: '${fb.action}'(으)로 해석 (${if (fb.byModel) "모델" else "키워드"})")
             println(if (fb.delivered) "[+] ${fb.report}" else "[-] ${fb.report}")
         }
+        is CliCommand.History -> println(historyScreen(controller, renderer, command.arg))
         CliCommand.ReportCount -> println("[*] 접수된 AI 콘텐츠 신고: ${controller.gameStateRepository.aiContentReports.count()}건")
         is CliCommand.ReportExport -> handleReportsExport(controller, command.path)
         is CliCommand.Usage -> println(command.message)
@@ -244,15 +245,31 @@ fun castScreen(controller: GameSessionController): String {
     val members = roster.members.joinToString("\n") { m ->
         "  [${m.role}] ${m.name} · ${m.leaning} · 충성도 ${m.loyalty} · 영향력 ${m.influence}\n      ${m.speech} | ${m.background}"
     }
-    val chronicle = roster.chronicle.takeIf { it.isNotEmpty() }?.joinToString("\n", "\n[최근 연대기]\n") { "  $it" }.orEmpty()
+    val chronicle = roster.chronicle.ifEmpty { listOf("(아직 기록된 사건이 없습니다)") }.joinToString("\n", "\n[최근 연대기]\n") { "  $it" }
     return "[등장인물]\n$members$chronicle"
 }
 
-/** The frozen official scorecard plus, past T120, the recent-window grade and reign records; null before T120. */
+/**
+ * The frozen official scorecard plus, past T120, the recent-window grade and reign records, then the latest era chapter
+ * and the chapter list; null before T120.
+ */
 fun scorecardScreen(controller: GameSessionController, renderer: AnsiBunkerRenderer): String? {
     val session = controller.sessionState.value
     val official = session.finalScorecard ?: return null
-    return renderer.renderScorecard(official, session.turnsCompleted, session.phase, controller.engine.difficulty, controller.extendedReign())
+    return renderer.renderScorecard(
+        official, session.turnsCompleted, session.phase, controller.engine.difficulty, controller.extendedReign(), controller.eraChapters()
+    )
+}
+
+/** The `history` view: chapter [arg] (1-based, default the latest) or why there is none yet. */
+fun historyScreen(controller: GameSessionController, renderer: AnsiBunkerRenderer, arg: String): String {
+    val chapters = controller.eraChapters()
+    if (chapters.isEmpty()) {
+        return "[-] 아직 쓰인 역사책 장이 없습니다. 첫 장은 ${TurnClock.dotted(GameSessionController.CAMPAIGN_TURNS)}(120턴)이 끝나면 쓰이고, 이후 10년마다 한 장씩 더해집니다."
+    }
+    val number = if (arg.isBlank()) chapters.size else arg.trim().toIntOrNull()
+    if (number == null || number !in 1..chapters.size) return "[-] Usage: history [1..${chapters.size}] (역사)"
+    return renderer.renderEraChapter(chapters, number - 1)
 }
 
 fun resolveChoiceId(controller: GameSessionController, key: String): String? {
@@ -448,12 +465,21 @@ fun runHeadlessPlaythrough(
         }
         // The official scorecard is shown once at T120; the run then continues into the extended reign.
         if (session.phase == SessionPhase.CAMPAIGN_COMPLETE && t < maxTurns && maxTurns > GameSessionController.CAMPAIGN_TURNS) {
+            awaitChapters(controller)
             scorecardScreen(controller, renderer)?.let(::println)
             println("[*] 남은 ${maxTurns - t}턴은 연장 통치로 계속 진행합니다.")
         }
     }
+    awaitChapters(controller)
     scorecardScreen(controller, renderer)?.let(::println)
 }
+
+/** Headless output has no reader to come back later: let a chapter still being written finish (bounded) before printing it. */
+private fun awaitChapters(controller: GameSessionController) {
+    controller.aiGameMaster.awaitIdle(CHAPTER_WAIT_MS)
+}
+
+private const val CHAPTER_WAIT_MS = 10_000L
 
 fun handleProjectCommand(controller: GameSessionController, args: String) {
     val tokens = args.trim().split("\\s+".toRegex())
@@ -557,7 +583,7 @@ fun printHelp() {
     println("""
         =================== SITUATION ROOM COMMANDS ===================
         1, briefing       - View Monthly Confidential Intelligence Briefing
-        2, crisis         - View Active Crisis Choice Modal
+        2, crisis         - View Active Crisis Choice Modal (with the advisors' debate)
         3, console        - Open Ministry Council & Command Console
         d, dashboard      - Return to National Situation Room Dashboard
         dip, diplomacy    - View 10-Nation Global Diplomacy & Treaty Matrix
@@ -569,7 +595,8 @@ fun printHelp() {
         load <0-13>       - Restore game state from save slot (0: autosave, 11-13: act checkpoints)
         saves             - List all save slots and metadata
         settings [N]      - AI narration model options (default: off, templates); choose by number (모델 / 설정)
-        score             - View the official T120 scorecard (+ recent 10-year grade and records past T120)
+        score             - View the official T120 scorecard (+ recent 10-year grade, records, latest era chapter)
+        history [N], 역사 - Era chronicle chapter N (default: latest); written at T120, then every 10 years
         cast, 인물        - Show the cast (ministers, opposition, reporter, rival) and recent chronicle lines
         press, 신문       - This month's press: outlets' headlines and editorials, engine poll numbers
         letters, 서한     - This month's summit letters from foreign leaders
@@ -584,7 +611,7 @@ fun printHelp() {
         auto <N>          - Advance up to N turns (max 3); stops on crisis, resource deficit or DEFCON change
         continue          - After the Turn 120 scorecard: keep ruling into the extended reign (2010+)
         retire            - From the Turn 120 scorecard or the extended reign: end the session
-        report <사유> [메모]- Report the last AI-generated text (offensive|hateful|sexual|violent|
+        report <사유> [메모]- Report the last AI-generated text, any kind (신고; offensive|hateful|sexual|violent|
                             misinformation|real_person|other / 불쾌|혐오|선정|폭력|허위|실존인물|기타)
         reports           - Show the number of submitted AI content reports
         reports export <p>- Export all AI content reports as JSONL to path <p>
