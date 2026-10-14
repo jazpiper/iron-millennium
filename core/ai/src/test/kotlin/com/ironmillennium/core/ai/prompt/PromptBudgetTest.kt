@@ -131,6 +131,17 @@ class PromptBudgetTest {
         println("[N4] worst-case input tokens: advisor $advisor, press $press, letter $letter")
     }
 
+    @Test
+    @DisplayName("N6 era chapter prompt stays under its own input cap with every field and many facts at full width")
+    fun testEraPromptCap() {
+        val wide = "가".repeat(200)
+        val parts = NarrativePrompts.era(wide, wide, wide, List(20) { wide })
+        val era = counter.count(parts.stablePrefix) + counter.count(parts.dynamicSuffix)
+        assertTrue(era <= NarrativePrompts.ERA_INPUT_MAX_TOKENS, "era $era")
+        assertTrue(NarrativePrompts.ERA_INPUT_MAX_TOKENS <= SystemPromptBuilder.INPUT_TOKEN_CEILING)
+        println("[N6] worst-case input tokens: era $era")
+    }
+
     @ParameterizedTest
     @EnumSource(PromptEra::class)
     @DisplayName("Default turn prompt with 3 cast members and a full MEMORY block fits unpruned, for every persona")

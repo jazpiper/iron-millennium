@@ -72,7 +72,8 @@ No real living persons by name."""
     const val ERA_MAX_TOKENS: Int = 100
     const val ERA_MAX_CHARS: Int = 130
     const val ERA_INPUT_MAX_TOKENS: Int = 200
-    const val FACTS_FIELD_CHARS: Int = 120
+    const val ERA_FIELD_CHARS: Int = 12
+    const val FACTS_FIELD_CHARS: Int = 80
 
     const val ERA_PREFIX: String = """Iron Millennium history book. Write in Korean.
 역사서 문단 하나(120자 이내, 두세 문장). 숫자·연도·인명 없이 사실의 흐름과 의미만 서술."""
@@ -80,7 +81,7 @@ No real living persons by name."""
     /** [facts] carry no numbers or person names (the caller's job); the paragraph is judged by [line] and a no-digit rule. */
     fun era(nation: String, era: String, part: String, facts: List<String>): PromptParts = PromptParts(
         ERA_PREFIX,
-        "[ERA] ${nation.take(NAME_FIELD_CHARS)} · ${era.take(STYLE_FIELD_CHARS)}\n[PART] ${part.take(STYLE_FIELD_CHARS)}\n" +
+        "[ERA] ${nation.take(ERA_FIELD_CHARS)} · ${era.take(ERA_FIELD_CHARS)}\n[PART] ${part.take(ERA_FIELD_CHARS)}\n" +
             "[FACTS] ${facts.joinToString("; ").take(FACTS_FIELD_CHARS)}"
     )
 

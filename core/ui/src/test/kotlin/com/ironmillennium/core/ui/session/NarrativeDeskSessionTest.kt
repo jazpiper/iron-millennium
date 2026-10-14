@@ -295,7 +295,7 @@ class NarrativeDeskSessionTest {
         while (c.engine.state.turn < TurnClock.CAMPAIGN_TURNS) c.readTurn(ai)
         val rival = c.scriptWarning()
         assertTrue(ai.awaitIdle(5_000))
-        val promptsBefore = engine.prompts.size
+        val promptsBefore = engine.prompts.count { "[ERA]" !in it }
         c.signBriefing()
         c.resolveCrisis()
         c.advanceTurn()
@@ -304,7 +304,8 @@ class NarrativeDeskSessionTest {
         assertEquals(TurnClock.dotted(TurnClock.CAMPAIGN_TURNS), c.press().dateFormatted)
         c.letters()
         assertTrue(ai.awaitIdle(5_000))
-        assertEquals(promptsBefore, engine.prompts.size, "the halt requests no narration")
+        // Only the T120 era chapter (N6) is written on the result screen.
+        assertEquals(promptsBefore, engine.prompts.count { "[ERA]" !in it }, "the halt requests no turn narration")
         assertTrue(c.narrative.entries.none { it.turn > TurnClock.CAMPAIGN_TURNS && it.kind in DESK_KINDS })
 
         check(c.continueCampaign())

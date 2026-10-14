@@ -16,6 +16,8 @@ import com.ironmillennium.core.ui.model.CrisisChoiceState
 import com.ironmillennium.core.ui.model.CrisisModalState
 import com.ironmillennium.core.ui.model.DiplomacyMatrixUiState
 import com.ironmillennium.core.ui.model.ModifierDiffChipState
+import com.ironmillennium.core.ui.model.EraChapterState
+import com.ironmillennium.core.ui.model.EraParagraphState
 import com.ironmillennium.core.ui.model.ExtendedReign
 import com.ironmillennium.core.ui.model.ReignRecords
 import com.ironmillennium.core.ui.model.SessionPhase
@@ -106,6 +108,12 @@ class AnsiBunkerRendererLayoutTest {
             maxConcurrentOps = 3,
             isSweepActive = true
         )
+        val chapters = listOf(
+            EraChapterState(1, "제1장 · 포화의 시대", "2000.01~2009.12", listOf(
+                EraParagraphState(longText, true), EraParagraphState(null, false), EraParagraphState(coloredText, false), EraParagraphState("짧은 결산.", false)
+            )),
+            EraChapterState(2, "제2장 · 교체의 시대", "2010.01~2019.12", List(4) { EraParagraphState(longText, false) })
+        )
         val slots = listOf(
             SaveSlotMetadata(0, "AUTOSAVE", 1700000000000L, "KOR", 14, 4, 85.0, 75.0),
             SaveSlotMetadata(5, "DEFCON-1-Crisis", 1700002000000L, "KOR", 42, 1, 45.0, 38.0),
@@ -143,6 +151,9 @@ class AnsiBunkerRendererLayoutTest {
             "crisis-advisors-off" to renderer.renderCrisisModal(crisis.copy(advisorsUnavailable = "파일 없음 $longText")),
             "console" to renderer.renderCommandConsole(CommandConsolePresenter.present(sim)),
             "scorecard" to renderer.renderScorecard(scorecard, 120),
+            "scorecard-era" to renderer.renderScorecard(scorecard, 120, SessionPhase.CAMPAIGN_COMPLETE, chapters = chapters.take(1)),
+            "history-writing" to renderer.renderEraChapter(chapters, 0),
+            "history" to renderer.renderEraChapter(chapters, 1),
             "diplomacy-fallback" to renderer.renderDiplomacyMatrix(
                 DiplomacyMatrixUiState("KOR", "대한민국", "2000.07", emptyList(), emptyList(), emptyMap())
             ),
@@ -238,6 +249,22 @@ class AnsiBunkerRendererLayoutTest {
         val extended = ansi.replace(renderer.renderScorecard(official, 245, SessionPhase.EXTENDED, extended = ExtendedReign(window, records)), "")
         assertTrue(extended.contains("[1] 브리핑으로 복귀  [retire]"), "the in-reign scorecard leads back to the briefing")
         assertTrue(extended.contains("통치 기간: 20년 5개월 (245턴) · 연장 10년 5개월"))
+    }
+
+    @Test
+    fun resultScreenShowsTheLatestChapterAndHistoryPagesThroughAll() {
+        val chapters = listOf(
+            EraChapterState(1, "제1장 · 포화의 시대", "2000.01~2009.12", listOf(EraParagraphState("첫 문단.", true), EraParagraphState(null, false))),
+            EraChapterState(2, "제2장 · 인내의 시대", "2010.01~2019.12", listOf(EraParagraphState("둘째 장 문단.", false)))
+        )
+        val card = ScorecardResult(610.7, HistoryGrade.B, "Pragmatic Guardian", mapOf("economy" to 156.7))
+        val renderer = AnsiBunkerRenderer(enableAnsiColor = false)
+        val score = renderer.renderScorecard(card, 240, SessionPhase.EXTENDED, chapters = chapters)
+        assertTrue(score.contains("[역사책 제2장 · 인내의 시대] (2/2)") && score.contains("둘째 장 문단.") && !score.contains("첫 문단."), score)
+        assertTrue(score.contains("역사책 목록: 제1장 2000.01~2009.12 · 제2장 2010.01~2019.12"), score)
+        assertTrue(score.indexOf("역사책 목록") < score.indexOf("[1] 브리핑으로 복귀"))
+        val first = renderer.renderEraChapter(chapters, 0)
+        assertTrue(first.contains("(1/2) [AI 생성 문단 포함]") && first.contains("(집필 중…"), first)
     }
 
     @Test

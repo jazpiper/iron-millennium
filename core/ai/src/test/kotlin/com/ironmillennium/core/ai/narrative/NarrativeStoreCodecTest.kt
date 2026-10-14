@@ -87,6 +87,25 @@ class NarrativeStoreCodecTest {
     }
 
     @Test
+    fun theByteCapTakesASparedKindOnlyAfterEveryOtherEntry() {
+        // Widest entry: 80 overhead + quoted "장10" (7 bytes) + quoted "e10" (5 bytes).
+        val entryBytes = 80 + 7 + 5
+        val policy = NarrativePolicy(
+            mapOf(
+                NarrativeKind.BRIEFING to Retention(keepMonths = 100),
+                NarrativeKind.ERA to Retention(keepMonths = null, maxEntries = 10, spared = true)
+            ),
+            maxBytes = 4 * entryBytes
+        )
+        var store = NarrativeStore.empty(policy).put(ai(1, NarrativeKind.ERA, "e1", "장1"), ai(2, NarrativeKind.ERA, "e2", "장2"))
+        for (turn in 3..8) store = store.put(ai(turn, NarrativeKind.BRIEFING, "", "글$turn"))
+        assertEquals(listOf("장1", "장2", "글7", "글8"), store.entries.map { it.text }, "the oldest briefings go, the old chapters stay")
+        for (turn in 9..12) store = store.put(ai(turn, NarrativeKind.ERA, "e$turn", "장$turn"))
+        assertEquals(listOf("장9", "장10", "장11", "장12"), store.entries.map { it.text }, "spared entries still respect the cap")
+        assertEquals(NarrativeKind.ERA, NarrativeKind.entries.last(), "chapters come last in budget and lane priority")
+    }
+
+    @Test
     fun registrationRejectsAnUnboundedKindAndPutRejectsAnUnregisteredOne() {
         assertThrows<IllegalArgumentException> { NarrativePolicy(mapOf(NarrativeKind.PRESS to Retention(keepMonths = null, maxEntries = null))) }
         val briefingOnly = NarrativeStore.empty(NarrativePolicy(mapOf(NarrativeKind.BRIEFING to Retention())))

@@ -129,6 +129,25 @@ class CliSessionCommandsTest {
     }
 
     @Test
+    fun historyCommandOpensTheEraChaptersAndTheScorecardShowsTheLatest() {
+        val view = com.ironmillennium.core.ui.model.WarRoomScreenView.DASHBOARD
+        assertEquals(CliCommand.History(""), CliCommandParser.parse("history", view, false))
+        assertEquals(CliCommand.History("2"), CliCommandParser.parse("역사 2", view, false))
+        val ai = AiGameMaster(UnavailableLlmEngine()).apply { narrationModel = com.ironmillennium.core.ai.catalog.NarrationModel.NONE }
+        val controller = GameSessionController(aiGameMaster = ai, audioService = NoOpAudioEngineService())
+        controller.startSession("KOR", gameSeed = 3L)
+        val renderer = AnsiBunkerRenderer(enableAnsiColor = false)
+        assertTrue(historyScreen(controller, renderer, "").contains("아직 쓰인 역사책 장이 없습니다"))
+        TurnDriver(controller).playthrough(GameSessionController.CAMPAIGN_TURNS)
+        val history = captureOut { executeCommand(controller, renderer, TurnDriver(controller), CliCommand.History("")) }
+        assertTrue(history.contains("[역사책 제1장") && history.contains("2000.01~2009.12") && history.contains("(1/1)"), history)
+        assertTrue(historyScreen(controller, renderer, "5").contains("Usage: history [1..1]"))
+        val score = requireNotNull(scorecardScreen(controller, renderer))
+        assertTrue(score.contains("[역사책 제1장") && score.contains("[continue]"), score)
+        controller.close()
+    }
+
+    @Test
     fun pressAndLettersCommandsShowTheMonthsPressAndLetterBox() {
         val view = com.ironmillennium.core.ui.model.WarRoomScreenView.DASHBOARD
         assertEquals(CliCommand.Press, CliCommandParser.parse("신문", view, false))

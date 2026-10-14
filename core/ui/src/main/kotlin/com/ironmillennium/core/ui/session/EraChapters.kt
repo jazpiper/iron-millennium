@@ -85,6 +85,25 @@ object EraChapters {
 
     private fun facts(d: EraDigest, vararg types: ChronicleType): List<EraFact> = d.facts.filter { it.type in types }.sortedBy { it.turn }
 
+    /**
+     * [word] with the particle its last sound takes: [closed] after a final consonant, else [open]; "로" counts ㄹ as open.
+     * Digits are read as Sino-Korean numerals; anything else keeps both forms ("은(는)").
+     */
+    internal fun josa(word: String, closed: String, open: String): String {
+        val last = word.trimEnd().lastOrNull() ?: return word
+        val batchim = when (last) {
+            in '가'..'힣' -> (last - '가') % 28
+            in '0'..'9' -> DIGIT_BATCHIM[last - '0']
+            else -> return "$word$closed($open)"
+        }
+        val takesClosed = batchim != 0 && !(open == "로" && batchim == RIEUL)
+        return word + if (takesClosed) closed else open
+    }
+
+    private const val RIEUL = 8
+    /** Final consonant index of 영 일 이 삼 사 오 육 칠 팔 구. */
+    private val DIGIT_BATCHIM = intArrayOf(21, 8, 0, 16, 0, 0, 1, 8, 8, 0)
+
     // ---- Templates (engine values and stored records only) ----
 
     private fun overview(d: EraDigest, nation: String): String {
@@ -92,10 +111,11 @@ object EraChapters {
         if (d.partial && d.counts.isEmpty()) return "${period}의 연대기 기록은 남아 있지 않다. 이 시기는 마지막 장의 국정 지표로만 전해진다."
         val crises = d.count(ChronicleType.CRISIS)
         val sb = StringBuilder()
-        sb.append(if (crises == 0) "$period, ${nation}은(는) 큰 결단을 요구하는 위기 없이 시간을 보냈다." else "$period, ${nation}은(는) ${crises}건의 위기 앞에서 결단을 내렸다.")
+        val subject = josa(nation, "은", "는")
+        sb.append(if (crises == 0) "이 시기 $subject 큰 결단을 요구하는 위기 없이 시간을 보냈다." else "이 시기 $subject ${crises}건의 위기 앞에서 결단을 내렸다.")
         d.categories.entries.maxWithOrNull(compareBy<Map.Entry<String, Int>> { it.value }.thenByDescending { it.key })?.let { sb.append(" 가장 잦은 시련은 ${it.key} 분야였다.") }
         d.facts.filter { it.type == ChronicleType.CRISIS }.maxWithOrNull(compareBy<EraFact> { it.importance }.thenByDescending { it.turn })
-            ?.let { sb.append(" ${TurnClock.dotted(it.turn)} ${it.body}이(가) 이 시기를 상징한다.") }
+            ?.let { sb.append(" ${TurnClock.dotted(it.turn)} ${josa(it.body, "이", "가")} 이 시기를 상징한다.") }
         if (d.partial) sb.append(" 이 시기의 기록은 일부만 남아 있다.")
         return sb.toString()
     }
@@ -105,9 +125,9 @@ object EraChapters {
         val starts = d.count(ChronicleType.WAR_START)
         val sb = StringBuilder(
             when {
-                starts > 0 -> "이 시기 ${nation}은(는) ${starts}차례 전쟁에 휘말렸다."
+                starts > 0 -> "이 시기 ${josa(nation, "은", "는")} ${starts}차례 전쟁에 휘말렸다."
                 wars.isNotEmpty() -> "앞 시대의 전쟁은 이 시기에 끝났다."
-                else -> "${nation}은(는) 이 시기 전쟁 없이 국경을 지켰다."
+                else -> "${josa(nation, "은", "는")} 이 시기 전쟁 없이 국경을 지켰다."
             }
         )
         wars.take(3).forEach { sb.append(" ${TurnClock.dotted(it.turn)} ${it.body}.") }
@@ -138,7 +158,10 @@ object EraChapters {
             val change = growth(d)?.let { String.format(Locale.US, "(시작 대비 %+.1f%%)", it * 100.0) }.orEmpty()
             parts += String.format(Locale.US, "%s 기준 GDP는 $%,.1fB%s였다.", TurnClock.dotted(m.turn), end / 1e9, change)
         }
-        val stability = m.stabilityEnd?.let { end -> m.stabilityStart?.let { String.format(Locale.US, "안정도는 %.1f에서 %.1f(으)로", it, end) } ?: String.format(Locale.US, "안정도는 %.1f", end) }
+        val stability = m.stabilityEnd?.let { end ->
+            val to = String.format(Locale.US, "%.1f", end)
+            m.stabilityStart?.let { String.format(Locale.US, "안정도는 %.1f에서 %s", it, josa(to, "으로", "로")) } ?: "안정도는 $to"
+        }
         val approval = m.approval?.let { String.format(Locale.US, "지지율은 %.1f%%", it) }
         listOfNotNull(stability, approval).takeIf { it.isNotEmpty() }?.let { parts += it.joinToString(", ") + "였다." }
         m.peaceMonths?.let { parts += "평화로운 달은 ${m.turn - d.fromTurn + 1}개월 중 ${it}개월이었다." }

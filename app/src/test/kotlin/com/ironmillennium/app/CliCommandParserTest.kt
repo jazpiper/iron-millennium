@@ -65,6 +65,9 @@ class CliCommandParserTest {
         assertEquals(CliCommand.Unknown("xyzzy"), parse("xyzzy"))
         assertEquals(CliCommand.Diplomacy("USA", "양국 우호를 다집시다"), parse("diplo USA 양국 우호를 다집시다"))
         assertEquals(CliCommand.Diplomacy("중국", "도발을 멈추라"), parse("외교 중국 도발을 멈추라"))
+        assertEquals(CliCommand.History("1"), parse("history 1"))
+        assertEquals(CliCommand.History(""), parse("역사"))
+        assertEquals(CliCommand.Report(AiReportReason.REAL_PERSON, null), parse("신고 실존인물"))
     }
 
     @Test
