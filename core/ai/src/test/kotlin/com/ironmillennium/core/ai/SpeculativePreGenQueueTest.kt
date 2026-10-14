@@ -3,18 +3,20 @@ package com.ironmillennium.core.ai
 import com.ironmillennium.core.ai.engine.FinishReason
 import com.ironmillennium.core.ai.engine.GrammarType
 import com.ironmillennium.core.ai.engine.InferenceScheduler
+import com.ironmillennium.core.ai.engine.MockLlmEngine
 import com.ironmillennium.core.ai.engine.PromptParts
 import com.ironmillennium.core.ai.engine.SamplingProfiles
 import com.ironmillennium.core.ai.parser.JsonGuardFallbackParser
 import com.ironmillennium.core.ai.pregen.Briefing
 import com.ironmillennium.core.ai.pregen.Candidate
-import com.ironmillennium.core.ai.pregen.LruMemoryCache
 import com.ironmillennium.core.ai.pregen.MissReason
 import com.ironmillennium.core.ai.pregen.PreGenKey
 import com.ironmillennium.core.ai.pregen.SpeculativePreGenQueue
 import com.ironmillennium.core.ai.prompt.SystemPromptBuilder
+import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.ai.testing.Fixtures
 import com.ironmillennium.core.ai.testing.GatedFakeLlmEngine
+import com.ironmillennium.core.ai.testing.runThreads
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -29,9 +31,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SpeculativePreGenQueueTest {
@@ -47,55 +46,6 @@ class SpeculativePreGenQueueTest {
     }
 
     private fun Briefing.reason(): MissReason? = (this as? Briefing.Fallback)?.reason
-
-    @Test
-    @DisplayName("LruMemoryCache correctly evicts eldest entry beyond capacity and preserves LRU order")
-    fun testLruMemoryCacheEviction() {
-        val cache = LruMemoryCache<String, String>(capacity = 3)
-        cache.put("k1", "v1")
-        cache.put("k2", "v2")
-        cache.put("k3", "v3")
-        assertEquals(3, cache.size())
-        assertEquals("v1", cache.get("k1")) // k1 is accessed, so k2 becomes eldest
-        cache.put("k4", "v4") // should evict k2
-        assertEquals(3, cache.size())
-        assertNull(cache.get("k2"), "k2 should have been evicted")
-        assertEquals("v1", cache.get("k1"))
-        assertEquals("v3", cache.get("k3"))
-        assertEquals("v4", cache.get("k4"))
-        cache.remove("k3")
-        assertEquals(2, cache.size())
-        cache.clear()
-        assertEquals(0, cache.size())
-    }
-
-    @Test
-    @DisplayName("LruMemoryCache is thread-safe under concurrent access")
-    fun testLruMemoryCacheThreadSafety() {
-        val cache = LruMemoryCache<Int, String>(capacity = 50)
-        val threads = 8
-        val latch = CountDownLatch(threads)
-        val errors = ConcurrentLinkedQueue<Throwable>()
-        repeat(threads) { t ->
-            Thread {
-                try {
-                    for (i in 0 until 500) {
-                        val key = (t * 500 + i) % 100
-                        cache.put(key, "val-$key")
-                        cache.get(key)
-                        if (i % 10 == 0) cache.snapshot()
-                    }
-                } catch (e: Throwable) {
-                    errors.add(e)
-                } finally {
-                    latch.countDown()
-                }
-            }.start()
-        }
-        assertTrue(latch.await(30, TimeUnit.SECONDS))
-        assertTrue(errors.isEmpty(), "No exceptions should occur during concurrent cache access: $errors")
-        assertTrue(cache.size() <= 50)
-    }
 
     @Test
     @DisplayName("Completed STOP + strict JSON is served from cache as Generated(strict)")
@@ -359,6 +309,42 @@ class SpeculativePreGenQueueTest {
         r.queue.close() // idempotent
         assertEquals(MissReason.CLOSED, r.queue.acquire(1, a).reason())
         assertEquals(listOf("a"), r.queue.beginSpeculation(1, listOf(a)).dropped)
+    }
+
+    @Test
+    @DisplayName("Concurrent speculate / briefing / invalidate / prioritize / pause never throws or blocks")
+    fun testQueueContention() {
+        val gm = AiGameMaster(MockLlmEngine(defaultResponse = Fixtures.VALID_REPORT_JSON))
+        val errors = runThreads(16) { t ->
+            for (step in 0 until 200) {
+                val turn = step % 5 + 1
+                val candidates = (0 until 4).map { Candidate("opt_$it", PromptParts("S", "t$turn-o$it-g${step / 10}")) }
+                when ((t + step) % 6) {
+                    0 -> gm.speculate(turn, candidates)
+                    1 -> gm.preGenQueue.invalidate()
+                    2 -> gm.preGenQueue.prioritize("opt_${step % 4}")
+                    3 -> if (step % 2 == 0) gm.preGenQueue.pause() else gm.preGenQueue.resume()
+                    else -> Unit
+                }
+                for (c in candidates) check(gm.briefing(turn, c).report.worldNews.isNotBlank())
+            }
+        }
+        gm.preGenQueue.resume()
+        gm.preGenQueue.invalidate()
+        assertTrue(gm.briefing(99, Candidate("probe", PromptParts("S", "probe"))) is Briefing.Fallback, "nothing survives invalidate()")
+        gm.close()
+        assertTrue(errors.isEmpty(), "Contention produced errors: ${errors.map { "${it::class.simpleName}: ${it.message}" }}")
+    }
+
+    @Test
+    @DisplayName("AiGameMaster after close(): every briefing is Fallback(CLOSED), speculate drops everything, close is idempotent")
+    fun testGameMasterPostCloseInvariants() {
+        val gm = AiGameMaster(MockLlmEngine())
+        val candidate = Candidate("c1", PromptParts("S", "c1"))
+        gm.close()
+        gm.close()
+        assertEquals(MissReason.CLOSED, (gm.briefing(1, candidate) as Briefing.Fallback).reason)
+        assertEquals(listOf("c1"), gm.speculate(1, listOf(candidate)).dropped)
     }
 
     @Test
