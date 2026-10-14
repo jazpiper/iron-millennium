@@ -48,7 +48,8 @@ fun main(args: Array<String>) {
         narration.effective.notice?.let { println("[*] $it") }
         val controller = GameSessionController(
             gameStateRepository = repository,
-            aiGameMaster = AiGameMaster(wiring.engine),
+            // The effective model keys the generation budget; --mock-llm keeps the unthrottled default tier.
+            aiGameMaster = AiGameMaster(wiring.engine).apply { if (!cli.mockLlm) narrationModel = narration.effective.model },
             audioService = createDefaultAudioService()
         )
         try {
