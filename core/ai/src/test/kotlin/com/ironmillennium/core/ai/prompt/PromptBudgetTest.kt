@@ -1,8 +1,10 @@
 package com.ironmillennium.core.ai.prompt
 
 import com.ironmillennium.core.ai.command.CommandInterpreterPromptBuilder
+import com.ironmillennium.core.ai.engine.PromptParts
 import com.ironmillennium.core.ai.engine.TokenCounter
 import com.ironmillennium.core.ai.model.AiPersona
+import com.ironmillennium.core.ai.narrative.NarrativePrompts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -101,6 +103,23 @@ class PromptBudgetTest {
         assertTrue(memoryBlock.startsWith("[MEMORY] T12") && !memoryBlock.contains(memory.last()), "leading lines kept: $memoryBlock")
         assertEquals("", SystemPromptBuilder.formatMemoryBlock(emptyList(), counter))
         assertEquals("", SystemPromptBuilder.formatCastBlock(listOf("가".repeat(40)), counter))
+    }
+
+    @Test
+    @DisplayName("N4 advisor, press and letter prompts stay under their own input caps with every field at full width")
+    fun testDeskPromptCaps() {
+        val wide = "가".repeat(200)
+        fun tokens(parts: PromptParts) = counter.count(parts.stablePrefix) + counter.count(parts.dynamicSuffix)
+        val advisor = tokens(NarrativePrompts.advisor(wide, wide, wide, wide))
+        val press = maxOf(tokens(NarrativePrompts.press(wide, wide, wide, wide)), tokens(NarrativePrompts.press(wide, wide, wide, wide, scoop = true)))
+        val letter = tokens(NarrativePrompts.letter(wide, wide, wide, wide))
+        assertTrue(advisor <= NarrativePrompts.ADVISOR_INPUT_MAX_TOKENS, "advisor $advisor")
+        assertTrue(press <= NarrativePrompts.PRESS_INPUT_MAX_TOKENS, "press $press")
+        assertTrue(letter <= NarrativePrompts.LETTER_INPUT_MAX_TOKENS, "letter $letter")
+        for (cap in listOf(NarrativePrompts.ADVISOR_INPUT_MAX_TOKENS, NarrativePrompts.PRESS_INPUT_MAX_TOKENS, NarrativePrompts.LETTER_INPUT_MAX_TOKENS)) {
+            assertTrue(cap <= SystemPromptBuilder.INPUT_TOKEN_CEILING)
+        }
+        println("[N4] worst-case input tokens: advisor $advisor, press $press, letter $letter")
     }
 
     @ParameterizedTest
