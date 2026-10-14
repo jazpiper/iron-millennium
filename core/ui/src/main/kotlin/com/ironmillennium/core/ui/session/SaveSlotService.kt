@@ -1,6 +1,8 @@
 package com.ironmillennium.core.ui.session
 
 import com.ironmillennium.core.ai.command.DirectiveUse
+import com.ironmillennium.core.ai.narrative.NarrativeStore
+import com.ironmillennium.core.ai.narrative.NarrativeStoreCodec
 import com.ironmillennium.core.database.model.CabinetMinisterRecord
 import com.ironmillennium.core.database.model.NationStateRecord
 import com.ironmillennium.core.database.model.SaveGameRecord
@@ -83,7 +85,9 @@ data class SessionExtras(
     /** Directive budget and diminishing-returns window ([DirectiveLimiter]); empty in older saves. */
     val directiveUses: List<DirectiveUse> = emptyList(),
     /** The regime-transition crisis awaits its choice (POLITICS_PLAN P4); written only while true. */
-    val regimeCrisisPending: Boolean = false
+    val regimeCrisisPending: Boolean = false,
+    /** Displayed AI text and budget miss counters (NARRATIVE_PLAN N1); written only when non-empty, absent → empty. */
+    val narrative: NarrativeStore = NarrativeStore.EMPTY
 )
 
 /** The crisis shown on [turn] and the choice taken (null = still pending); restored only on that same turn. */
@@ -404,6 +408,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .put("reignRecords", records ?: JSONObject.NULL)
                 .put("directiveUses", JSONArray(e.directiveUses.map { JSONObject().put("turn", it.turn).put("category", it.category) }))
                 .apply { if (e.regimeCrisisPending) put("regimeCrisisPending", true) }
+                .apply { if (!e.narrative.isEmpty) put("narrative", NarrativeStoreCodec.encode(e.narrative)) }
                 .toString()
         }
 
@@ -519,7 +524,8 @@ class SaveSlotService(private val repository: GameStateRepository) {
                     directiveUses = o.optJSONArray("directiveUses")?.let { a ->
                         (0 until a.length()).map { i -> a.getJSONObject(i).let { DirectiveUse(it.getInt("turn"), it.getString("category")) } }
                     }.orEmpty(),
-                    regimeCrisisPending = o.optBoolean("regimeCrisisPending", false)
+                    regimeCrisisPending = o.optBoolean("regimeCrisisPending", false),
+                    narrative = NarrativeStoreCodec.decode(o.optJSONObject("narrative"))
                 )
             }.getOrNull()
         }

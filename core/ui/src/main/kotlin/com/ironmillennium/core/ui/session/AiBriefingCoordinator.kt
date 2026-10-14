@@ -1,6 +1,13 @@
 package com.ironmillennium.core.ui.session
 
+import com.ironmillennium.core.ai.catalog.NarrationModel
 import com.ironmillennium.core.ai.model.AiPersona
+import com.ironmillennium.core.ai.model.TurnNarrativeReport
+import com.ironmillennium.core.ai.narrative.NarrativeEntry
+import com.ironmillennium.core.ai.narrative.NarrativeKind
+import com.ironmillennium.core.ai.narrative.NarrativeSource
+import com.ironmillennium.core.ai.narrative.NarrativeStore
+import com.ironmillennium.core.ai.narrative.narrativeSeed
 import com.ironmillennium.core.ai.persona.PersonaMetrics
 import com.ironmillennium.core.ai.pregen.Briefing
 import com.ironmillennium.core.ai.pregen.Candidate
@@ -27,23 +34,35 @@ import com.ironmillennium.core.ui.model.TurnClock
 import com.ironmillennium.core.ui.wireframe.BriefingReportPresenter
 
 /**
- * Glue between the session and the on-device AI Game Master: persona selection, speculative next-turn
- * briefings keyed by crisis choice, AI-or-template briefing assembly, and the last AI text shown (for reports).
+ * Glue between the session and the on-device AI Game Master: persona selection, budget-gated speculative next-turn
+ * briefings keyed by crisis choice, AI-or-template briefing assembly, and the [NarrativeStore] of displayed AI text
+ * (replayed after load, read by reports).
  */
 class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val engineMode: String) {
 
-    private data class AiContent(val kind: AiContentKind, val text: String)
+    private data class AiContent(val turn: Int, val kind: AiContentKind, val text: String)
 
     private var speculationTurn = -1
     private var speculatedCandidates: Map<String, Candidate> = emptyMap()
     private var resolvedChoiceId: String? = null
-    private var lastAiContent: AiContent? = null
+    /** Command feedback is FOREGROUND text outside the store; kept in memory only, as before N1. */
+    private var lastCommandFeedback: AiContent? = null
+
+    /** Displayed AI text of this session; in-flight speculative output is never in it. */
+    var narrative: NarrativeStore = NarrativeStore.EMPTY
+        private set
 
     fun reset() {
         speculationTurn = -1
         speculatedCandidates = emptyMap()
         resolvedChoiceId = null
-        lastAiContent = null
+        lastCommandFeedback = null
+        narrative = NarrativeStore.EMPTY
+    }
+
+    /** Installs a loaded session's store (after [reset]). */
+    fun restore(store: NarrativeStore) {
+        narrative = store
     }
 
     /**
@@ -81,8 +100,9 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
     }
 
     /**
-     * The briefing for [turn]: the pre-generated AI report of the resolved choice if cached, else the template.
-     * [handoverNews] (session-written, never model text) is added to the world news on either path.
+     * The briefing for [turn]: the stored AI briefing if this turn already showed one, else the validated pre-generated
+     * report of the resolved choice (stored the moment it is shown), else the template. [handoverNews] (session-written,
+     * never model text) is added to the world news on either path.
      */
     fun briefing(
         turn: Int,
@@ -95,12 +115,10 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         handoverNews: String? = null
     ): BriefingReportState {
         val generated = acquireGenerated(turn)
-        if (generated != null) {
-            lastAiContent = AiContent(
-                AiContentKind.WORLD_NEWS,
-                listOf(generated.report.worldNews, generated.report.previousTurnEvaluation).filter { it.isNotBlank() }.joinToString("\n")
-            )
-            val report = generated.report
+        if (generated != null && storedBriefing(turn) == null) record(turn, generated.report)
+        // The first display reads the store too, so it is byte-identical to every replay.
+        val report = storedBriefing(turn)
+        if (report != null) {
             return BriefingReportPresenter.present(
                 state = engine.state,
                 report = if (handoverNews == null) report else report.copy(worldNews = "${report.worldNews}\n$handoverNews".trim()),
@@ -131,7 +149,8 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
     /**
      * Queues the next-turn briefing for [choice] of [event] only (ONDEVICE_RUNTIME_SPEC §4.1: one most likely
      * branch); nothing after the campaign's final turn, which may end at the scorecard. Another resolved choice
-     * falls back to the template briefing.
+     * falls back to the template briefing. A briefing the turn's [GenerationBudget][com.ironmillennium.core.ai.narrative.GenerationBudget]
+     * rejects is never queued and counts as a local miss (not with narration off).
      */
     fun speculate(
         turn: Int,
@@ -140,36 +159,84 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         engine: IronMillenniumEngine,
         session: SessionState,
         world: WorldState,
-        lastWorldPhase: WorldPhaseResult?
+        lastWorldPhase: WorldPhaseResult?,
+        gameSeed: Long
     ) {
         val campaignFinalTurn = session.phase == SessionPhase.CAMPAIGN && turn >= TurnClock.CAMPAIGN_TURNS
         if (event == null || choice == null || campaignFinalTurn) return
+        if (NarrativeKind.BRIEFING !in aiGameMaster.admit(listOf(aiGameMaster.briefingRequest)).admitted) {
+            if (aiGameMaster.narrationModel != NarrationModel.NONE) narrative = narrative.recordMiss(NarrativeKind.BRIEFING)
+            return
+        }
         val nextTurn = turn + 1
         val snapshot = promptSnapshot(nextTurn, choice.label, event.isBlackSwan, engine, session, world)
-        val candidate = Candidate(choice.choiceId, aiGameMaster.buildTurnPrompt(snapshot, lastWorldPhase?.worldDigest).parts)
+        val candidate = Candidate(
+            choice.choiceId,
+            aiGameMaster.buildTurnPrompt(snapshot, lastWorldPhase?.worldDigest).parts,
+            seed = narrativeSeed(gameSeed, nextTurn, NarrativeKind.BRIEFING)
+        )
         aiGameMaster.speculate(nextTurn, listOf(candidate))
         speculationTurn = nextTurn
         speculatedCandidates = mapOf(candidate.choiceId to candidate)
     }
 
-    /** Records model-written command feedback as the latest reportable AI content. */
-    fun commandFeedbackShown(text: String) {
-        lastAiContent = AiContent(AiContentKind.COMMAND_FEEDBACK, text)
+    /** Records model-written command feedback shown on [turn] as reportable AI content. */
+    fun commandFeedbackShown(turn: Int, text: String) {
+        lastCommandFeedback = AiContent(turn, AiContentKind.COMMAND_FEEDBACK, text)
     }
 
-    /** Reports the most recent AI-generated text; null when nothing AI-generated has been shown yet. */
-    fun report(repository: AiContentReportRepository, slotId: Int, turn: Int, reason: AiReportReason, note: String?): Long? {
-        val content = lastAiContent ?: return null
+    /**
+     * Reports stored AI text: the (turn, kind) group when [turn] is given, else the most recent AI text shown (command
+     * feedback of the same or a later turn wins over the stored group). Null when there is nothing to report.
+     */
+    fun report(
+        repository: AiContentReportRepository,
+        slotId: Int,
+        reason: AiReportReason,
+        note: String?,
+        turn: Int? = null,
+        kind: NarrativeKind = NarrativeKind.BRIEFING
+    ): Long? {
+        val content = (if (turn != null) storedContent(narrative.group(turn, kind)) else latestContent()) ?: return null
         return repository.submit(
             AiContentReport(
                 slotId = slotId,
-                turnNumber = turn,
+                turnNumber = content.turn,
                 contentKind = content.kind,
                 contentExcerpt = content.text,
                 reason = reason,
                 userNote = note?.takeIf { it.isNotBlank() },
                 engineMode = engineMode
             )
+        )
+    }
+
+    private fun latestContent(): AiContent? {
+        val stored = storedContent(narrative.lastAiGroup())
+        val command = lastCommandFeedback
+        return if (command != null && (stored == null || command.turn >= stored.turn)) command else stored
+    }
+
+    private fun storedContent(group: List<NarrativeEntry>): AiContent? {
+        val ai = group.filter { it.source == NarrativeSource.AI }
+        val first = ai.firstOrNull() ?: return null
+        return AiContent(first.turn, contentKind(first.kind), ai.joinToString("\n") { it.text })
+    }
+
+    /** Stores the shown parts of [report]; a report with no text at all is not AI content and stays a template turn. */
+    private fun record(turn: Int, report: TurnNarrativeReport) {
+        val parts = listOf(NEWS_KEY to report.worldNews, EVALUATION_KEY to report.previousTurnEvaluation, ALERT_KEY to report.betrayalAlert.orEmpty())
+            .filter { (_, text) -> text.isNotBlank() }
+        if (parts.isNotEmpty()) narrative = narrative.put(parts.map { (key, text) -> NarrativeEntry(turn, NarrativeKind.BRIEFING, key, text, NarrativeSource.AI) })
+    }
+
+    private fun storedBriefing(turn: Int): TurnNarrativeReport? {
+        val parts = narrative.group(turn, NarrativeKind.BRIEFING).filter { it.source == NarrativeSource.AI }.associate { it.key to it.text }
+        if (parts.isEmpty()) return null
+        return TurnNarrativeReport(
+            worldNews = parts[NEWS_KEY].orEmpty(),
+            previousTurnEvaluation = parts[EVALUATION_KEY].orEmpty(),
+            betrayalAlert = parts[ALERT_KEY]
         )
     }
 
@@ -253,6 +320,19 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
     }
 
     companion object {
+        private const val NEWS_KEY = "news"
+        private const val EVALUATION_KEY = "evaluation"
+        private const val ALERT_KEY = "alert"
+
+        /** Report surface of a stored narrative kind; the briefing keeps its pre-N1 WORLD_NEWS kind. */
+        fun contentKind(kind: NarrativeKind): AiContentKind = when (kind) {
+            NarrativeKind.BRIEFING -> AiContentKind.WORLD_NEWS
+            NarrativeKind.ADVISOR -> AiContentKind.ADVISOR
+            NarrativeKind.PRESS -> AiContentKind.PRESS
+            NarrativeKind.LETTER -> AiContentKind.LETTER
+            NarrativeKind.CHRONICLE -> AiContentKind.CHRONICLE
+        }
+
         /**
          * Both halves of every "한글 (Latin)" catalog leader name except leaders still in office ([inOffice] holds world-state
          * leader names). The player's nation is not exempt: its leader is fictional from "continue" on (POLITICS_PLAN P2).

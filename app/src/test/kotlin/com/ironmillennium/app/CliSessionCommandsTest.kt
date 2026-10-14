@@ -97,11 +97,12 @@ class CliSessionCommandsTest {
 
     @Test
     fun withoutAModelBriefingsAreTemplatesAndFreeCommandsDefer() {
-        val controller = GameSessionController(aiGameMaster = AiGameMaster(UnavailableLlmEngine()))
+        val ai = AiGameMaster(UnavailableLlmEngine())
+        val controller = GameSessionController(aiGameMaster = ai)
         controller.startSession("KOR")
         val driver = TurnDriver(controller)
         driver.autoResolveCrisis()
-        Thread.sleep(50) // let the speculative worker fail every candidate
+        assertTrue(ai.awaitIdle(5_000), "the speculative worker fails every candidate")
         controller.advanceTurn()
 
         assertFalse(controller.briefingState.value.isAiGenerated, "no model → template briefing")

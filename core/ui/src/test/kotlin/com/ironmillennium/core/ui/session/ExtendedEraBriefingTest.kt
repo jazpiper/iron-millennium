@@ -50,9 +50,7 @@ class ExtendedEraBriefingTest {
         assertEquals(PromptEra.EXTENDED, ai.promptEra)
         assertTrue(ai.deniedNames.isNotEmpty())
 
-        val deadline = System.currentTimeMillis() + 5_000
-        while (engine.callCount.get() < 1 && System.currentTimeMillis() < deadline) Thread.sleep(10)
-        Thread.sleep(300) // let the mock finish and the queue cache the result
+        assertTrue(ai.awaitIdle(5_000), "the T122 speculation must finish")
         assertEquals(1, engine.callCount.get(), "T121 speculates the T122 briefing")
 
         controller.signBriefing()

@@ -1,6 +1,8 @@
 package com.ironmillennium.core.ui.session
 
 import com.ironmillennium.core.ai.engine.MockLlmEngine
+import com.ironmillennium.core.ai.narrative.NarrativeKind
+import com.ironmillennium.core.ai.narrative.NarrativeStore
 import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.database.model.AiReportReason
 import com.ironmillennium.core.database.model.HistoricalEvent
@@ -363,7 +365,7 @@ class GameSessionController(
         val choice = event?.let { ev ->
             ev.choices.firstOrNull { it.choiceId == resolvedChoiceId } ?: CrisisDirector.likelyChoice(ev, state)
         }
-        briefings.speculate(turn, event, choice, engine, _sessionState.value, worldState, lastWorldPhase)
+        briefings.speculate(turn, event, choice, engine, _sessionState.value, worldState, lastWorldPhase, gameSeed)
         resolvedChoiceId?.let(briefings::choiceResolved)
     }
 
@@ -509,7 +511,7 @@ class GameSessionController(
         audio.stamp()
         val outcome = directives.execute(commandText, engine.state, _sessionState.value.playerNationId, _commandState.value.selectedMinistry)
         val feedback = outcome.feedback
-        if (outcome.modelWritten) briefings.commandFeedbackShown("${feedback.ministerTitle}: ${feedback.officialReport}")
+        if (outcome.modelWritten) briefings.commandFeedbackShown(engine.state.turn, "${feedback.ministerTitle}: ${feedback.officialReport}")
 
         _sessionState.value = _sessionState.value.copy(
             totalDirectivesIssued = _sessionState.value.totalDirectivesIssued + 1
@@ -626,7 +628,9 @@ class GameSessionController(
 
         // 5. Next turn
         _sessionState.value = _sessionState.value.copy(activeView = WarRoomScreenView.BRIEFING)
+        val narrativeBefore = briefings.narrative.entries
         prepareTurn()
+        if (briefings.narrative.entries !== narrativeBefore) persistShownNarrative()
         // The last command was already summarised into the new briefing.
         _commandState.value = _commandState.value.copy(lastFeedback = null)
         return snapshot
@@ -700,12 +704,24 @@ class GameSessionController(
         newCampaignPending = false
         activeSlotId = SaveGameRecord.AUTOSAVE_SLOT
 
-        // Act checkpoint: the only writer of slots 11..13; a failure here never interrupts the turn.
+        writeActCheckpoint()
+    }
+
+    /** Act checkpoint of the reached turn: the only writer of slots 11..13; a failure here never interrupts the turn. */
+    private fun writeActCheckpoint() {
         val reachedTurn = engine.state.turn
         ACT_CHECKPOINTS[reachedTurn]?.let { slot ->
             val actNumber = slot - 9
             saves.saveWithHistories(slot, "Act $actNumber 개시 (${TurnClock.dotted(reachedTurn)})", snapshot(), SaveGameRecord.AUTOSAVE_SLOT)
         }
+    }
+
+    /**
+     * The new turn showed an AI briefing after the commit: re-save the autosave (and the act checkpoint written by that
+     * commit) so a load replays it. Skipped when the commit failed, so the autosave never runs ahead of its histories.
+     */
+    private fun persistShownNarrative() {
+        if (lastCommitSucceeded == true && saveAutosave()) writeActCheckpoint()
     }
 
     /** Navigates between the Situation Room views. */
@@ -833,9 +849,19 @@ class GameSessionController(
 
     // ---- AI content reports ----
 
-    /** Reports the most recent AI-generated text; null when nothing AI-generated has been shown yet. */
-    fun reportGeneratedContent(reason: AiReportReason, note: String? = null): Long? =
-        briefings.report(gameStateRepository.aiContentReports, activeSlotId, engine.state.turn, reason, note)
+    /**
+     * Reports the most recent AI-generated text, or the stored [kind] text of [turn] when given; null when there is
+     * nothing to report.
+     */
+    fun reportGeneratedContent(
+        reason: AiReportReason,
+        note: String? = null,
+        turn: Int? = null,
+        kind: NarrativeKind = NarrativeKind.BRIEFING
+    ): Long? = briefings.report(gameStateRepository.aiContentReports, activeSlotId, reason, note, turn, kind)
+
+    /** Displayed AI text and budget misses of this session (persisted with every save). */
+    internal val narrative: NarrativeStore get() = briefings.narrative
 
     /** Writes every stored report as JSONL to [path]; returns the number of reports written. */
     fun exportContentReports(path: Path): Int {
@@ -889,6 +915,7 @@ class GameSessionController(
 
         val extras = loaded.extras
         resetTransientTurnState()
+        briefings.restore(extras?.narrative ?: NarrativeStore.EMPTY)
         warNotice = extras?.warNotice
         leaderNotice = extras?.leaderNotice
         restoreSimulation(loaded, restored, world, current = null)
@@ -1032,7 +1059,8 @@ class GameSessionController(
                 eventLastResolved = crisis.lastResolvedTurns,
                 reignRecords = reignRecords,
                 directiveUses = directives.limiter.uses,
-                regimeCrisisPending = regimeCrisisPending
+                regimeCrisisPending = regimeCrisisPending,
+                narrative = briefings.narrative
             ),
             cabinet = if (identity.persistCabinet) identity.ministers.values else null
         )
