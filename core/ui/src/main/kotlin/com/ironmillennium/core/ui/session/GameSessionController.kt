@@ -280,7 +280,6 @@ class GameSessionController(
 
         audio.startAmbient()
         prepareTurn()
-        requestNarration()
     }
 
     /** Shuts down the AI worker and releases the audio service. Idempotent. */
@@ -297,6 +296,7 @@ class GameSessionController(
         if (_sessionState.value.phase != SessionPhase.CAMPAIGN_COMPLETE) return false
         // Successors (the player's included) take office before the T121 briefing, so no 2009 leader passes the deny-list.
         turnEngine.worldState = WorldAiEngine.installSuccessors(worldState, turnEngine.playerNation, gameSeed)
+        desk.reseatSenders(worldState.leaders)
         // The handover is a government change: its record and new cabinet belong to the completed campaign (shown at T121).
         worldState.leaderTerms[turnEngine.playerNation]?.let { term ->
             val leader = term.name.substringBefore(" (")
@@ -309,9 +309,8 @@ class GameSessionController(
             playerLeaderName = seatPlayerLeader() ?: _sessionState.value.playerLeaderName
         )
         audio.startAmbient()
+        // T121's narration is planned only here (the T120 halt plans none), after the new cabinet and senders.
         prepareTurn()
-        // T121's press, letters and debate are planned again under the extended era (fictional senders).
-        requestNarration()
         _commandState.value = _commandState.value.copy(lastFeedback = null)
         saveAutosave()
         return true
@@ -385,10 +384,12 @@ class GameSessionController(
             handoverNews = handoverNews(turn)
         )
         val modal = event?.let { CrisisModalPresenter.present(it, state, selectedChoiceId = resolvedChoiceId) }
-        desk.advise(turn, modal, castCoordinator.cast, gameSeed)
-        _crisisState.value = modal?.copy(advisors = desk.advisorLines(settle = false))
+        desk.advise(turn, modal, castCoordinator.cast, gameSeed, kept)
+        _crisisState.value = modal?.copy(advisors = desk.advisorLines(settle = false), advisorsUnavailable = desk.advisorsUnavailable)
         _sessionState.value = _sessionState.value.copy(currentTurn = turn, eventFlags = crisis.eventFlags)
         publishAll()
+        // Before the speculation: the debate (shown this turn) outranks next turn's briefing on the lane.
+        requestNarration()
 
         val choice = event?.let { ev ->
             ev.choices.firstOrNull { it.choiceId == resolvedChoiceId } ?: CrisisDirector.likelyChoice(ev, state)
@@ -401,7 +402,10 @@ class GameSessionController(
         resolvedChoiceId?.let(briefings::choiceResolved)
     }
 
-    /** Queues this turn's unwritten chronicle lines, cast backgrounds, press, letters and debate in one budget (settled by the turn's end). */
+    /**
+     * Queues this turn's unwritten chronicle lines, cast backgrounds, press, letters and debate in one budget (settled by the
+     * turn's end). Called once per prepared turn, so a turn is never admitted twice.
+     */
     private fun requestNarration() {
         val turn = engine.state.turn
         val name = _sessionState.value.playerNationName
@@ -604,6 +608,11 @@ class GameSessionController(
         val modal = _crisisState.value
         if (modal == null || modal.isResolved) return false
         if (modal.eventId == RegimeTransition.EVENT_ID) return resolveRegimeCrisis(modal, choiceId)
+        crisis.currentEvent?.let { ev ->
+            // Spending since the debate may have priced a backed choice out; as in CrisisDirector.resolve, none affordable frees all.
+            val affordable = ev.choices.filter { CrisisModalPresenter.isAffordable(it.stateModifiers, engine.state) }.ifEmpty { ev.choices }
+            desk.choosing(affordable.map { it.choiceId }.toSet())
+        }
         val resolution = crisis.resolve(choiceId, engine.state)
         if (resolution !is CrisisResolution.Applied) return false
 
@@ -805,19 +814,17 @@ class GameSessionController(
             session.copy(turnsCompleted = turnsCompleted)
         }
 
-        // 4. Commit autosave + history (single transaction); the narration queued below is settled by the next turn's end
+        // 4. Commit autosave + history (single transaction); a halted session queues no narration (continue plans T121)
         commitCompletedTurn(completedTurn)
         if (halted) {
-            requestNarration()
             audio.stopAll()
             return snapshot
         }
 
-        // 5. Next turn (narration after prepareTurn: the debate needs the new crisis)
+        // 5. Next turn (prepareTurn queues its narration, settled by the next turn's end)
         _sessionState.value = _sessionState.value.copy(activeView = WarRoomScreenView.BRIEFING)
         val narrativeBefore = briefings.narrative.entries
         prepareTurn()
-        requestNarration()
         if (briefings.narrative.entries !== narrativeBefore) persistShownNarrative()
         // The last command was already summarised into the new briefing.
         _commandState.value = _commandState.value.copy(lastFeedback = null)
@@ -1110,7 +1117,7 @@ class GameSessionController(
         }
         resetTransientTurnState()
         briefings.restore(extras?.narrative ?: NarrativeStore.EMPTY)
-        desk.restore(extras?.desk)
+        desk.restore(extras?.desk, extras?.deskShown)
         warNotice = extras?.warNotice
         leaderNotice = extras?.leaderNotice
         restoreSimulation(loaded, restored, world, current = null)
@@ -1147,10 +1154,15 @@ class GameSessionController(
 
         if (gameOver) {
             audio.stopAll()
+            // The press and letters of the last month played, as the scorecard showed them before the save.
+            val last = stats.turnsCompleted
+            desk.archive(
+                last, gameSeed, castCoordinator.cast, engine.history.filter { it.turn < last }.takeLast(2), meta.playerNationName,
+                Leaning.of(governmentIdeology), extended = last > CAMPAIGN_TURNS
+            )
         } else {
             audio.startAmbient()
             prepareTurn(extras?.turnCrisis)
-            requestNarration()
             _sessionState.value = _sessionState.value.copy(activeView = WarRoomScreenView.BRIEFING)
         }
         if (slotId != SaveGameRecord.AUTOSAVE_SLOT) {
@@ -1249,7 +1261,7 @@ class GameSessionController(
                 phase = session.phase,
                 officialScorecard = session.finalScorecard,
                 engineHistory = engine.history.toList(),
-                turnCrisis = TurnCrisis(crisisTurn, modal?.eventId, modal?.selectedChoiceId),
+                turnCrisis = TurnCrisis(crisisTurn, modal?.eventId, modal?.selectedChoiceId, desk.advisable.takeIf { it.isNotEmpty() }, desk.excused),
                 pendingOrders = pendingOrders,
                 worldFeedback = lastWorldPhase?.playerFeedbackMessages,
                 unOutcomes = lastWorldPhase?.unResolutionOutcomes.orEmpty(),
@@ -1263,7 +1275,8 @@ class GameSessionController(
                 narrative = briefings.narrative,
                 cast = castCoordinator.cast,
                 chronicle = castCoordinator.records,
-                desk = desk.facts
+                desk = desk.facts,
+                deskShown = desk.shown
             ),
             cabinet = if (identity.persistCabinet) ministers().values else null
         )

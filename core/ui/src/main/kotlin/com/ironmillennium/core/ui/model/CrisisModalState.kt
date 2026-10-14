@@ -41,5 +41,7 @@ data class CrisisModalState(
     val selectedChoiceId: String? = null,
     val isResolved: Boolean = false,
     /** The cabinet's advisor debate (N4); empty until the modal is opened and the lines are settled. */
-    val advisors: List<AdvisorLineState> = emptyList()
+    val advisors: List<AdvisorLineState> = emptyList(),
+    /** Why the crisis has no debate although it would hold one (advisor data missing or unreadable). */
+    val advisorsUnavailable: String? = null
 )

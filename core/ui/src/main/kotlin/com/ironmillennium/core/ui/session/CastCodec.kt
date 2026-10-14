@@ -111,8 +111,11 @@ object CastCodec {
             loyaltyAnchor = o.optDouble("loyaltyAnchor"),
             influenceAnchor = o.optDouble("influenceAnchor"),
             joinedTurn = o.optInt("joined", 1),
+            // A malformed advice record drops only the record, not the member (or the whole cast).
             lastAdvice = o.optJSONObject("advice")?.let { a ->
-                if (a.has("turn") && a.has("followed")) AdviceRecord(a.getInt("turn"), a.getBoolean("followed")) else null
+                val turn = a.optInt("turn", -1).takeIf { it >= 1 }
+                val followed = a.opt("followed") as? Boolean
+                if (turn != null && followed != null) AdviceRecord(turn, followed) else null
             }
         ).takeIf { m -> listOf(m.loyalty, m.influence, m.loyaltyAnchor, m.influenceAnchor).none { it.isNaN() } }
     }

@@ -139,6 +139,8 @@ class AnsiBunkerRendererLayoutTest {
                 LettersState("2000.07", listOf(LetterState("중국 지도자 가상인물", "통고 서한", "표적 제재", longText, true)))
             ),
             "letters-empty" to renderer.renderLetters(LettersState("2000.07", emptyList())),
+            "letters-off" to renderer.renderLetters(LettersState("2000.07", emptyList(), unavailable = "파일 없음 $longText")),
+            "crisis-advisors-off" to renderer.renderCrisisModal(crisis.copy(advisorsUnavailable = "파일 없음 $longText")),
             "console" to renderer.renderCommandConsole(CommandConsolePresenter.present(sim)),
             "scorecard" to renderer.renderScorecard(scorecard, 120),
             "diplomacy-fallback" to renderer.renderDiplomacyMatrix(

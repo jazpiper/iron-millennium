@@ -61,48 +61,95 @@ class NarrativeDesk(private val briefings: AiBriefingCoordinator) {
 
     private data class Letter(val sender: String, val title: String, val action: String, val body: NarrationItem)
 
+    /** The facts the current [plan] used (persisted, so a finished save shows its last month again). */
+    var shown: DeskFacts? = null
+        private set
+
+    /** Choice ids this turn's debate may back: affordable when the crisis was first shown (persisted with the turn's crisis). */
+    var advisable: Set<String> = emptySet()
+        private set
+
+    /** Backed choice ids the player could no longer afford when choosing: their ministers are neither followed nor ignored. */
+    var excused: Set<String> = emptySet()
+        private set
+
+    /** Why this turn's crisis has no debate although it would hold one (advisors.json missing or unreadable). */
+    var advisorsUnavailable: String? = null
+        private set
+
     private var adviceTurn = -1
     private var advisorItems: List<NarrationItem> = emptyList()
     private var planTurn = -1
     private var poll: String? = null
     private var articles: List<Article> = emptyList()
     private var letters: List<Letter> = emptyList()
+    /** A finished save's last month: nothing is requested, only stored texts show. */
+    private var archived = false
 
     private val data: NarrativeDeskData get() = NarrativeDeskData.CURRENT
 
     fun reset() {
         facts = null
+        shown = null
         advice = emptyList()
+        advisable = emptySet()
+        excused = emptySet()
+        advisorsUnavailable = null
         adviceTurn = -1
         advisorItems = emptyList()
         planTurn = -1
         poll = null
         articles = emptyList()
         letters = emptyList()
+        archived = false
     }
 
     /** A loaded session's facts (after [reset]); null in saves before N4, whose next press leads with the economy. */
-    fun restore(saved: DeskFacts?) {
+    fun restore(saved: DeskFacts?, savedShown: DeskFacts?) {
         reset()
         facts = saved
+        shown = savedShown
+    }
+
+    /**
+     * Successors take office before T121 (POLITICS_PLAN §6): a pending letter keeps its action but comes from the nation's
+     * current leader, and is dropped when the nation has none.
+     */
+    fun reseatSenders(leaders: Map<NationId, String>) {
+        val f = facts ?: return
+        facts = f.copy(letters = f.letters.mapNotNull { l -> leaders[l.nation]?.let { l.copy(sender = it) } })
     }
 
     // ---- Advisor debate ----
 
     /**
-     * Picks 2-3 ministers for [modal]'s crisis: the domain minister first, then contrasting leanings by influence. Each
-     * backs a different choice, the closest to their leaning ([CrisisDirector.choiceLeaning]). No debate for the regime crisis.
+     * Picks up to 2-3 ministers for [modal]'s crisis: the domain minister first, then contrasting leanings by influence. Each
+     * backs a different advisable choice, the closest to their leaning ([CrisisDirector.choiceLeaning]); fewer advisable
+     * choices, fewer speakers. [saved] is a loaded turn's advisable set. No debate for the regime crisis.
      */
-    fun advise(turn: Int, modal: CrisisModalState?, cast: Cast?, gameSeed: Long) {
+    fun advise(turn: Int, modal: CrisisModalState?, cast: Cast?, gameSeed: Long, saved: TurnCrisis? = null) {
         adviceTurn = turn
         advice = emptyList()
         advisorItems = emptyList()
-        val lines = data.advisors ?: return
+        advisorsUnavailable = null
+        val kept = saved?.takeIf { it.turn == turn }
+        excused = kept?.excused.orEmpty()
+        if (modal == null || cast == null || modal.eventId == RegimeTransition.EVENT_ID || modal.choices.size < 2) {
+            advisable = emptySet()
+            return
+        }
+        // Any choice is taken when none is affordable (CrisisDirector.resolve), so then all are advisable.
+        advisable = kept?.advisable ?: modal.choices.filter { it.isAffordable }.ifEmpty { modal.choices }.map { it.choiceId }.toSet()
+        val lines = data.advisors
+        if (lines == null) {
+            advisorsUnavailable = data.failures["advisors.json"] ?: "참모 데이터 없음"
+            return
+        }
         val rules = CastRules.CURRENT ?: return
-        if (modal == null || cast == null || modal.eventId == RegimeTransition.EVENT_ID || modal.choices.size < 2) return
         fun owns(m: CastMember) = rules.role(m.role).categories.any { modal.category.contains(it) }
         val remaining = cast.ministers.sortedWith(compareBy({ !owns(it) }, { -it.influence }, { it.role.ordinal })).toMutableList()
-        val count = minOf(lines.maxAdvisors, modal.choices.size, remaining.size)
+        val open = modal.choices.filter { it.choiceId in advisable }.toMutableList()
+        val count = minOf(lines.maxAdvisors, open.size, remaining.size)
         val picked = mutableListOf<CastMember>()
         while (picked.size < count) {
             val next = if (picked.isEmpty()) remaining.first()
@@ -110,7 +157,6 @@ class NarrativeDesk(private val briefings: AiBriefingCoordinator) {
             remaining.remove(next)
             picked += next
         }
-        val open = modal.choices.toMutableList()
         advice = picked.map { m ->
             val choice = open.minWith(compareBy { leaningDistance(m.leaning, CrisisDirector.choiceLeaning(it.rawModifiers)) })
             open.remove(choice)
@@ -133,9 +179,18 @@ class NarrativeDesk(private val briefings: AiBriefingCoordinator) {
         }
     }
 
-    /** Member id → whether [choiceId] (the choice taken on [turn]) is the one that member backed; empty without a choice. */
+    /** The player is choosing: backed choices outside [affordable] (ids) could not be followed, so their advice is excused. */
+    fun choosing(affordable: Set<String>) {
+        excused = advice.map { it.choiceId }.filter { it !in affordable }.toSet()
+    }
+
+    /**
+     * Member id → whether [choiceId] (the choice taken on [turn]) is the one that member backed; empty without a choice.
+     * Excused advice counts neither way.
+     */
     fun adviceOutcome(turn: Int, choiceId: String?): Map<Int, Boolean> =
-        if (choiceId == null || adviceTurn != turn) emptyMap() else advice.associate { it.member.id to (it.choiceId == choiceId) }
+        if (choiceId == null || adviceTurn != turn) emptyMap()
+        else advice.filter { it.choiceId == choiceId || it.choiceId !in excused }.associate { it.member.id to (it.choiceId == choiceId) }
 
     /**
      * The debate lines, all or none: [settle] stores the requested lines first (the modal is being opened). Each line opens
@@ -218,8 +273,20 @@ class NarrativeDesk(private val briefings: AiBriefingCoordinator) {
      * cast, and returns every narration item of the turn (advisor lines included) for one shared budget request.
      */
     fun plan(turn: Int, gameSeed: Long, cast: Cast?, history: List<TurnSnapshot>, playerName: String, governmentLeaning: Leaning, extended: Boolean): List<NarrationItem> {
+        archived = false
+        shown = facts?.takeIf { it.turn == turn }
+        return build(turn, gameSeed, cast, history, playerName, governmentLeaning, extended)
+    }
+
+    /** A finished save: rebuilds its last played [turn] from the facts it showed, for display of the stored texts only. */
+    fun archive(turn: Int, gameSeed: Long, cast: Cast?, history: List<TurnSnapshot>, playerName: String, governmentLeaning: Leaning, extended: Boolean) {
+        build(turn, gameSeed, cast, history, playerName, governmentLeaning, extended)
+        archived = true
+    }
+
+    private fun build(turn: Int, gameSeed: Long, cast: Cast?, history: List<TurnSnapshot>, playerName: String, governmentLeaning: Leaning, extended: Boolean): List<NarrationItem> {
         planTurn = turn
-        val current = facts?.takeIf { it.turn == turn }
+        val current = shown?.takeIf { it.turn == turn }
         poll = pollLine(history)
         articles = data.press?.let { pressPlan(it, turn, gameSeed, cast, history, current, current?.governmentLeaning ?: governmentLeaning) }.orEmpty()
         letters = data.letters?.let { letterPlan(it, turn, gameSeed, current?.letters.orEmpty(), playerName, extended) }.orEmpty()
@@ -231,11 +298,13 @@ class NarrativeDesk(private val briefings: AiBriefingCoordinator) {
         briefings.settleNarration(items())
     }
 
-    /** The month's press, settled into the store on first display. */
+    /** The month's press, settled into the store on first display; an archived month without stored press shows "기록 없음". */
     fun press(): PressState {
         val date = TurnClock.dotted(planTurn.coerceAtLeast(1))
         if (data.press == null) return PressState(date, poll, emptyList(), unavailable = data.failures["press.json"] ?: "언론 데이터 없음")
         briefings.settleNarration(articles.flatMap { listOf(it.headline, it.editorial) })
+        val articles = if (archived) articles.filter { briefings.stored(it.headline.kind, it.headline.key) != null } else articles
+        if (articles.isEmpty()) return PressState(date, poll, emptyList(), unavailable = "기록 없음")
         return PressState(date, poll, articles.map { a ->
             val editorial = briefings.stored(a.editorial.kind, a.editorial.key)
             PressArticleState(
@@ -249,10 +318,13 @@ class NarrativeDesk(private val briefings: AiBriefingCoordinator) {
         })
     }
 
-    /** The month's letters, settled into the store on first display. */
+    /** The month's letters, settled into the store on first display (an archived month shows its stored ones). */
     fun letters(): LettersState {
+        val date = TurnClock.dotted(planTurn.coerceAtLeast(1))
+        if (data.letters == null) return LettersState(date, emptyList(), unavailable = data.failures["letters.json"] ?: "서한 데이터 없음")
         briefings.settleNarration(letters.map { it.body })
-        return LettersState(TurnClock.dotted(planTurn.coerceAtLeast(1)), letters.map { l ->
+        val letters = if (archived) letters.filter { briefings.stored(it.body.kind, it.body.key) != null } else letters
+        return LettersState(date, letters.map { l ->
             val body = briefings.stored(l.body.kind, l.body.key)
             LetterState(l.sender, l.title, l.action, body?.text ?: l.body.template, body?.source == NarrativeSource.AI)
         })

@@ -36,4 +36,5 @@ data class LetterState(
     val isAiGenerated: Boolean
 )
 
-data class LettersState(val dateFormatted: String, val letters: List<LetterState>)
+/** [unavailable]: why there are no letters (data file missing or unreadable); null when the letters are on. */
+data class LettersState(val dateFormatted: String, val letters: List<LetterState>, val unavailable: String? = null)

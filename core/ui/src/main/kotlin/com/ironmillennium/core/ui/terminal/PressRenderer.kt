@@ -34,7 +34,10 @@ internal class PressRenderer(private val palette: AnsiPalette) {
         sb.appendLine("+$BORDER_LINE+")
         sb.appendLine(boxLine("  $BOLD[정상 서한함] ${state.dateFormatted}$RESET"))
         sb.appendLine("+$BORDER_LINE+")
-        if (state.letters.isEmpty()) {
+        if (state.unavailable != null) {
+            wrapText("정상 서한을 표시할 수 없습니다: ${state.unavailable}", 63).forEach { sb.appendLine(boxLine("  $it")) }
+            sb.appendLine("+$BORDER_LINE+")
+        } else if (state.letters.isEmpty()) {
             sb.appendLine(boxLine("  이달 도착한 정상 서한이 없습니다."))
             sb.appendLine("+$BORDER_LINE+")
         }

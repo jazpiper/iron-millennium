@@ -60,6 +60,9 @@ internal class CrisisModalRenderer(private val palette: AnsiPalette) {
                 wrapText(a.text, 60).forEach { sb.appendLine(boxLine("    $TEXT_SEC$it$RESET")) }
             }
             sb.appendLine("+$BORDER_LINE+")
+        } else if (state.advisorsUnavailable != null) {
+            wrapText("[참모 토론] 표시할 수 없습니다: ${state.advisorsUnavailable}", 63).forEach { sb.appendLine(boxLine("  $it")) }
+            sb.appendLine("+$BORDER_LINE+")
         }
 
         state.choices.forEach { choice ->

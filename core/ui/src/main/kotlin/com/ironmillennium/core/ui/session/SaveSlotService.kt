@@ -98,12 +98,23 @@ data class SessionExtras(
     val chronicle: List<ChronicleRecord> = emptyList(),
     /** The last turn's facts for the press lead and letters (N4); null in older saves (the press then leads with the economy). */
     val desk: DeskFacts? = null,
+    /** The facts the saved month's press and letters were built from (a finished save shows that month again). */
+    val deskShown: DeskFacts? = null,
     /** Fields of a loaded save that were unreadable and fell back to their defaults (never written). */
     val damagedFields: List<String> = emptyList()
 )
 
-/** The crisis shown on [turn] and the choice taken (null = still pending); restored only on that same turn. */
-data class TurnCrisis(val turn: Int, val eventId: String?, val resolvedChoiceId: String?)
+/**
+ * The crisis shown on [turn] and the choice taken (null = still pending); restored only on that same turn. [advisable] and
+ * [excused] keep the advisor debate's choices across a load (N4); null [advisable] in older saves recomputes it.
+ */
+data class TurnCrisis(
+    val turn: Int,
+    val eventId: String?,
+    val resolvedChoiceId: String?,
+    val advisable: Set<String>? = null,
+    val excused: Set<String> = emptySet()
+)
 
 /** Everything one save slot persists, captured from the live session. */
 data class SessionSnapshot(
@@ -366,6 +377,8 @@ class SaveSlotService(private val repository: GameStateRepository) {
                     .put("turn", c.turn)
                     .put("eventId", c.eventId ?: JSONObject.NULL)
                     .put("resolvedChoiceId", c.resolvedChoiceId ?: JSONObject.NULL)
+                    .apply { c.advisable?.let { put("advisable", JSONArray(it.sorted())) } }
+                    .apply { if (c.excused.isNotEmpty()) put("excused", JSONArray(c.excused.sorted())) }
             }
             val scorecard = e.officialScorecard?.let { s ->
                 JSONObject()
@@ -428,6 +441,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .apply { e.cast?.let { put("cast", CastCodec.encodeCast(it)) } }
                 .apply { if (e.chronicle.isNotEmpty()) put("chronicle", CastCodec.encodeChronicle(e.chronicle)) }
                 .apply { e.desk?.let { put("desk", NarrativeDesk.encode(it)) } }
+                .apply { e.deskShown?.let { put("deskShown", NarrativeDesk.encode(it)) } }
                 .toString()
         }
 
@@ -492,7 +506,9 @@ class SaveSlotService(private val repository: GameStateRepository) {
                         TurnCrisis(
                             turn = c.getInt("turn"),
                             eventId = if (c.isNull("eventId")) null else c.getString("eventId"),
-                            resolvedChoiceId = if (c.isNull("resolvedChoiceId")) null else c.getString("resolvedChoiceId")
+                            resolvedChoiceId = if (c.isNull("resolvedChoiceId")) null else c.getString("resolvedChoiceId"),
+                            advisable = c.optJSONArray("advisable")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() },
+                            excused = c.optJSONArray("excused")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }.orEmpty()
                         )
                     }
                 },
@@ -516,6 +532,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 cast = field("cast", null) { CastCodec.decodeCast(o.optJSONObject("cast")) },
                 chronicle = field("chronicle", emptyList()) { CastCodec.decodeChronicle(o.optJSONArray("chronicle")) },
                 desk = field("desk", null) { o.optJSONObject("desk")?.let(NarrativeDesk::decode) },
+                deskShown = field("deskShown", null) { o.optJSONObject("deskShown")?.let(NarrativeDesk::decode) },
                 damagedFields = damaged
             )
         }
