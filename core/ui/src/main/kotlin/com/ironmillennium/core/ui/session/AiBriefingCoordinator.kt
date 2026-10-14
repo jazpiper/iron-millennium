@@ -38,7 +38,10 @@ import com.ironmillennium.core.ui.model.SessionState
 import com.ironmillennium.core.ui.model.TurnClock
 import com.ironmillennium.core.ui.wireframe.BriefingReportPresenter
 
-/** A one-line text written once and kept in the store (N2): stored at ([turn], [kind], [key]), [template] if the model misses. */
+/**
+ * A one-line text written once and kept in the store (N2): stored at ([turn], [kind], [key]), [template] if the model misses.
+ * A [templateOnly] item never reaches the model or the budget (low-end cast dialogue, real-leader letters, headlines).
+ */
 data class NarrationItem(
     val kind: NarrativeKind,
     val turn: Int,
@@ -46,7 +49,8 @@ data class NarrationItem(
     val prompt: PromptParts,
     val template: String,
     val maxTokens: Int,
-    val maxChars: Int
+    val maxChars: Int,
+    val templateOnly: Boolean = false
 )
 
 /**
@@ -86,6 +90,10 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
         aiGameMaster.narrative.invalidate()
     }
 
+    /** Low-end mode (§7 risk): the 0.5B model or a degraded thermal level writes no cast dialogue or letters. */
+    val lowEndNarration: Boolean
+        get() = aiGameMaster.narrationModel == NarrationModel.QWEN2_5_0_5B || aiGameMaster.thermalLevel.degraded
+
     /** The stored text of ([kind], [key]) whatever its turn (a returning cast member keeps their background). */
     fun stored(kind: NarrativeKind, key: String): NarrativeEntry? = narrative.entries.lastOrNull { it.kind == kind && it.key == key }
 
@@ -94,7 +102,10 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
      * ([GenerationBudget][com.ironmillennium.core.ai.narrative.GenerationBudget] admits in kind priority order).
      */
     fun requestNarration(turn: Int, items: List<NarrationItem>, gameSeed: Long) {
-        val open = items.filter { stored(it.kind, it.key) == null && (it.kind to it.key) !in requested }.sortedBy { it.kind.ordinal }
+        val (fixed, open) = items.filter { stored(it.kind, it.key) == null && (it.kind to it.key) !in requested }
+            .sortedBy { it.kind.ordinal }
+            .partition { it.templateOnly }
+        fixed.forEach { requested[it.kind to it.key] = Requested(turn, rejected = false) }
         if (open.isEmpty()) return
         val admission = aiGameMaster.admit(listOf(aiGameMaster.briefingRequest) + open.map { GenerationRequest(it.kind, it.maxTokens) })
         val left = admission.admitted.groupingBy { it }.eachCount().toMutableMap()

@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "description": "Fictional outlets of the monthly press (NARRATIVE_PLAN §3.4). No real outlet names. Headlines are templates; the model writes only the one-line editorial; poll numbers are engine values. Stances: SUPPORT / CRITICAL / NEUTRAL toward the month's topic. Placeholders: {subject}, {choice}, {title}, {name}, {outlet}, {reporter}.",
+  "thirdOutletChance": 0.5,
+  "exclusiveChance": 0.2,
+  "exclusiveLoyalty": 45,
+  "outlets": [
+    {"id": "bastion", "name": "보루신보", "leaning": "HAWKISH", "tone": "안보 우선의 단호한 논조"},
+    {"id": "ironbell", "name": "쇠북일보", "leaning": "HAWKISH", "tone": "국익 중심의 강경 보수"},
+    {"id": "scale", "name": "저울시사", "leaning": "CENTRIST", "tone": "실용을 앞세운 신중한 분석"},
+    {"id": "beacon", "name": "등대통신", "leaning": "CENTRIST", "tone": "속보 위주의 건조한 문체"},
+    {"id": "wildfire", "name": "들불저널", "leaning": "DOVISH", "tone": "서민 시각의 날 선 비판"},
+    {"id": "swell", "name": "너울신문", "leaning": "DOVISH", "tone": "평화와 개혁을 앞세운 논조"}
+  ],
+  "headlines": {
+    "DECISION": {
+      "SUPPORT": ["'{choice}' 결단, 원칙을 지킨 선택", "{subject}: 정부가 옳은 길을 택했다"],
+      "CRITICAL": ["'{choice}'… 정부 결정에 거센 반발", "{subject}, 이 결정이 최선이었나"],
+      "NEUTRAL": ["정부, {subject}에서 '{choice}' 택해", "'{choice}' 결정 이후 정국 향방 주목"]
+    },
+    "WAR_START": {
+      "SUPPORT": ["{subject}과(와) 전면전… 국론 결집 호소", "{subject}의 도발, 단호한 응전만이 답"],
+      "CRITICAL": ["{subject}과(와) 전쟁, 외교는 어디 갔나", "끝내 전쟁… {subject}과(와)의 충돌을 막지 못했다"],
+      "NEUTRAL": ["{subject}과(와) 교전 돌입, 전시 체제 전환", "{subject}과(와) 전쟁 발발, 정부 비상 대응"]
+    },
+    "WAR_END": {
+      "SUPPORT": ["{subject}과(와) 휴전, 평화의 첫걸음", "포성 멈춘 {subject} 전선, 이제는 재건이다"],
+      "CRITICAL": ["{subject}과(와) 휴전… 얻은 것은 무엇인가", "서둘러 맺은 {subject}과(와)의 휴전, 불씨는 남았다"],
+      "NEUTRAL": ["{subject}과(와) 휴전 협정 발효", "{subject}과(와)의 전쟁 종결, 전후 과제 산적"]
+    },
+    "GOVERNMENT": {
+      "SUPPORT": ["{subject}, 새 국정에 거는 기대", "{subject}… 국정 쇄신의 기회"],
+      "CRITICAL": ["{subject}, 우려의 시선", "{subject}… 혼선은 누가 책임지나"],
+      "NEUTRAL": ["{subject}", "정국 격변: {subject}"]
+    },
+    "CAST": {
+      "SUPPORT": ["{subject}, 인사 쇄신 신호", "내각 재정비: {subject}"],
+      "CRITICAL": ["{subject}… 흔들리는 내각", "{subject}, 인사 난맥 드러나"],
+      "NEUTRAL": ["{subject}", "인사 소식: {subject}"]
+    },
+    "ECONOMY": {
+      "SUPPORT": ["{subject} 속에서도 국정은 안정 기조", "{subject}, 정부 대응은 차분했다"],
+      "CRITICAL": ["{subject}, 정부 책임론 확산", "{subject}… 국정 운영에 경고등"],
+      "NEUTRAL": ["이달의 민심: {subject}", "{subject}, 정국은 관망세"]
+    },
+    "OUTLOOK": {
+      "SUPPORT": ["새 정부 국정 과제, 기대 속 출발", "국정 첫걸음, 순조로운 출발"],
+      "CRITICAL": ["새 정부 국정 과제, 넘어야 할 산 많다", "출발선의 정부, 검증은 이제부터"],
+      "NEUTRAL": ["새 정부 국정 과제 점검", "국정 운영 첫 달, 무엇을 볼 것인가"]
+    }
+  },
+  "editorials": {
+    "HAWKISH": {
+      "SUPPORT": ["안보 앞에 타협은 없다. 정부는 흔들림 없이 밀고 나가야 한다.", "힘이 뒷받침될 때 평화도 지킬 수 있다는 사실을 보여 준 결정이다."],
+      "CRITICAL": ["유약한 대응은 다음 도발을 부를 뿐이다. 정부는 원칙으로 돌아오라.", "국익을 내준 대가는 결국 국민이 치르게 된다."],
+      "NEUTRAL": ["결정의 무게만큼 집행도 단단해야 한다. 안보 공백은 없어야 한다.", "지금은 말보다 대비가 필요한 때다."]
+    },
+    "CENTRIST": {
+      "SUPPORT": ["실리와 원칙을 함께 챙긴 판단으로 평가할 만하다.", "무리하지 않은 선택이 오히려 운신의 폭을 넓혔다."],
+      "CRITICAL": ["득보다 실이 커 보인다. 정부는 판단 근거를 투명하게 밝혀야 한다.", "속도보다 방향이 문제다. 다시 점검할 필요가 있다."],
+      "NEUTRAL": ["결과는 앞으로 몇 달의 후속 조치에 달려 있다.", "득실을 따지기엔 이르다. 집행 과정을 지켜볼 일이다."]
+    },
+    "DOVISH": {
+      "SUPPORT": ["대화와 절제를 택한 정부의 판단을 지지한다.", "충돌 대신 공존을 고른 결정이 민생을 지킨다."],
+      "CRITICAL": ["강경 일변도는 결국 서민의 삶을 무너뜨린다. 정부는 멈춰 서야 한다.", "누구를 위한 결정인지 정부는 국민 앞에 답해야 한다."],
+      "NEUTRAL": ["갈등을 키우지 않는 후속 조치가 무엇보다 중요하다.", "국민의 삶을 기준으로 이 결정을 다시 따져 봐야 한다."]
+    }
+  },
+  "exclusives": {
+    "MINISTER": ["[단독] {title} {name}, 정부 노선과 거리 두기", "[단독] {title} {name} 측근들 \"이대로는 못 간다\""],
+    "OPPOSITION": ["[단독] 야당 대표 {name}, 대여 공세 채비", "[단독] {name} 야당 대표, 정권 겨냥 새 카드 준비"]
+  },
+  "exclusiveBodies": [
+    "{reporter} 기자가 확인한 바로는 정부 안팎의 기류가 심상치 않다.",
+    "{outlet} 취재팀이 여러 관계자를 통해 확인한 내용이다. 파장이 예상된다."
+  ]
+}

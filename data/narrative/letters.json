@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "description": "Summit letters (NARRATIVE_PLAN §3.6): a world-AI action on the player is delivered as the acting nation's leader's letter. The engine decides the action and its effect; this file only maps actions to letter kinds and holds the template bodies. Real (catalog) leaders always get a template letter. Placeholders: {nation}, {player}, {action}. Kinds are listed in delivery priority order.",
+  "maxLetters": 2,
+  "kinds": {
+    "WAR": {
+      "title": "선전포고 서한", "tone": "적대",
+      "bodies": ["{player} 정부에 고합니다. 거듭된 경고를 외면한 결과, 우리는 더 이상 물러설 수 없게 되었습니다.", "{nation}은(는) 오늘부터 귀국과 전쟁 상태에 들어갑니다. 이 사태의 책임은 귀국에 있습니다."]
+    },
+    "CEASEFIRE": {
+      "title": "휴전 서한", "tone": "화해",
+      "bodies": ["포성이 멈춘 지금, 양국 국민의 희생을 더는 늘리지 말자는 데 뜻을 같이합니다.", "총을 내려놓은 이 순간을 오래 지켜 가기를 바랍니다. 협정의 이행을 함께 지켜봅시다."]
+    },
+    "THREAT": {
+      "title": "경고 서한", "tone": "경고",
+      "bodies": ["귀국의 행보가 계속된다면 우리는 모든 수단을 검토할 수밖에 없습니다.", "인내에는 한계가 있습니다. 귀국 정부의 신중한 판단을 촉구합니다."]
+    },
+    "COERCION": {
+      "title": "통고 서한", "tone": "압박",
+      "bodies": ["우리 정부는 이번 {action} 조치를 결정했습니다. 귀국의 태도 변화를 기대합니다.", "{action} 결정은 귀국의 최근 행보에 대한 우리의 답입니다. 공은 이제 귀국에 넘어갔습니다."]
+    },
+    "OFFER": {
+      "title": "친서", "tone": "우호",
+      "bodies": ["양국 관계를 한 단계 높이고자 {action}의 뜻을 전합니다. 귀국의 화답을 기다리겠습니다.", "{nation} 정부는 귀국과의 협력을 소중히 여깁니다. 이번 {action}이 그 증표가 되기를 바랍니다."]
+    },
+    "AID": {
+      "title": "친서", "tone": "우호",
+      "bodies": ["어려운 시기, 우리 정부의 {action} 결정이 작은 보탬이 되기를 바랍니다.", "이웃의 어려움을 외면하지 않겠습니다. {action}은 우정의 표시로 받아 주십시오."]
+    }
+  },
+  "actions": {
+    "DECLARE_WAR": {"kind": "WAR", "label": "선전포고"},
+    "CEASEFIRE": {"kind": "CEASEFIRE", "label": "휴전 협정"},
+    "WAR_CRISIS": {"kind": "THREAT", "label": "전쟁 경고"},
+    "BORDER_PROVOCATION": {"kind": "COERCION", "label": "국경 무력 시위"},
+    "TRADE_EXTORTION": {"kind": "COERCION", "label": "통상 압박"},
+    "ALLIANCE_ABANDONMENT": {"kind": "COERCION", "label": "동맹 공약 철회"},
+    "SANCTIONS_TARGETED": {"kind": "COERCION", "label": "표적 제재"},
+    "SANCTIONS_COMPREHENSIVE": {"kind": "COERCION", "label": "전면 제재"},
+    "EMBARGO_RESOURCE": {"kind": "COERCION", "label": "자원 수출 금지"},
+    "SUSPEND_AID": {"kind": "COERCION", "label": "원조 중단"},
+    "EXPEL_DIPLOMATS": {"kind": "COERCION", "label": "외교관 추방"},
+    "DENOUNCE": {"kind": "COERCION", "label": "공개 규탄"},
+    "SUMMIT": {"kind": "OFFER", "label": "정상회담 제안"},
+    "JOINT_STATEMENT": {"kind": "OFFER", "label": "공동성명 제안"},
+    "ARMS_SALE": {"kind": "OFFER", "label": "무기 판매 제안"},
+    "DEFENSE_PACT": {"kind": "OFFER", "label": "동맹 제안"},
+    "NON_AGGRESSION_PACT": {"kind": "OFFER", "label": "불가침 조약 제안"},
+    "ECONOMIC_AID": {"kind": "AID", "label": "경제 원조"}
+  }
+}

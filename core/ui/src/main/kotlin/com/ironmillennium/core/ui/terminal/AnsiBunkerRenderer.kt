@@ -26,12 +26,17 @@ class AnsiBunkerRenderer(
     private val covertOps = CovertOpsRenderer(palette)
     private val techTree = TechTreeRenderer(palette)
     private val saveSlots = SaveSlotsRenderer(palette)
+    private val press = PressRenderer(palette)
 
     fun renderDashboard(state: DashboardUiState): String = dashboard.render(state)
 
     fun renderBriefing(state: BriefingReportState): String = briefing.render(state)
 
     fun renderCrisisModal(state: CrisisModalState?): String = crisisModal.render(state)
+
+    fun renderPress(state: PressState): String = press.renderPress(state)
+
+    fun renderLetters(state: LettersState): String = press.renderLetters(state)
 
     fun renderCommandConsole(state: CommandConsoleState): String = commandConsole.render(state)
 

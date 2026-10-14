@@ -96,6 +96,8 @@ data class SessionExtras(
     val cast: Cast? = null,
     /** Structured chronicle records (N2), bounded like their store lines; empty in older saves. */
     val chronicle: List<ChronicleRecord> = emptyList(),
+    /** The last turn's facts for the press lead and letters (N4); null in older saves (the press then leads with the economy). */
+    val desk: DeskFacts? = null,
     /** Fields of a loaded save that were unreadable and fell back to their defaults (never written). */
     val damagedFields: List<String> = emptyList()
 )
@@ -425,6 +427,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .apply { if (!e.narrative.isEmpty) put("narrative", NarrativeStoreCodec.encode(e.narrative)) }
                 .apply { e.cast?.let { put("cast", CastCodec.encodeCast(it)) } }
                 .apply { if (e.chronicle.isNotEmpty()) put("chronicle", CastCodec.encodeChronicle(e.chronicle)) }
+                .apply { e.desk?.let { put("desk", NarrativeDesk.encode(it)) } }
                 .toString()
         }
 
@@ -512,6 +515,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 narrative = field("narrative", NarrativeStore.EMPTY) { NarrativeStoreCodec.decode(o.optJSONObject("narrative")) },
                 cast = field("cast", null) { CastCodec.decodeCast(o.optJSONObject("cast")) },
                 chronicle = field("chronicle", emptyList()) { CastCodec.decodeChronicle(o.optJSONArray("chronicle")) },
+                desk = field("desk", null) { o.optJSONObject("desk")?.let(NarrativeDesk::decode) },
                 damagedFields = damaged
             )
         }

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "description": "Advisor debate templates (NARRATIVE_PLAN §3.5). The engine picks 2-3 cast ministers and the choice each backs from their leaning; the template is the speech form of the minister's speech tag with a leaning reason. The record line comes from the minister's last advice. Placeholders: {choice}, {reason}.",
+  "maxAdvisors": 3,
+  "reasons": {
+    "HAWKISH": ["물러서면 다음 도발을 부릅니다", "힘을 보여야 협상도 됩니다", "지금 단호하지 않으면 더 큰 값을 치릅니다"],
+    "CENTRIST": ["실리와 원칙을 함께 지킬 수 있는 길입니다", "비용과 위험을 따지면 이쪽이 낫습니다", "선택지를 남겨 두는 것이 중요합니다"],
+    "DOVISH": ["충돌을 키우면 잃는 것이 더 큽니다", "대화의 문을 닫아서는 안 됩니다", "국민의 삶부터 지켜야 합니다"]
+  },
+  "forms": {
+    "terse": "'{choice}'. {reason}. 이상입니다.",
+    "formal": "신중히 검토한 결과 '{choice}' 쪽이 타당하다고 봅니다. {reason}.",
+    "numbers": "근거를 따져 보면 '{choice}'가 답입니다. {reason}.",
+    "cynical": "다들 망설이지만 결국 '{choice}'밖에 없습니다. {reason}.",
+    "quiet": "조용히 말씀드리면, '{choice}'입니다. {reason}.",
+    "orator": "역사는 오늘의 선택을 기억할 것입니다. '{choice}'! {reason}.",
+    "probing": "'{choice}' 말고 다른 길이 있습니까? {reason}."
+  },
+  "defaultForm": "'{choice}' 쪽을 권합니다. {reason}.",
+  "record": {
+    "followed": "지난번 제 조언을 받아들여 주셨습니다.",
+    "ignored": "지난번 제 조언을 따르지 않으셨지만, 다시 말씀드립니다."
+  }
+}

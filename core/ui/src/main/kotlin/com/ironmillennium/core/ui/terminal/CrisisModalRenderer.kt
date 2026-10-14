@@ -52,6 +52,15 @@ internal class CrisisModalRenderer(private val palette: AnsiPalette) {
             sb.appendLine(boxLine("    $line"))
         }
         sb.appendLine("+$BORDER_LINE+")
+        if (state.advisors.isNotEmpty()) {
+            sb.appendLine(boxLine("  $BOLD[참모 토론]$RESET"))
+            state.advisors.forEach { a ->
+                val badge = if (a.isAiGenerated) " $CYAN[AI 생성]$RESET" else ""
+                sb.appendLine(boxLine("  ${a.speaker} → ${a.optionKey}$badge"))
+                wrapText(a.text, 60).forEach { sb.appendLine(boxLine("    $TEXT_SEC$it$RESET")) }
+            }
+            sb.appendLine("+$BORDER_LINE+")
+        }
 
         state.choices.forEach { choice ->
             val selMark = if (choice.choiceId == state.selectedChoiceId) "$RADAR_GREEN[선택됨]$RESET " else ""

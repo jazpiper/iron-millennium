@@ -39,5 +39,7 @@ data class CrisisModalState(
     val timeRemainingSeconds: Int = 20,
     val choices: List<CrisisChoiceState> = emptyList(),
     val selectedChoiceId: String? = null,
-    val isResolved: Boolean = false
+    val isResolved: Boolean = false,
+    /** The cabinet's advisor debate (N4); empty until the modal is opened and the lines are settled. */
+    val advisors: List<AdvisorLineState> = emptyList()
 )
