@@ -11,15 +11,7 @@ import org.junit.jupiter.api.Test
 /** POLITICS_PLAN.md P1: government multipliers on the B1 terms, starting data, affinity and the power-struggle flag. */
 class GovernmentEffectsTest {
 
-    private val calmPolicy = PolicyControls(
-        defenseShare = 0.25,
-        infraShare = 0.25,
-        rdShare = 0.10,
-        socialShare = SimulationConstants.DEFAULT_SOCIAL_SHARE,
-        targetDoctrine = TacticalDoctrine.MANEUVER,
-        oilImportTarget = 5_000.0,
-        steelImportTarget = 5_000.0
-    )
+    private val calmPolicy = TestPolicies.CALM
 
     // Turn 15 carries no scripted shock, so opinion rests at neutral and only the pull and opposition terms move stability.
     private fun calmEngine(government: Government) = IronMillenniumEngine(

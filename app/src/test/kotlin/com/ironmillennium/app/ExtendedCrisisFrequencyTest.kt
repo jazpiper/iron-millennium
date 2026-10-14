@@ -10,7 +10,10 @@ import com.ironmillennium.core.ui.audio.NoOpAudioEngineService
 import com.ironmillennium.core.ui.model.SessionPhase
 import com.ironmillennium.core.ui.session.GameSessionController
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 /** A4 acceptance (EXTENDED_RULE_PLAN §5): crises keep coming in the extended reign through recurrence and procedural templates. */
 class ExtendedCrisisFrequencyTest {
@@ -48,22 +51,27 @@ class ExtendedCrisisFrequencyTest {
     }
 
     @Test
-    fun extendedReignKeepsCrisisFreeTurnsAtMostHalfAndRespectsCooldowns() {
-        val events = EventRepository().apply { loadFromDirectory(java.io.File("../data/events")) }
-        for (nation in listOf("KOR", "USA", "BRA")) {
-            val (crises, lastTurn) = play(nation, 42L, 240)
-            val window = 121..minOf(240, lastTurn)
-            val extended = crises.filter { it.turn in window }
-            val crisisFree = 1.0 - extended.size.toDouble() / window.count()
-            val procedural = extended.count { it.eventId.startsWith("event_proc_") }
-            println("A4 $nation seed 42: T${window.first}-${window.last} crisis-free ${"%.1f".format(crisisFree * 100)}%, procedural $procedural/${extended.size}")
-            assertTrue(crisisFree <= 0.5, "$nation crisis-free share $crisisFree in $window")
+    fun extendedReignKeepsCrisisFreeTurnsAtMostHalfAndRespectsCooldownsForKOR() = assertCrisisCadence("KOR")
 
-            assertTrue(crises.none { it.turn <= 120 && events.getEventById(it.eventId)?.recurrence?.extendedOnly == true })
-            for ((id, shown) in crises.groupBy { it.eventId }) {
-                val cooldown = events.getEventById(id)?.recurrence?.cooldownTurns ?: EventRecurrence.DEFAULT_COOLDOWN_TURNS
-                shown.zipWithNext().forEach { (a, b) -> assertTrue(b.turn - a.turn >= cooldown, "$nation $id at T${a.turn} and T${b.turn}") }
-            }
+    @Tag("balance")
+    @ParameterizedTest
+    @ValueSource(strings = ["USA", "BRA"])
+    fun extendedReignKeepsCrisisFreeTurnsAtMostHalfAndRespectsCooldownsForUSAAndBRA(nation: String) = assertCrisisCadence(nation)
+
+    private fun assertCrisisCadence(nation: String) {
+        val events = EventRepository().apply { loadFromDirectory(java.io.File("../data/events")) }
+        val (crises, lastTurn) = play(nation, 42L, 240)
+        val window = 121..minOf(240, lastTurn)
+        val extended = crises.filter { it.turn in window }
+        val crisisFree = 1.0 - extended.size.toDouble() / window.count()
+        val procedural = extended.count { it.eventId.startsWith("event_proc_") }
+        println("A4 $nation seed 42: T${window.first}-${window.last} crisis-free ${"%.1f".format(crisisFree * 100)}%, procedural $procedural/${extended.size}")
+        assertTrue(crisisFree <= 0.5, "$nation crisis-free share $crisisFree in $window")
+
+        assertTrue(crises.none { it.turn <= 120 && events.getEventById(it.eventId)?.recurrence?.extendedOnly == true })
+        for ((id, shown) in crises.groupBy { it.eventId }) {
+            val cooldown = events.getEventById(id)?.recurrence?.cooldownTurns ?: EventRecurrence.DEFAULT_COOLDOWN_TURNS
+            shown.zipWithNext().forEach { (a, b) -> assertTrue(b.turn - a.turn >= cooldown, "$nation $id at T${a.turn} and T${b.turn}") }
         }
     }
 }

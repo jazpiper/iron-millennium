@@ -22,6 +22,8 @@ Run the simulation verification engine directly from the project root:
 python3 scripts/verify_game_balance.py
 ```
 
+`./gradlew :app:balanceReport` runs it first (Gradle task `:app:balanceOracle`); the JVM `test` task does not run it.
+
 ### Expected Output Summary
 ```text
 ========================================================================================

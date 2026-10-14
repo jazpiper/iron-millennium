@@ -11,15 +11,7 @@ import org.junit.jupiter.api.Test
 class EconomicShockModelTest {
 
     // R&D below the auto-research threshold so no research draws on the stockpiles.
-    private fun policy(oilImport: Double = 5_000.0) = PolicyControls(
-        defenseShare = 0.25,
-        infraShare = 0.25,
-        rdShare = 0.10,
-        socialShare = SimulationConstants.DEFAULT_SOCIAL_SHARE,
-        targetDoctrine = TacticalDoctrine.MANEUVER,
-        oilImportTarget = oilImport,
-        steelImportTarget = 5_000.0
-    )
+    private fun policy(oilImport: Double = 5_000.0) = TestPolicies.CALM.copy(oilImportTarget = oilImport)
 
     private fun term(engine: IronMillenniumEngine, key: String): Double =
         requireNotNull(engine.lastStepBreakdown).terms.getValue(key)

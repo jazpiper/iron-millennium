@@ -1,8 +1,7 @@
 package com.ironmillennium.core.engine.world
 
 import com.ironmillennium.core.engine.IronMillenniumEngine
-import com.ironmillennium.core.engine.model.PolicyControls
-import com.ironmillennium.core.engine.model.TacticalDoctrine
+import com.ironmillennium.core.engine.TestPolicies
 import com.ironmillennium.core.engine.world.institution.InstitutionVoting
 import com.ironmillennium.core.engine.world.institution.ResolutionType
 import com.ironmillennium.core.engine.world.institution.UnResolution
@@ -15,15 +14,7 @@ import org.junit.jupiter.api.Test
 
 class WorldPhaseBehaviorTest {
 
-    private val policy = PolicyControls(
-        defenseShare = 0.28,
-        infraShare = 0.15,
-        rdShare = 0.12,
-        socialShare = 0.25,
-        targetDoctrine = TacticalDoctrine.MANEUVER,
-        oilImportTarget = 100.0,
-        steelImportTarget = 20.0
-    )
+    private val policy = TestPolicies.WAR_FOOTING
 
     private fun passiveRun(seed: Long = 42L, untilTurn: Int = 120): List<WorldState> {
         val states = mutableListOf(WorldState.initial(1))

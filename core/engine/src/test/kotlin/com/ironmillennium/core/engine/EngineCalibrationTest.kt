@@ -16,15 +16,7 @@ import kotlin.math.min
 
 class EngineCalibrationTest {
 
-    private val balancedPolicy = PolicyControls(
-        defenseShare = 0.22,
-        infraShare = 0.22,
-        rdShare = 0.18,
-        socialShare = 0.24,
-        targetDoctrine = TacticalDoctrine.MANEUVER,
-        oilImportTarget = 125.0,
-        steelImportTarget = 25.0
-    )
+    private val balancedPolicy = TestPolicies.BALANCED
 
     private fun deepCopy(s: SimulationState): SimulationState = s.copy(
         forces = s.forces.toMutableMap(),

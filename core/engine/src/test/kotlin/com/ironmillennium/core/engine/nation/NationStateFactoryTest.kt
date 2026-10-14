@@ -150,32 +150,4 @@ class NationStateFactoryTest {
         assertEquals(usaUpper.potentialGdp, usaLower.potentialGdp)
         assertEquals(usaUpper.forces, usaMixed.forces)
     }
-
-    @Test
-    fun testMultiTurnSimulationWithoutCrash() {
-        for (iso in allNationCodes) {
-            val state = NationStateFactory.createSimulationState(iso)
-            val engine = IronMillenniumEngine(state)
-
-            val policy = PolicyControls(
-                defenseShare = 0.28,
-                infraShare = 0.24,
-                rdShare = 0.24,
-                socialShare = 0.24,
-                targetDoctrine = TacticalDoctrine.MANEUVER,
-                oilImportTarget = 100.0,
-                steelImportTarget = 30.0
-            )
-
-            // Run 12 turns (1 year) for each nation
-            for (t in 1..12) {
-                val snap = engine.step(policy)
-                assertNotNull(snap)
-                assertTrue(snap.gdp > 0.0, "$iso Turn $t: GDP must be positive")
-                assertTrue(snap.debt >= 0.0, "$iso Turn $t: Debt must be non-negative")
-                assertTrue(snap.stability in 0.0..100.0, "$iso Turn $t: Stability must be bounded")
-                assertFalse(snap.gdp.isNaN(), "$iso Turn $t: GDP is NaN")
-            }
-        }
-    }
 }

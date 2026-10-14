@@ -55,6 +55,8 @@ class MinorActorScriptTest {
         )
         assertEquals("BRINKMANSHIP", prk.currentState)
         assertEquals(1, prk.turnsInCurrentState)
+        val brinkmanshipActions = MinorActorScript.getCandidateActions(prk, turn = 36).map { it.actionId }
+        assertTrue("PRK_REACTOR_RESTART" in brinkmanshipActions && "PRK_MISSILE_TEST" in brinkmanshipActions, "$brinkmanshipActions")
 
         // 2. Stay in Brinkmanship for 2 more turns
         prk = MinorActorScript.evaluateTransition(prk, 35, relations, hasAidSuspended = true)

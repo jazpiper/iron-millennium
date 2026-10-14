@@ -1,9 +1,8 @@
 package com.ironmillennium.core.engine.world
 
 import com.ironmillennium.core.engine.IronMillenniumEngine
-import com.ironmillennium.core.engine.model.PolicyControls
+import com.ironmillennium.core.engine.TestPolicies
 import com.ironmillennium.core.engine.model.SimulationState
-import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.model.WarTarget
 import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.world.diplomacy.Treaty
@@ -15,15 +14,7 @@ import org.junit.jupiter.api.Test
 
 class TurnEngineCouplingTest {
 
-    private val policy = PolicyControls(
-        defenseShare = 0.28,
-        infraShare = 0.15,
-        rdShare = 0.12,
-        socialShare = 0.25,
-        targetDoctrine = TacticalDoctrine.MANEUVER,
-        oilImportTarget = 100.0,
-        steelImportTarget = 20.0
-    )
+    private val policy = TestPolicies.WAR_FOOTING
 
     private fun playerPactCount(world: WorldState, partner: NationId): Int =
         world.activeTreaties.count { it.type == TreatyType.DEFENSE_PACT && it.parties == setOf(NationId.KOR, partner) }

@@ -1,9 +1,8 @@
 package com.ironmillennium.core.engine.tech
 
 import com.ironmillennium.core.engine.IronMillenniumEngine
-import com.ironmillennium.core.engine.model.PolicyControls
+import com.ironmillennium.core.engine.TestPolicies
 import com.ironmillennium.core.engine.model.SimulationState
-import com.ironmillennium.core.engine.model.TacticalDoctrine
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -141,10 +140,7 @@ class RepeatableResearchTest {
 
     @Test
     fun `engine auto-research starts repeatables only in the extended era and within the R&D budget`() {
-        val policy = PolicyControls(
-            defenseShare = 0.22, infraShare = 0.22, rdShare = 0.18, socialShare = 0.24,
-            targetDoctrine = TacticalDoctrine.MANEUVER, oilImportTarget = 125.0, steelImportTarget = 25.0
-        )
+        val policy = TestPolicies.BALANCED
         fun engineAt(turn: Int, gdp: Double) =
             IronMillenniumEngine(SimulationState(turn = turn, gdp = gdp, money = 1e13), ResearchManager(initialCompletedTechs = allNodes))
 

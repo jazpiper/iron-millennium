@@ -31,6 +31,12 @@ class TechTreeTest {
         assertEquals(11, itNodes.size, "IT discipline must have 11 nodes")
         assertEquals(11, matNodes.size, "MAT discipline must have 11 nodes")
         assertEquals(11, aeroNodes.size, "AERO discipline must have 11 nodes")
+
+        for (node in TechCatalog.ALL_NODES.values) {
+            assertTrue(node.costMoneyUsd > 0, "${node.id} must have positive money cost")
+            assertTrue(node.baseDurationMonths in 4..24, "${node.id} duration must be between 4 and 24 months")
+            assertTrue(node.nameKo.isNotBlank() && node.nameEn.isNotBlank(), "${node.id} must have Korean and English names")
+        }
     }
 
     @Test
@@ -41,33 +47,71 @@ class TechTreeTest {
     }
 
     @Test
-    fun `test DAG validation detects and rejects cycle`() {
-        // Construct a synthetic cyclic graph: A -> B -> C -> A
-        val cyclicNodes = mapOf(
-            "node_a" to TechNode(
-                id = "node_a", discipline = Discipline.MIL, tier = TechTier.TIER_1,
-                nameKo = "A", nameEn = "A", description = "A",
-                prerequisites = listOf("node_c"),
-                costs = TechCosts(100L), baseDurationMonths = 1
-            ),
-            "node_b" to TechNode(
-                id = "node_b", discipline = Discipline.MIL, tier = TechTier.TIER_1,
-                nameKo = "B", nameEn = "B", description = "B",
-                prerequisites = listOf("node_a"),
-                costs = TechCosts(100L), baseDurationMonths = 1
-            ),
-            "node_c" to TechNode(
-                id = "node_c", discipline = Discipline.MIL, tier = TechTier.TIER_1,
-                nameKo = "C", nameEn = "C", description = "C",
-                prerequisites = listOf("node_b"),
-                costs = TechCosts(100L), baseDurationMonths = 1
-            )
-        )
-
-        val ex = assertThrows<IllegalStateException> {
-            TechTree(cyclicNodes)
+    fun `every catalog node is researchable exactly when its direct prerequisites are complete`() {
+        for (node in TechCatalog.ALL_NODES.values) {
+            assertEquals(node.prerequisites.isEmpty(), tree.canResearch(node.id, emptySet()), "${node.id} with nothing completed")
+            assertTrue(tree.canResearch(node.id, node.prerequisites.toSet()), "${node.id} with its prerequisites completed")
         }
-        assertTrue(ex.message!!.contains("Cycle detected"), "Should report cycle detection: ${ex.message}")
+    }
+
+    private fun node(id: String, tier: TechTier = TechTier.TIER_1, prerequisites: List<String> = emptyList()) = TechNode(
+        id = id, discipline = Discipline.MIL, tier = tier, nameKo = id, nameEn = id, description = id,
+        prerequisites = prerequisites, costs = TechCosts(100L), baseDurationMonths = 1
+    )
+
+    @Test
+    fun `test DAG validation detects and rejects cycle`() {
+        // Each graph maps to the ids on its cycle; the error must name one of them.
+        val graphs = mapOf(
+            listOf(node("node_a", prerequisites = listOf("node_c")), node("node_b", prerequisites = listOf("node_a")), node("node_c", prerequisites = listOf("node_b"))) to
+                listOf("node_a", "node_b", "node_c"),
+            listOf(node("node_self", prerequisites = listOf("node_self"))) to listOf("node_self"),
+            listOf(
+                node("node_a"), node("node_b", TechTier.TIER_2, listOf("node_a")),
+                node("node_c", prerequisites = listOf("node_e")), node("node_d", TechTier.TIER_2, listOf("node_c")), node("node_e", TechTier.TIER_3, listOf("node_d"))
+            ) to listOf("node_c", "node_d", "node_e")
+        )
+        for ((nodes, cycle) in graphs) {
+            val ex = assertThrows<IllegalStateException>("$cycle") { TechTree(nodes.associateBy { it.id }) }
+            assertTrue(ex.message!!.contains("Cycle detected"), "$cycle: ${ex.message}")
+            assertTrue(cycle.any { ex.message!!.contains(it) }, "error must name a node on $cycle: ${ex.message}")
+        }
+    }
+
+    @Test
+    fun `wide and deep multi-prerequisite chain unlocks only when every branch is complete`() {
+        val roots = (1..5).map { node("root_$it") }
+        val nodes = roots + listOf(
+            node("mid_1", TechTier.TIER_2, listOf("root_1", "root_2", "root_3")),
+            node("mid_2", TechTier.TIER_2, listOf("root_3", "root_4", "root_5")),
+            node("apex", TechTier.TIER_3, listOf("mid_1", "mid_2"))
+        )
+        val customTree = TechTree(nodes.associateBy { it.id })
+
+        val completed = mutableSetOf("root_1", "root_2", "root_3")
+        assertTrue(customTree.canResearch("mid_1", completed))
+        assertFalse(customTree.canResearch("mid_2", completed))
+        completed.add("mid_1")
+        assertFalse(customTree.canResearch("apex", completed))
+        completed.addAll(listOf("root_4", "root_5"))
+        assertTrue(customTree.canResearch("mid_2", completed))
+        completed.add("mid_2")
+        assertTrue(customTree.canResearch("apex", completed))
+
+        assertEquals(setOf("mid_1", "mid_2", "root_1", "root_2", "root_3", "root_4", "root_5"), customTree.getAllPrerequisitesRecursive("apex"))
+    }
+
+    @Test
+    fun `unknown and blank ids are rejected without throwing`() {
+        for (id in listOf("NON_EXISTENT_TECH_XYZ", "", "   ")) assertFalse(tree.canResearch(id, emptySet()), "'$id'")
+        assertNull(tree.getNode("DOES_NOT_EXIST"))
+        assertNull(tree.getNode(""))
+        assertTrue(tree.getAllPrerequisitesRecursive("UNKNOWN_NODE").isEmpty())
+        assertTrue(tree.getDirectDependents("UNKNOWN_NODE").isEmpty())
+
+        val emptyTree = TechTree(emptyMap())
+        assertDoesNotThrow { emptyTree.validateAcyclicity() }
+        assertTrue(emptyTree.getAvailableNodes(emptySet()).isEmpty())
     }
 
     @Test

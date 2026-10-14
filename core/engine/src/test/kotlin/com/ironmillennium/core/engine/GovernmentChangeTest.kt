@@ -12,15 +12,7 @@ import org.junit.jupiter.api.Test
 /** POLITICS_PLAN.md P4: the engine side of a government change (relations, regime-shift affinity, growth drag, seized leader). */
 class GovernmentChangeTest {
 
-    private val policy = PolicyControls(
-        defenseShare = 0.25,
-        infraShare = 0.25,
-        rdShare = 0.10,
-        socialShare = SimulationConstants.DEFAULT_SOCIAL_SHARE,
-        targetDoctrine = TacticalDoctrine.MANEUVER,
-        oilImportTarget = 5_000.0,
-        steelImportTarget = 5_000.0
-    )
+    private val policy = TestPolicies.CALM
 
     private fun kor() = TurnEngine(IronMillenniumEngine(NationStateFactory.createSimulationState("KOR")), gameSeed = 42L)
 

@@ -1,10 +1,9 @@
 package com.ironmillennium.core.engine.world
 
 import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.TestPolicies
 import com.ironmillennium.core.engine.model.Act
-import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.SimulationState
-import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
 import com.ironmillennium.core.engine.world.agent.LeaderSuccession
@@ -119,7 +118,7 @@ class LeaderSuccessionTest {
     @Test
     fun scheduledChangeGivesAOneTimeNamedHoneymoon() {
         val engine = IronMillenniumEngine(NationStateFactory.createSimulationState("KOR"))
-        val policy = PolicyControls(0.22, 0.22, 0.18, 0.24, TacticalDoctrine.MANEUVER, 125.0, 25.0)
+        val policy = TestPolicies.BALANCED
         val honeymoon = mutableMapOf<Int, Double>()
         repeat(100) {
             val turn = engine.state.turn

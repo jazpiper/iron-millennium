@@ -32,9 +32,11 @@ class NationalProjectCatalogTest {
             val p = NationalProjectCatalog.getById(expectedId)
             assertNotNull(p, "Lookup failed for $expectedId")
             assertTrue(p!!.name.isNotBlank(), "Project name must not be blank: $expectedId")
-            assertTrue(p.durationMonths > 0, "Duration must be positive: $expectedId")
-            assertTrue(p.monthlyCost > 0.0, "Monthly cost must be positive: $expectedId")
+            assertTrue(p.durationMonths in 24..60, "Duration must be 24-60 months: $expectedId")
+            assertTrue(p.monthlyCost in 18_000_000.0..55_000_000.0, "Monthly cost must be \$18M-\$55M: $expectedId")
             assertTrue(p.requiredTier in 1..2, "Required tier must be 1 or 2: $expectedId")
+            assertEquals(0.0, p.treasuryRefundRate, "Treasury refund on cancel must be 0%: $expectedId")
+            assertEquals(0.50, p.politicalPowerRefundRate, "PP refund on cancel must be 50%: $expectedId")
             assertNotNull(p.rewards, "Rewards must not be null: $expectedId")
             assertNotNull(p.rewards.eventFlag, "Event flag must not be null: $expectedId")
         }
@@ -93,6 +95,15 @@ class NationalProjectCatalogTest {
         val kfxProj = NationalProjectCatalog.PROJ_KFX_STEALTH
         NationalProjectCatalog.applyRewards(kfxProj, state, eventFlags)
         assertTrue(eventFlags.contains("flag_proj_stealth_ready"))
+
+        // 4. Apply PROJ_HIGH_SPEED_RAIL: stability and opinion move by the catalog deltas
+        val hsr = NationalProjectCatalog.PROJ_HIGH_SPEED_RAIL
+        val stabilityBefore = state.stability
+        val opinionBefore = state.publicOpinion
+        NationalProjectCatalog.applyRewards(hsr, state, eventFlags)
+        assertEquals(stabilityBefore + hsr.rewards.stabilityDelta, state.stability, 0.01)
+        assertEquals(opinionBefore + hsr.rewards.publicOpinionDelta, state.publicOpinion, 0.01)
+        assertTrue(eventFlags.contains("flag_proj_hsr_completed"))
     }
 
     @Test

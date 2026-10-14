@@ -54,6 +54,8 @@ class WorldDigestAssemblerTest {
             globalGravity = 0.85
         )
 
+        assertEquals(GravityBand.HISTORICAL, digest.gravityBand)
+
         // Verify Information Firewall
         assertEquals(2, digest.records.size)
         val actions = digest.records.map { it.actionType }

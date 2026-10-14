@@ -71,6 +71,49 @@ class HistoricalGravityTest {
         // Recovery is capped at +0.02 / month:
         val recovered = HistoricalGravity.applyMonotonicDamping(rawGravity = 0.80, previousGravity = 0.30)
         assertEquals(0.32, recovered, 1e-6, "회복은 월 최대 +0.02로 제한되어야 함")
+
+        assertEquals(GravityBand.HISTORICAL, HistoricalGravity.getGravityBand(0.75))
+        assertEquals(GravityBand.DRIFTING, HistoricalGravity.getGravityBand(0.45))
+        assertEquals(GravityBand.DIVERGED, HistoricalGravity.getGravityBand(0.20))
+    }
+
+    @Test
+    fun testGravityClampsUnderExtremeDivergence() {
+        // D is clamped to [0, 1]: any D >= 1 gives G_floor + (G_max - G_floor) * exp(-3), any D <= 0 gives G_max.
+        for (d in listOf(1.0, 2.0, 10.0, 50.0, 100.0, 10_000.0, Double.POSITIVE_INFINITY)) {
+            val g = HistoricalGravity.computeRawGravity(d)
+            assertEquals(HistoricalGravity.G_FLOOR + (HistoricalGravity.G_MAX - HistoricalGravity.G_FLOOR) * Math.exp(-3.0), g, 1e-6, "D=$d")
+            assertEquals(GravityBand.DIVERGED, HistoricalGravity.getGravityBand(g))
+        }
+        for (d in listOf(-0.01, -1.0, -5.0, -10.0, -100.0, Double.NEGATIVE_INFINITY)) {
+            val g = HistoricalGravity.computeRawGravity(d)
+            assertEquals(HistoricalGravity.G_MAX, g, 1e-6, "Negative divergence must clamp to G_max: D=$d")
+            assertEquals(GravityBand.HISTORICAL, HistoricalGravity.getGravityBand(g))
+        }
+    }
+
+    @Test
+    fun testRecoveryFromFullDivergenceTakesFortyThreeMonths() {
+        val droppedRaw = HistoricalGravity.computeRawGravity(1.0)
+        var currentG = HistoricalGravity.applyMonotonicDamping(droppedRaw, 1.00)
+        assertEquals(droppedRaw, currentG, 1e-6, "Gravity collapse must be instantaneous")
+
+        var monthsElapsed = 0
+        while (currentG < HistoricalGravity.G_MAX - 1e-6) {
+            val nextG = HistoricalGravity.applyMonotonicDamping(HistoricalGravity.computeRawGravity(0.0), currentG)
+            assertTrue(nextG - currentG <= HistoricalGravity.MAX_MONTHLY_RECOVERY + 1e-9, "Monthly recovery cannot exceed +0.02: ${nextG - currentG}")
+            currentG = nextG
+            monthsElapsed++
+        }
+        // ceil((1.00 - 0.1448) / 0.02) = 43
+        assertEquals(43, monthsElapsed)
+        assertEquals(HistoricalGravity.G_MAX, currentG, 1e-6)
+    }
+
+    @Test
+    fun testDampingClampsACorruptPreviousGravity() {
+        assertEquals(HistoricalGravity.G_FLOOR, HistoricalGravity.applyMonotonicDamping(0.80, -10.0), 1e-6)
+        assertEquals(HistoricalGravity.G_MAX, HistoricalGravity.applyMonotonicDamping(1.50, 2.0), 1e-6)
     }
 
     @Test
@@ -105,5 +148,36 @@ class HistoricalGravityTest {
             activeLeaders = emptyMap()
         )
         assertTrue(gDiv in 0.0..1.0)
+
+        val regional = DivergenceTracker.calculateRegionalDivergence(
+            region = Region.EAST_ASIA,
+            globalDivergence = gDiv,
+            turn = 1,
+            currentRelations = deviatedRels,
+            anchors = HistoricalAnchorRegistry.createAnchors()
+        )
+        assertTrue(regional in 0.0..1.0, "Regional divergence must be in [0, 1]: $regional")
+    }
+
+    @Test
+    fun testDivergenceClampsUnderExtremeRelationsAndGdp() {
+        val extremeRelations = HistoricalBaselines.CORE_BILATERAL_PAIRS.associateWith { -500.0 }
+        assertEquals(1.0, DivergenceTracker.calculateRelationsDivergence(1, extremeRelations), 1e-6)
+
+        val astronomicalGdp = mapOf(NationId.USA to 1e18, NationId.CHN to 1.0, NationId.RUS to 1e-6)
+        assertEquals(1.0, DivergenceTracker.calculatePowerDivergence(1, astronomicalGdp), 1e-6)
+
+        val dPowZero = DivergenceTracker.calculatePowerDivergence(1, mapOf(NationId.USA to 0.0, NationId.JPN to -500.0))
+        assertFalse(dPowZero.isNaN())
+        assertTrue(dPowZero in 0.0..1.0, "Zero/negative GDP must stay in range: $dPowZero")
+
+        val dGlobalMax = DivergenceTracker.calculateGlobalDivergence(
+            turn = 1,
+            currentRelations = extremeRelations,
+            currentGdp = astronomicalGdp,
+            anchors = emptyList(),
+            activeLeaders = NationId.MAJOR_NATIONS.associateWith { "FakeLeader" }
+        )
+        assertTrue(dGlobalMax in 0.70..1.0, "Global divergence under extreme deviation: $dGlobalMax")
     }
 }

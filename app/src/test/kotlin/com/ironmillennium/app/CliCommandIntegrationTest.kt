@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-class CliM4CommandIntegrationTest {
+class CliCommandIntegrationTest {
 
     @Test
     fun testDiplomacyStatePresentationAndNavigation() {
@@ -58,7 +58,7 @@ class CliM4CommandIntegrationTest {
         val renderer = AnsiBunkerRenderer(enableAnsiColor = false)
         val rendered = renderer.renderDiplomacyMatrix(dipState)
         assertTrue(rendered.contains("GLOBAL DIPLOMACY"))
-        assertTrue(rendered.contains("USA"))
+        assertTrue(rendered.contains("USA") && rendered.contains("ALLIANCE"), "Diplomacy matrix must show the USA alliance")
         assertTrue(rendered.contains("PRK"))
     }
 
@@ -225,9 +225,9 @@ class CliM4CommandIntegrationTest {
         assertTrue(loadOk, "Loading saved slot 2 must succeed")
         assertEquals(3, controller.engine.state.turn, "Turn state must be restored to 3")
 
-        // 7. Render save slots view
+        // 7. The saves view lists the named slot
         val renderer = AnsiBunkerRenderer(enableAnsiColor = false)
-        handleSavesCommand(controller, renderer)
+        assertTrue(renderer.renderSaveSlots(controller.listSaveSlots()).contains("Turn3Checkpoint"), "Save slots view must show slot 2's name")
     }
 
     @Test
@@ -251,12 +251,11 @@ class CliM4CommandIntegrationTest {
 
         assertEquals(2, controller.engine.state.turn)
 
-        // Covert op progressed
-        if (controller.activeCovertOps.isNotEmpty()) {
-            val op = controller.activeCovertOps[0]
-            assertEquals(initialOpMonths - 1, op.remainingMonths)
-            assertTrue(op.progressPercent > 0)
-        }
+        // A tier-1 op runs 2 months, so it is still active and one month along
+        assertEquals(1, controller.activeCovertOps.size)
+        val op = controller.activeCovertOps[0]
+        assertEquals(initialOpMonths - 1, op.remainingMonths)
+        assertTrue(op.progressPercent > 0)
 
         // Autosave updated
         val slots = controller.listSaveSlots()

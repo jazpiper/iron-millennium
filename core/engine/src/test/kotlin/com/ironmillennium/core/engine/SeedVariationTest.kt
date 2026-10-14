@@ -1,7 +1,5 @@
 package com.ironmillennium.core.engine
 
-import com.ironmillennium.core.engine.model.PolicyControls
-import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.model.TurnSnapshot
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.rules.SimulationConstants
@@ -47,7 +45,7 @@ class SeedVariationTest {
 
     @Test
     fun `same seed replays the same campaign and another seed changes it`() {
-        val policy = PolicyControls(0.22, 0.22, 0.18, 0.24, TacticalDoctrine.MANEUVER, 125.0, 25.0)
+        val policy = TestPolicies.BALANCED
         fun run(seed: Long?): List<TurnSnapshot> {
             val engine = IronMillenniumEngine(NationStateFactory.createSimulationState("KOR"))
             return (1..60).map { if (seed == null) engine.step(policy) else engine.step(policy, gameSeed = seed) }

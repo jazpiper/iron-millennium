@@ -1,7 +1,5 @@
 package com.ironmillennium.core.engine
 
-import com.ironmillennium.core.engine.model.PolicyControls
-import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.model.TurnSnapshot
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.rules.ExtendedMacroShocks
@@ -18,7 +16,7 @@ import kotlin.math.ln
 /** EXTENDED_RULE_PLAN.md §3.2: rival threat cap, seeded post-2010 shocks, trend convergence and long-horizon bounds. */
 class ExtendedMacroTest {
 
-    private val policy = PolicyControls(0.22, 0.22, 0.18, 0.24, TacticalDoctrine.MANEUVER, 125.0, 25.0)
+    private val policy = TestPolicies.BALANCED
 
     @Test
     fun `rival threat stops growing after T120 and only a regional war lifts it`() {

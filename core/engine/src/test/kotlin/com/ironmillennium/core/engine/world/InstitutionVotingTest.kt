@@ -38,6 +38,27 @@ class InstitutionVotingTest {
     }
 
     @Test
+    fun testSanctionsPassWhenNoP5MemberProtectsTheTarget() {
+        val resolution = UnResolution(
+            id = "RES_SANCTIONS_BORDER",
+            sponsor = NationId.USA,
+            target = NationId.PRK,
+            type = ResolutionType.SANCTIONS_COMPREHENSIVE
+        )
+        val relations = mapOf(
+            (NationId.USA to NationId.GBR) to 90.0,
+            (NationId.USA to NationId.FRA) to 80.0,
+            (NationId.USA to NationId.RUS) to 50.0,
+            (NationId.USA to NationId.IND) to 60.0,
+            (NationId.USA to NationId.BRA) to 60.0,
+            (NationId.CHN to NationId.PRK) to -30.0
+        )
+        val outcome = InstitutionVoting.voteUnsc(resolution, turn = 40, relations = relations)
+        assertTrue(outcome.vetoedBy.isEmpty(), "No P5 member should veto when the target is hostile to all of them")
+        assertTrue(outcome.passed, "Resolution must pass with no vetoes and >= 9 yes votes")
+    }
+
+    @Test
     fun testP5VetoWhenTargetIsSelf() {
         val resolution = UnResolution(
             id = "RES_CONDEMN_RUSSIA",

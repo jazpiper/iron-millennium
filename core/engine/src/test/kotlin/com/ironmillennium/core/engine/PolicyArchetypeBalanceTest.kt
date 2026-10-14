@@ -5,7 +5,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.*
 import kotlin.math.*
 
-class GameBalanceSimulationTest {
+/** Militarist, pacifist and balanced 120-turn archetypes: invariants A1-A9, no risk-free pure strategy (A10), balanced best (A11). */
+class PolicyArchetypeBalanceTest {
 
     data class RunResult(
         val name: String,
@@ -18,41 +19,6 @@ class GameBalanceSimulationTest {
         val avgDeterrence: Double,
         val vulnerabilities: List<String>
     )
-
-    @Test
-    fun debugMilitaristTurns() {
-        val engine = IronMillenniumEngine()
-        for (t in 1..40) {
-            val recruitMap = mutableMapOf<String, Int>()
-            if (t == 5) {
-                recruitMap["ARMORED_DIV"] = 2
-                recruitMap["MECHANIZED_DIV"] = 2
-            } else if (t == 25) {
-                recruitMap["AIR_SUPERIORITY_WING"] = 4
-                recruitMap["SURFACE_ACTION_GROUP"] = 2
-            }
-
-            val policy = PolicyControls(
-                defenseShare = 0.40,
-                infraShare = 0.12,
-                rdShare = 0.10,
-                socialShare = 0.18,
-                targetDoctrine = TacticalDoctrine.MANEUVER,
-                oilImportTarget = 150.0,
-                steelImportTarget = 35.0,
-                recruitUnits = recruitMap
-            )
-
-            val activeWar = if (t in 38..52) {
-                WarTarget(enemyCp = 4200.0, enemySupply = 75.0, forcePeace = (t == 52))
-            } else null
-
-            val snap = engine.step(policy, activeWar)
-            if (t % 5 == 0 || snap.coercionEvent.isNotEmpty()) {
-                println("T$t: GDP=${(snap.gdp / 1e9).toInt()}B, Money=${(snap.money / 1e9).toInt()}B, Debt=${(snap.debt / 1e9).toInt()}B, Supply=${snap.supplyLevel.toInt()}, CP=${snap.combatPower.toInt()}, Det=${snap.deterrenceRatio}, Event=${snap.coercionEvent}")
-            }
-        }
-    }
 
     private fun runMilitarist(): RunResult {
         val engine = IronMillenniumEngine()
@@ -182,16 +148,7 @@ class GameBalanceSimulationTest {
                 recruitMap["BMD_AIR_DEFENSE_BGD"] = 1
             }
 
-            val policy = PolicyControls(
-                defenseShare = 0.22,
-                infraShare = 0.22,
-                rdShare = 0.18,
-                socialShare = 0.24,
-                targetDoctrine = TacticalDoctrine.MANEUVER,
-                oilImportTarget = 125.0,
-                steelImportTarget = 25.0,
-                recruitUnits = recruitMap
-            )
+            val policy = TestPolicies.BALANCED.copy(recruitUnits = recruitMap)
 
             val activeWar = if (t in 45..48) {
                 WarTarget(enemyCp = 2800.0, enemySupply = 70.0, forcePeace = (t == 48))
@@ -233,10 +190,6 @@ class GameBalanceSimulationTest {
         val mResult = runMilitarist()
         val cResult = runPacifist()
         val bResult = runBalanced()
-
-        println("Militarist GDP Ratio: ${mResult.finalGdpRatio}, Score: ${mResult.finalScore}, Vulns: ${mResult.vulnerabilities}")
-        println("Pacifist GDP Ratio: ${cResult.finalGdpRatio}, Score: ${cResult.finalScore}, Vulns: ${cResult.vulnerabilities}")
-        println("Balanced GDP Ratio: ${bResult.finalGdpRatio}, Score: ${bResult.finalScore}, Vulns: ${bResult.vulnerabilities}")
 
         val allRuns = listOf(mResult, cResult, bResult)
 
@@ -290,13 +243,6 @@ class GameBalanceSimulationTest {
         // BALANCE_PLAN.md A14: with stability no longer pinned at 100, S is reserved for exceptional play.
         assertTrue(bResult.grade == HistoryGrade.A || bResult.grade == HistoryGrade.B,
             "[A11] Balanced run must achieve Grade A or B, got ${bResult.grade} (${bResult.finalScore})")
-        assertEquals(0, bResult.vulnerabilities.size, "[A11] Balanced run must have 0 severe vulnerabilities")
-
-        println("==================================================================")
-        println(" KOTLIN ENGINE 120-TURN BALANCE TEST VERIFICATION PASSED (A1-A11)")
-        println("   - Militarist:  ${mResult.finalScore} pts (${mResult.grade}) | Vulns: ${mResult.vulnerabilities}")
-        println("   - Pacifist:    ${cResult.finalScore} pts (${cResult.grade}) | Vulns: ${cResult.vulnerabilities}")
-        println("   - Balanced:    ${bResult.finalScore} pts (${bResult.grade}) | Vulns: ${bResult.vulnerabilities}")
-        println("==================================================================")
+        assertEquals(0, bResult.vulnerabilities.size, "[A11] Balanced run must have 0 severe vulnerabilities: ${bResult.vulnerabilities}")
     }
 }

@@ -6,70 +6,6 @@ import org.junit.jupiter.api.Assertions.*
 class ResearchManagerTest {
 
     @Test
-    fun `test anti-snowballing slot unlock gates`() {
-        val completed = mutableSetOf<String>()
-
-        // 1. Slot 1 baseline at Turn 1
-        assertEquals(1, ResearchSlotGate.calculateUnlockedSlots(1, completed))
-        assertTrue(ResearchSlotGate.isSlotUnlocked(1, 1, completed))
-        assertFalse(ResearchSlotGate.isSlotUnlocked(2, 1, completed))
-        assertFalse(ResearchSlotGate.isSlotUnlocked(3, 1, completed))
-
-        // 2. Edge Case E1: Turn 18, 3 T1 techs completed + cyber command -> REJECTED (Turn < 37, T1 < 4)
-        completed.add("tech_it_t1_3g_mobile")
-        completed.add("tech_it_t1_gigabit_fiber")
-        completed.add("tech_mat_t1_composite_armor")
-        completed.add("tech_it_t2_cyber_command")
-        val statusE1 = ResearchSlotGate.checkSlot2(18, completed)
-        assertFalse(statusE1.isUnlocked)
-        assertFalse(statusE1.turnSatisfied)
-        assertFalse(statusE1.tierCountSatisfied) // only 3 T1 techs
-        assertTrue(statusE1.techSatisfied)
-        assertEquals(1, ResearchSlotGate.calculateUnlockedSlots(18, completed))
-
-        // 3. Edge Case E2: Turn 37, 5 T1 techs completed, NO cyber command -> REJECTED (Missing cyber command)
-        completed.clear()
-        completed.add("tech_mil_t1_jdam")
-        completed.add("tech_mil_t1_c4i_tactical")
-        completed.add("tech_it_t1_3g_mobile")
-        completed.add("tech_it_t1_gigabit_fiber")
-        completed.add("tech_mat_t1_composite_armor")
-        val statusE2 = ResearchSlotGate.checkSlot2(37, completed)
-        assertFalse(statusE2.isUnlocked)
-        assertTrue(statusE2.turnSatisfied)
-        assertTrue(statusE2.tierCountSatisfied) // 5 T1 techs
-        assertFalse(statusE2.techSatisfied) // missing cyber command
-        assertEquals(1, ResearchSlotGate.calculateUnlockedSlots(37, completed))
-
-        // 4. Valid Slot 2 Unlock: Turn 37, 4 T1 techs, and cyber command completed
-        completed.add("tech_it_t2_cyber_command")
-        val statusSlot2Ok = ResearchSlotGate.checkSlot2(37, completed)
-        assertTrue(statusSlot2Ok.isUnlocked)
-        assertEquals(2, ResearchSlotGate.calculateUnlockedSlots(37, completed))
-        assertTrue(ResearchSlotGate.isSlotUnlocked(2, 37, completed))
-        assertFalse(ResearchSlotGate.isSlotUnlocked(3, 37, completed))
-
-        // 5. Edge Case E3: Turn 75, 4 T2 techs, cloud soc completed, but GDP rank #8 -> REJECTED (Rank > 7)
-        completed.add("tech_it_t2_4g_lte")
-        completed.add("tech_it_t2_data_grid")
-        completed.add("tech_mat_t2_carbon_nanotube")
-        completed.add("tech_it_t3_cloud_soc")
-        val statusE3 = ResearchSlotGate.checkSlot3(75, completed, globalGdpRank = 8)
-        assertFalse(statusE3.isUnlocked)
-        assertTrue(statusE3.turnSatisfied)
-        assertTrue(statusE3.techSatisfied)
-        assertTrue(statusE3.tierCountSatisfied) // 4 T2 techs
-        assertFalse(statusE3.gdpRankSatisfied) // Rank #8 exceeds Top 7
-        assertEquals(2, ResearchSlotGate.calculateUnlockedSlots(75, completed, globalGdpRank = 8))
-
-        // 6. Valid Slot 3 Unlock: Turn 73, 3 T2 techs, cloud soc completed, GDP rank #7
-        val statusSlot3Ok = ResearchSlotGate.checkSlot3(73, completed, globalGdpRank = 7)
-        assertTrue(statusSlot3Ok.isUnlocked)
-        assertEquals(3, ResearchSlotGate.calculateUnlockedSlots(73, completed, globalGdpRank = 7))
-        assertTrue(ResearchSlotGate.isSlotUnlocked(3, 73, completed, globalGdpRank = 7))
-    }
-
-    @Test
     fun `test research slot capacity limits and project start`() {
         val manager = ResearchManager()
 
@@ -208,6 +144,43 @@ class ResearchManagerTest {
     }
 
     @Test
+    fun `circuit breaker trips strictly below 1 point 5 times the accelerated cost`() {
+        val cost = 1_000_000.0
+        assertTrue(CrashProgram.shouldTriggerCircuitBreaker(1_499_999.99, cost))
+        assertFalse(CrashProgram.shouldTriggerCircuitBreaker(1_500_000.0, cost))
+        assertFalse(CrashProgram.shouldTriggerCircuitBreaker(1_500_000.01, cost))
+        assertFalse(CrashProgram.shouldTriggerCircuitBreaker(100.0, 0.0), "Zero cost never trips")
+        assertTrue(CrashProgram.shouldTriggerCircuitBreaker(-100.0, cost), "Negative money trips")
+    }
+
+    @Test
+    fun `circuit breaker on two accelerated projects reverts both to normal speed and cost`() {
+        val manager = ResearchManager(initialCompletedTechs = setOf(
+            "tech_it_t2_cyber_command", "tech_mil_t1_jdam", "tech_it_t1_3g_mobile", "tech_mat_t1_composite_armor", "tech_aero_t1_aegis_bmd"
+        ))
+        // c4i_tactical and gigabit_fiber: $2.5B over 6 months each
+        assertTrue(manager.startResearch("tech_mil_t1_c4i_tactical", turn = 37, isAccelerated = true))
+        assertTrue(manager.startResearch("tech_it_t1_gigabit_fiber", turn = 37, isAccelerated = true))
+        val proj1 = manager.getProject("tech_mil_t1_c4i_tactical")!!
+        val proj2 = manager.getProject("tech_it_t1_gigabit_fiber")!!
+
+        val baseMonthlyCost = (2_500_000_000.0 / 6.0) * 2.0
+        // $3.0B is below the 1.5x threshold of the combined $2.5B accelerated monthly cost
+        val result = manager.tickMonth(turn = 37, treasuryMoney = 3_000_000_000.0)
+        assertTrue(result.circuitBreakerTriggered)
+        assertFalse(proj1.isAccelerated)
+        assertFalse(proj2.isAccelerated)
+        assertEquals(0, proj1.consecutiveAcceleratedMonths)
+        assertEquals(0, proj2.consecutiveAcceleratedMonths)
+        assertEquals(baseMonthlyCost, result.moneyCostSpent, 1e-4)
+        assertEquals(0.0, result.stabilityPenalty)
+
+        val next = manager.tickMonth(turn = 38, treasuryMoney = 50_000_000_000.0)
+        assertFalse(next.circuitBreakerTriggered)
+        assertEquals(baseMonthlyCost, next.moneyCostSpent, 1e-4)
+    }
+
+    @Test
     fun `test full research completion lifecycle`() {
         val manager = ResearchManager()
         // specops: duration 4 mo, base money $1.5B
@@ -271,6 +244,14 @@ class ResearchManagerTest {
         val supplyLevel = 90.0
         val cp = TechModifierPipeline.calculateCombatPowerWithTech(rawCp, techTier, completed, supplyLevel)
         assertTrue(cp > 1000.0)
+        assertTrue(cp > TechModifierPipeline.calculateCombatPowerWithTech(rawCp, techTier, emptySet(), supplyLevel))
+
+        // Armor defense multiplier and the pinnacle loyal-wingman air bonus
+        assertEquals(1.0, TechModifierPipeline.calculateArmorDefenseMultiplier(emptySet()), 1e-9)
+        assertEquals(1.20, TechModifierPipeline.calculateArmorDefenseMultiplier(completed), 1e-9)
+        val wingman = TechModifierPipeline.aggregateModifiers(completed + "tech_aero_t4_loyal_wingman")
+        assertEquals(0.70, wingman.airSuperiorityBonus, 1e-9)
+        assertTrue(wingman.specialActionFlags.contains("AIR_SUPREMACY"))
 
         // Deterrence ratio hook
         val detRatio = TechModifierPipeline.calculateDeterrenceRatio(

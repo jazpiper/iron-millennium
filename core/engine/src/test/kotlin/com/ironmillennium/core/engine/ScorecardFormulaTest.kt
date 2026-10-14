@@ -1,8 +1,6 @@
 package com.ironmillennium.core.engine
 
 import com.ironmillennium.core.engine.model.HistoryGrade
-import com.ironmillennium.core.engine.model.PolicyControls
-import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.rules.SimulationFormulas
 import org.junit.jupiter.api.Assertions.*
@@ -103,10 +101,7 @@ class ScorecardFormulaTest {
 
     // ---- EXTENDED_RULE_PLAN A6: "최근 10년 통치 평가" past T120 ----
 
-    private val policy = PolicyControls(
-        defenseShare = 0.22, infraShare = 0.22, rdShare = 0.18, socialShare = 0.24,
-        targetDoctrine = TacticalDoctrine.MANEUVER, oilImportTarget = 125.0, steelImportTarget = 25.0
-    )
+    private val policy = TestPolicies.BALANCED
 
     private fun engineAt(turns: Int, beforeStep: (IronMillenniumEngine) -> Unit = {}): IronMillenniumEngine =
         IronMillenniumEngine(NationStateFactory.createSimulationState("KOR")).apply {

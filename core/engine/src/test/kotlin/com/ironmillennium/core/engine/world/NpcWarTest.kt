@@ -1,8 +1,7 @@
 package com.ironmillennium.core.engine.world
 
 import com.ironmillennium.core.engine.IronMillenniumEngine
-import com.ironmillennium.core.engine.model.PolicyControls
-import com.ironmillennium.core.engine.model.TacticalDoctrine
+import com.ironmillennium.core.engine.TestPolicies
 import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.world.diplomacy.Treaty
 import com.ironmillennium.core.engine.world.diplomacy.TreatyType
@@ -66,10 +65,7 @@ class NpcWarTest {
         val world = WorldState.initial(1).copy(
             activeWars = listOf(WarState("WAR_TEST", setOf(NationId.RUS), setOf(NationId.GEO, NationId.USA), 1, Region.EUROPE))
         )
-        val policy = PolicyControls(
-            defenseShare = 0.28, infraShare = 0.15, rdShare = 0.12, socialShare = 0.25,
-            targetDoctrine = TacticalDoctrine.MANEUVER, oilImportTarget = 100.0, steelImportTarget = 20.0
-        )
+        val policy = TestPolicies.WAR_FOOTING
         val european = TurnEngine(IronMillenniumEngine(), world, playerNation = NationId.DEU)
         european.step(policy)
         assertTrue(european.playerEngine.state.regionalWar)

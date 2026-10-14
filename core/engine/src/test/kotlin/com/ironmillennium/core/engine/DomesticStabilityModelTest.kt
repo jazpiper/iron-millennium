@@ -11,16 +11,7 @@ import kotlin.math.pow
 /** BALANCE_PLAN.md B1: growth surprise, neutral resting point, opposition stock and the fiscal-push cap. */
 class DomesticStabilityModelTest {
 
-    // Default social share, R&D below the auto-research threshold, imports well above any nation's demand.
-    private val calmPolicy = PolicyControls(
-        defenseShare = 0.25,
-        infraShare = 0.25,
-        rdShare = 0.10,
-        socialShare = SimulationConstants.DEFAULT_SOCIAL_SHARE,
-        targetDoctrine = TacticalDoctrine.MANEUVER,
-        oilImportTarget = 5_000.0,
-        steelImportTarget = 5_000.0
-    )
+    private val calmPolicy = TestPolicies.CALM
 
     // Turns 15..20 carry no scripted shock (dot-com ends at 14, 9/11 is turn 21).
     private val calmTurns = 15..20

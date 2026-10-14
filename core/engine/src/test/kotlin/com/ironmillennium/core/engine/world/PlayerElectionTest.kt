@@ -1,9 +1,8 @@
 package com.ironmillennium.core.engine.world
 
 import com.ironmillennium.core.engine.IronMillenniumEngine
+import com.ironmillennium.core.engine.TestPolicies
 import com.ironmillennium.core.engine.model.Government
-import com.ironmillennium.core.engine.model.PolicyControls
-import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.world.agent.LeaderSuccession
@@ -21,7 +20,7 @@ class PlayerElectionTest {
     private val usa = LeaderSuccession.RULES.getValue(NationId.USA)
     private val chn = LeaderSuccession.RULES.getValue(NationId.CHN)
     private val term = LeaderTerm(name = "가상 현직", ideology = 0.1, generation = 0, termsServed = 1, nextElectionTurn = 158)
-    private val policy = PolicyControls(0.22, 0.22, 0.18, 0.24, TacticalDoctrine.MANEUVER, 125.0, 25.0)
+    private val policy = TestPolicies.BALANCED
 
     private fun elect(seed: Long, opinion: Double, rule: SuccessionRule = kor, t: LeaderTerm = term) =
         LeaderSuccession.holdPlayerTerm(rule, t, 158, seed, democracy = true, opinion = opinion, powerStruggle = false, meanRelation = 0.0)
