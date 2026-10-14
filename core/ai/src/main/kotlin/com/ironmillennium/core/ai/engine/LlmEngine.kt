@@ -5,7 +5,9 @@ import kotlinx.coroutines.flow.Flow
 enum class GrammarType {
     NONE,
     TURN_REPORT_V2,
-    COMMAND_INTERPRETER
+    COMMAND_INTERPRETER,
+    /** `{"action": <DiplomaticMessage>}` only (NARRATIVE_PLAN §3.7). */
+    DIPLOMACY_ACTION
 }
 
 data class LlmConfig(

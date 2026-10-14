@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "description": "Free diplomacy messages (NARRATIVE_PLAN §3.7). A player's message to a foreign leader is read as one of these actions (model, else the keywords below; the first action wins a keyword tie). The target's leader accepts or rejects it in the engine: scoredAs names the catalog proposal its acceptance score uses (DiplomacyResolver; WARNING instead compares the threat the target feels from the player with base + perAggression x its aggression). accept/reject are the effects on existing state: relation (both directions), the player's credibility, the target's grievance toward the player (grievanceRelief) and one-off export earnings as a share of annual GDP (tradeGdpShare). Positive parts halve for each earlier message to the same nation within 12 months; every part is then capped by caps. Values are first drafts: keywords and numbers need human review.",
+  "maxChars": 120,
+  "noise": 5.0,
+  "fallback": "IMPROVE_RELATIONS",
+  "caps": {"relation": 4.0, "credibility": 2.0, "grievanceRelief": 15.0, "tradeGdpShare": 0.002},
+  "warning": {"base": 25.0, "perAggression": 50.0},
+  "actions": [
+    {
+      "id": "APOLOGY", "label": "사과", "scoredAs": "JOINT_STATEMENT", "netValue": 0.4,
+      "accept": {"relation": 2.0, "grievanceRelief": 10.0},
+      "reject": {"credibility": -1.0},
+      "keywords": ["사과", "유감", "송구", "죄송", "미안", "사죄", "잘못"]
+    },
+    {
+      "id": "WARNING", "label": "경고",
+      "accept": {"relation": -1.0, "credibility": 1.0},
+      "reject": {"relation": -3.0, "credibility": -1.0},
+      "keywords": ["경고", "좌시", "용납", "대가", "보복", "도발", "엄중", "중단하라", "후회", "책임을 묻"]
+    },
+    {
+      "id": "ALLIANCE_PROBE", "label": "동맹 타진", "scoredAs": "DEFENSE_PACT", "netValue": 0.5,
+      "accept": {"relation": 2.0, "credibility": 1.0},
+      "reject": {"relation": -1.0},
+      "keywords": ["동맹", "안보", "방위", "군사 협력", "연합", "공동 대응", "상호 방위"]
+    },
+    {
+      "id": "TRADE_OFFER", "label": "교역 확대 제안", "scoredAs": "FTA", "netValue": 0.6,
+      "accept": {"relation": 1.0, "tradeGdpShare": 0.0005},
+      "reject": {},
+      "keywords": ["무역", "교역", "통상", "수출", "수입", "관세", "투자", "경제 협력", "FTA", "시장"]
+    },
+    {
+      "id": "IMPROVE_RELATIONS", "label": "관계 개선 제안", "scoredAs": "ENVOY", "netValue": 0.5,
+      "accept": {"relation": 3.0},
+      "reject": {},
+      "keywords": ["관계", "우호", "협력", "대화", "친선", "신뢰", "교류", "화해", "방문", "초청"]
+    }
+  ]
+}

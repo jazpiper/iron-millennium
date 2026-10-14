@@ -32,8 +32,7 @@ class DirectiveLimiter {
      * positive parts scaled by 0.5^k, minus the disposition's PP cost. Fixed-cost dispositions pass through unchanged.
      */
     fun admit(interpreted: ImmediateModifiers, disposition: CommandDisposition, category: String, turn: Int, annualGdp: Double): ImmediateModifiers {
-        val factor = 0.5.pow(priorUses(category, turn))
-        uses = uses.filter { it.turn > turn - WINDOW_MONTHS } + DirectiveUse(turn, category)
+        val factor = take(category, turn)
         if (RealismFilter.fixedCost(disposition) != null) return interpreted
         val moneyCap = MONEY_GDP_SHARE * annualGdp
         val money = interpreted.moneyDelta.coerceIn(-moneyCap, moneyCap)
@@ -43,6 +42,13 @@ class DirectiveLimiter {
             politicalPowerDelta = diminish(interpreted.politicalPowerDelta.coerceIn(-POLITICAL_POWER_CAP, POLITICAL_POWER_CAP), factor) -
                 ppCost(disposition)
         )
+    }
+
+    /** Records a use of [category] on [turn] and returns its diminishing factor, 0.5^(prior uses in the window). */
+    fun take(category: String, turn: Int): Double {
+        val factor = 0.5.pow(priorUses(category, turn))
+        uses = uses.filter { it.turn > turn - WINDOW_MONTHS } + DirectiveUse(turn, category)
+        return factor
     }
 
     private fun diminish(value: Int, factor: Double): Int = if (value > 0) (value * factor).roundToInt() else value

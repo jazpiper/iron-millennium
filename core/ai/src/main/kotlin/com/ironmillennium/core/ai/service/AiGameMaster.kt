@@ -1,6 +1,7 @@
 package com.ironmillennium.core.ai.service
 
 import com.ironmillennium.core.ai.catalog.NarrationModel
+import com.ironmillennium.core.ai.command.DiplomacyPromptBuilder
 import com.ironmillennium.core.ai.command.FilterVerdict
 import com.ironmillennium.core.ai.command.RealismFilter
 import com.ironmillennium.core.ai.engine.FinishReason
@@ -9,6 +10,7 @@ import com.ironmillennium.core.ai.engine.InferenceScheduler
 import com.ironmillennium.core.ai.engine.LlmEngine
 import com.ironmillennium.core.ai.engine.MockLlmEngine
 import com.ironmillennium.core.ai.engine.PromptParts
+import com.ironmillennium.core.ai.engine.SamplingParams
 import com.ironmillennium.core.ai.engine.SamplingProfiles
 import com.ironmillennium.core.ai.engine.TokenCounter
 import com.ironmillennium.core.ai.model.AiPersona
@@ -39,6 +41,7 @@ import com.ironmillennium.core.ai.prompt.PromptEra
 import com.ironmillennium.core.ai.prompt.PromptStateSnapshot
 import com.ironmillennium.core.ai.prompt.SystemPromptBuilder
 import com.ironmillennium.core.ai.prompt.WorldDigestMapper
+import com.ironmillennium.core.engine.world.diplomacy.DiplomaticMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
@@ -223,6 +226,33 @@ class AiGameMaster private constructor(
             is FilterVerdict.NeedsInterpretation ->
                 if (narrationModel == NarrationModel.NONE) RealismFilter.deferredResult() else interpretWithModel(verdict.prompt, ctx.techTier)
         }
+
+    /**
+     * The model's reading of a message to a foreign leader (NARRATIVE_PLAN §3.7) on the FOREGROUND lane under the command
+     * deadlines. Null without a call when the turn's [GenerationBudget] has no tokens (NONE, SEVERE/CRITICAL heat), and null
+     * for a timeout or any answer outside the action set: the caller then uses its keyword fallback.
+     */
+    suspend fun interpretDiplomacy(message: String, sender: String, recipient: String, seed: Long?): DiplomaticMessage? {
+        if (GenerationBudget.tokensPerTurn(narrationModel, thermalLevel) < DiplomacyPromptBuilder.MAX_TOKENS) return null
+        val prompt = DiplomacyPromptBuilder.buildPrompt(message, sender, recipient)
+        val handle = scheduler.submit(
+            prompt, GrammarType.DIPLOMACY_ACTION, SamplingParams(maxTokens = DiplomacyPromptBuilder.MAX_TOKENS, seed = seed), InferenceScheduler.Lane.FOREGROUND
+        )
+        try {
+            val done = withTimeoutOrNull(COMMAND_SOFT_CAP_MS) {
+                withTimeoutOrNull(COMMAND_TTFT_DEADLINE_MS) { handle.tokens.firstOrNull() ?: "" } ?: return@withTimeoutOrNull null
+                handle.await()
+            }
+            if (done == null) {
+                handle.cancel()
+                return null
+            }
+            return if (done.finish == FinishReason.STOP || done.finish == FinishReason.MAX_TOKENS) DiplomacyPromptBuilder.parse(done.text) else null
+        } catch (e: CancellationException) {
+            handle.cancel()
+            throw e
+        }
+    }
 
     /** Test hook: blocks until no speculative work is queued or running; false on timeout. */
     fun awaitIdle(timeoutMs: Long): Boolean = runBlocking {

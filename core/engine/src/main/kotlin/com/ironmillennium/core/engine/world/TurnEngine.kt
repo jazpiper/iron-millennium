@@ -11,6 +11,8 @@ import com.ironmillennium.core.engine.world.agent.LeaderSuccession
 import com.ironmillennium.core.engine.world.agent.MajorNationAgent
 import com.ironmillennium.core.engine.world.agent.PlayerSuccession
 import com.ironmillennium.core.engine.world.agent.PlayerSuccessionKind
+import com.ironmillennium.core.engine.world.diplomacy.MessageEffect
+import com.ironmillennium.core.engine.world.diplomacy.PlayerMessageResolver
 import com.ironmillennium.core.engine.world.diplomacy.Treaty
 import com.ironmillennium.core.engine.world.diplomacy.TreatyType
 import com.ironmillennium.core.engine.world.state.WorldState
@@ -194,6 +196,18 @@ class TurnEngine(
         }
         worldState = worldState.copy(relations = relations)
         coupleWorldIntoDomestic()
+    }
+
+    /**
+     * A player's message outcome (NARRATIVE_PLAN §3.7) between steps: the relation with [target] (gains damped as world-AI
+     * shocks are), credibility and [target]'s grievance, and the one-off export earnings. Returns the relation change applied.
+     */
+    fun applyPlayerMessage(target: NationId, effect: MessageEffect): Double {
+        val relation = PlayerMessageResolver.dampedRelation(worldState, playerNation, target, effect.relation)
+        worldState = PlayerMessageResolver.applyStanding(worldState, playerNation, target, effect)
+        if (relation != 0.0) shiftPlayerRelations(relation) { it == target }
+        playerEngine.state.money += effect.tradeGdpShare * playerEngine.state.gdp
+        return relation
     }
 
     /** Each coercion event sours the rival relation; an armistice lifts the former enemy's relation out of WAR_CRISIS. */
