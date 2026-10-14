@@ -21,8 +21,13 @@ object CastCodec {
         .put("drawn", cast.drawn)
         .put("members", JSONArray(cast.members.map(::encodeMember)))
         .put("former", JSONArray(cast.former.map { JSONObject().put("member", encodeMember(it.member)).put("left", it.leftTurn).put("reason", it.reason.name) }))
+        .apply { cast.science?.let { put("science", it) } }
+        .put("past", JSONArray(cast.pastNames.toList()))
 
-    /** Null when absent or unreadable: the session then draws the cast from the game seed (the pre-N2 rule). */
+    /**
+     * Null when absent or unreadable: the session then draws the cast from the game seed (the pre-N2 rule). Casts saved
+     * before `past` existed take their kept former members as past names; the science minister is drawn on load.
+     */
     fun decodeCast(json: JSONObject?): Cast? {
         json ?: return null
         val nation = NationId.fromString(json.optString("nation")) ?: return null
@@ -35,7 +40,10 @@ object CastCodec {
                 FormerMember(member, o.optInt("left"), reason)
             }
         }.orEmpty()
-        return Cast(nation, members, former, json.optInt("nextId", members.size), json.optInt("drawn", 0))
+        val past = json.optJSONArray("past")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotBlank) } }
+            ?: former.map { it.member.name }
+        val science = json.optString("science").takeIf { it.isNotBlank() }
+        return Cast(nation, members, former, json.optInt("nextId", members.size), json.optInt("drawn", 0), science, past.toSet())
     }
 
     fun encodeChronicle(records: List<ChronicleRecord>): JSONArray = JSONArray(records.map { r ->

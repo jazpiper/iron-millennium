@@ -55,6 +55,20 @@ object PlayerSuccessionNotice {
         }
     }
 
+    /** The [MEMORY] memo of a term end: outcome and the whole Korean name, never cut (at most about 12 chars). */
+    fun memo(s: PlayerSuccession): String {
+        val old = s.previous.name.substringBefore(" (")
+        val new = s.next.name.substringBefore(" (")
+        return when (s.kind) {
+            PlayerSuccessionKind.RE_ELECTED -> "선거: $old 재선"
+            PlayerSuccessionKind.RULING_SUCCESSOR -> "선거: 여당 $new 당선"
+            PlayerSuccessionKind.OPPOSITION_WIN -> "선거: 야당 $new 집권"
+            PlayerSuccessionKind.RECONFIRMED -> "$old 연임"
+            PlayerSuccessionKind.DESIGNATED_SUCCESSOR -> "후계자 $new 승계"
+            PlayerSuccessionKind.POWER_STRUGGLE -> "권력 투쟁: $new 집권"
+        }
+    }
+
     /** The term-end month's warning: the election odds on today's opinion, or the power-struggle line for other regimes. */
     fun upcoming(term: LeaderTerm, government: Government, opinion: Double, nation: NationId): String {
         if (government == Government.DEMOCRACY) {

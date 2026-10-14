@@ -17,11 +17,14 @@ import kotlin.math.abs
  */
 object CommandConsolePresenter {
 
+    /** Name shown in a seat the fictional cast does not fill (cast data off): a placeholder, never a real person (A7). */
+    const val ACTING_MINISTER = "직무대행"
+
     val DEFAULT_MINISTERS: Map<String, MinisterProfileState> = mapOf(
         "DEFENSE" to MinisterProfileState(
             ministryKey = "DEFENSE",
             ministryTitle = "국방부",
-            ministerName = "조성태",
+            ministerName = ACTING_MINISTER,
             quote = "\"적 도발 시 즉각 응징할 화력 태세 완비\"",
             loyalty = 85,
             stance = "강경 억제책",
@@ -30,7 +33,7 @@ object CommandConsolePresenter {
         "FINANCE" to MinisterProfileState(
             ministryKey = "FINANCE",
             ministryTitle = "재정경제부",
-            ministerName = "이헌재",
+            ministerName = ACTING_MINISTER,
             quote = "\"국가 신인도 수호와 재정 건전성 확보가 최우선\"",
             loyalty = 80,
             stance = "재정 건전화 및 개혁",
@@ -39,7 +42,7 @@ object CommandConsolePresenter {
         "FOREIGN" to MinisterProfileState(
             ministryKey = "FOREIGN",
             ministryTitle = "외교통상부",
-            ministerName = "이정빈",
+            ministerName = ACTING_MINISTER,
             quote = "\"한미동맹 공조 및 대북 포용 정책 병행\"",
             loyalty = 78,
             stance = "실용 외교",
@@ -48,7 +51,7 @@ object CommandConsolePresenter {
         "INTEL" to MinisterProfileState(
             ministryKey = "INTEL",
             ministryTitle = "국가정보원",
-            ministerName = "임동원",
+            ministerName = ACTING_MINISTER,
             quote = "\"한반도 평화 프로세스 막후 정보 역량 집중\"",
             loyalty = 90,
             stance = "대북 대화 촉진",
@@ -57,7 +60,7 @@ object CommandConsolePresenter {
         "SCIENCE_TECH" to MinisterProfileState(
             ministryKey = "SCIENCE_TECH",
             ministryTitle = "과학기술부",
-            ministerName = "서정욱",
+            ministerName = ACTING_MINISTER,
             quote = "\"초고속 인터넷과 첨단 IT가 21세기 국력의 원천\"",
             loyalty = 82,
             stance = "기술 드라이브",

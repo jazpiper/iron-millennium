@@ -23,6 +23,7 @@ import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.model.TurnSnapshot
 import com.ironmillennium.core.engine.model.WarTarget
 import com.ironmillennium.core.engine.nation.NationStateFactory
+import com.ironmillennium.core.engine.policy.DefaultPolicy
 import com.ironmillennium.core.engine.rules.DefconCalculator
 import com.ironmillennium.core.engine.tech.ResearchManager
 import com.ironmillennium.core.engine.world.PlayerOrders
@@ -53,7 +54,8 @@ data class SessionExtras(
     val gameSeed: Long,
     val policy: PolicyControls,
     val warTarget: WarTarget?,
-    val stats: SessionStats,
+    /** Null only when a loaded save's stats were unreadable; the session then derives them from the saved turn. */
+    val stats: SessionStats?,
     val covertOps: List<ActiveCovertOpItem>,
     val crashProgramActive: Boolean,
     val commandProjectSequence: Int,
@@ -93,7 +95,9 @@ data class SessionExtras(
     /** The fictional cast (N2); null in older saves, which draw it from [gameSeed] on load. */
     val cast: Cast? = null,
     /** Structured chronicle records (N2), bounded like their store lines; empty in older saves. */
-    val chronicle: List<ChronicleRecord> = emptyList()
+    val chronicle: List<ChronicleRecord> = emptyList(),
+    /** Fields of a loaded save that were unreadable and fell back to their defaults (never written). */
+    val damagedFields: List<String> = emptyList()
 )
 
 /** The crisis shown on [turn] and the choice taken (null = still pending); restored only on that same turn. */
@@ -398,14 +402,18 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .put("importsFollowDemand", e.importsFollowDemand)
                 .apply { if (!e.budgetFollowsTarget) put("budgetFollowsTarget", false) }
                 .put("warTarget", war ?: JSONObject.NULL)
-                .put(
-                    "stats",
-                    JSONObject()
-                        .put("directivesIssued", e.stats.directivesIssued)
-                        .put("crisesResolved", e.stats.crisesResolved)
-                        .put("blackSwansEncountered", e.stats.blackSwansEncountered)
-                        .put("turnsCompleted", e.stats.turnsCompleted)
-                )
+                .apply {
+                    e.stats?.let { st ->
+                        put(
+                            "stats",
+                            JSONObject()
+                                .put("directivesIssued", st.directivesIssued)
+                                .put("crisesResolved", st.crisesResolved)
+                                .put("blackSwansEncountered", st.blackSwansEncountered)
+                                .put("turnsCompleted", st.turnsCompleted)
+                        )
+                    }
+                }
                 .put("covertOps", ops)
                 .put("crashProgramActive", e.crashProgramActive)
                 .put("commandProjectSequence", e.commandProjectSequence)
@@ -420,67 +428,50 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .toString()
         }
 
-        /** Null when absent or malformed: the caller falls back to fresh-campaign defaults. */
+        /**
+         * Null when absent, not JSON or without a readable game seed: the caller falls back to fresh-campaign defaults.
+         * Any other unreadable field falls back on its own and is named in [SessionExtras.damagedFields].
+         */
         fun decodeExtras(json: String?): SessionExtras? {
             if (json.isNullOrBlank()) return null
-            return runCatching {
-                val o = JSONObject(json)
-                val p = o.getJSONObject("policy")
-                val policy = PolicyControls(
-                    defenseShare = p.getDouble("defenseShare"),
-                    infraShare = p.getDouble("infraShare"),
-                    rdShare = p.getDouble("rdShare"),
-                    socialShare = p.getDouble("socialShare"),
-                    targetDoctrine = TacticalDoctrine.valueOf(p.getString("targetDoctrine")),
-                    oilImportTarget = p.getDouble("oilImportTarget"),
-                    steelImportTarget = p.getDouble("steelImportTarget"),
-                    recruitUnits = intMap(p.optJSONObject("recruitUnits")),
-                    disarmUnits = intMap(p.optJSONObject("disarmUnits"))
-                )
-                val war = o.optJSONObject("warTarget")?.let { w ->
-                    WarTarget(
-                        enemyCp = w.getDouble("enemyCp"),
-                        enemySupply = w.getDouble("enemySupply"),
-                        forcePeace = w.getBoolean("forcePeace"),
-                        enemyDoctrine = TacticalDoctrine.valueOf(w.getString("enemyDoctrine")),
-                        targetNationId = if (w.isNull("targetNationId")) null else w.getString("targetNationId")
-                    )
-                }
+            val o = runCatching { JSONObject(json) }.getOrNull() ?: return null
+            val gameSeed = runCatching { o.getLong("gameSeed") }.getOrNull() ?: return null
+            val damaged = mutableListOf<String>()
+            fun <T> field(name: String, default: T, decode: () -> T): T = runCatching(decode).getOrElse {
+                damaged += name
+                default
+            }
+            val stats = field<SessionStats?>("stats", null) {
                 val st = o.getJSONObject("stats")
-                val opsArr = o.getJSONArray("covertOps")
-                val ops = (0 until opsArr.length()).map { i ->
-                    val op = opsArr.getJSONObject(i)
-                    ActiveCovertOpItem(
-                        opId = op.getString("opId"),
-                        targetCountry = op.getString("targetCountry"),
-                        opNameKo = op.getString("opNameKo"),
-                        opType = op.getString("opType"),
-                        tier = op.getInt("tier"),
-                        progressPercent = op.getInt("progressPercent"),
-                        remainingMonths = op.getInt("remainingMonths"),
-                        monthlyCost = op.getDouble("monthlyCost"),
-                        successRate = op.getDouble("successRate"),
-                        detectionRisk = op.getDouble("detectionRisk"),
-                        blowbackSeverity = op.getString("blowbackSeverity"),
-                        description = op.getString("description")
-                    )
-                }
-                SessionExtras(
-                    gameSeed = o.getLong("gameSeed"),
-                    policy = policy,
-                    warTarget = war,
-                    stats = SessionStats(
-                        directivesIssued = st.getInt("directivesIssued"),
-                        crisesResolved = st.getInt("crisesResolved"),
-                        blackSwansEncountered = st.getInt("blackSwansEncountered"),
-                        turnsCompleted = st.getInt("turnsCompleted")
-                    ),
-                    covertOps = ops,
-                    crashProgramActive = o.getBoolean("crashProgramActive"),
-                    commandProjectSequence = o.optInt("commandProjectSequence", 0),
-                    researchJson = o.optJSONObject("research")?.toString(),
-                    phase = decodePhase(o, st.getInt("turnsCompleted")),
-                    officialScorecard = o.optJSONObject("officialScorecard")?.let { s ->
+                SessionStats(
+                    directivesIssued = st.getInt("directivesIssued"),
+                    crisesResolved = st.getInt("crisesResolved"),
+                    blackSwansEncountered = st.getInt("blackSwansEncountered"),
+                    turnsCompleted = st.getInt("turnsCompleted")
+                )
+            }
+            return SessionExtras(
+                gameSeed = gameSeed,
+                policy = field("policy", DefaultPolicy.BASE) { decodePolicy(o.getJSONObject("policy")) },
+                warTarget = field("warTarget", null) {
+                    o.optJSONObject("warTarget")?.let { w ->
+                        WarTarget(
+                            enemyCp = w.getDouble("enemyCp"),
+                            enemySupply = w.getDouble("enemySupply"),
+                            forcePeace = w.getBoolean("forcePeace"),
+                            enemyDoctrine = TacticalDoctrine.valueOf(w.getString("enemyDoctrine")),
+                            targetNationId = if (w.isNull("targetNationId")) null else w.getString("targetNationId")
+                        )
+                    }
+                },
+                stats = stats,
+                covertOps = field("covertOps", emptyList()) { decodeCovertOps(o.getJSONArray("covertOps")) },
+                crashProgramActive = field("crashProgramActive", false) { o.getBoolean("crashProgramActive") },
+                commandProjectSequence = o.optInt("commandProjectSequence", 0),
+                researchJson = field("research", null) { o.optJSONObject("research")?.toString() },
+                phase = field("phase", SessionPhase.CAMPAIGN) { decodePhase(o, stats?.turnsCompleted ?: 0) },
+                officialScorecard = field("officialScorecard", null) {
+                    o.optJSONObject("officialScorecard")?.let { s ->
                         val subs = s.getJSONArray("subScores")
                         ScorecardResult(
                             totalScore = s.getDouble("totalScore"),
@@ -490,55 +481,90 @@ class SaveSlotService(private val repository: GameStateRepository) {
                                 subs.getJSONArray(i).let { it.getString(0) to it.getDouble(1) }
                             }
                         )
-                    },
-                    engineHistory = TurnStateCodec.decodeHistory(o.optJSONArray("engineHistory")),
-                    turnCrisis = o.optJSONObject("turnCrisis")?.let { c ->
+                    }
+                },
+                engineHistory = field("engineHistory", emptyList()) { TurnStateCodec.decodeHistory(o.optJSONArray("engineHistory")) },
+                turnCrisis = field("turnCrisis", null) {
+                    o.optJSONObject("turnCrisis")?.let { c ->
                         TurnCrisis(
                             turn = c.getInt("turn"),
                             eventId = if (c.isNull("eventId")) null else c.getString("eventId"),
                             resolvedChoiceId = if (c.isNull("resolvedChoiceId")) null else c.getString("resolvedChoiceId")
                         )
-                    },
-                    pendingOrders = TurnStateCodec.decodeOrders(o.optJSONObject("pendingOrders")),
-                    worldFeedback = o.optJSONArray("worldFeedback")?.let { a -> (0 until a.length()).map { a.getString(it) } },
-                    unOutcomes = TurnStateCodec.decodeOutcomes(o.optJSONArray("unOutcomes")),
-                    warNotice = if (o.isNull("warNotice")) null else o.getString("warNotice"),
-                    leaderNotice = if (o.isNull("leaderNotice")) null else o.getString("leaderNotice"),
-                    difficulty = Difficulty.parse(o.optString("difficulty")) ?: Difficulty.NORMAL,
-                    importsFollowDemand = o.optBoolean("importsFollowDemand", true),
-                    budgetFollowsTarget = o.optBoolean("budgetFollowsTarget", true),
-                    eventLastResolved = intMap(o.optJSONObject("eventLastResolved")),
-                    reignRecords = o.optJSONObject("reignRecords")?.let { r ->
-                        ReignRecords(
-                            peakGdp = r.getDouble("peakGdp"),
-                            peakGdpTurn = r.getInt("peakGdpTurn"),
-                            peaceStreak = r.getInt("peaceStreak"),
-                            longestPeaceStreak = r.getInt("longestPeaceStreak"),
-                            governmentChanges = r.optJSONArray("governmentChanges")?.let { a ->
-                                (0 until a.length()).map { i ->
-                                    val c = a.getJSONObject(i)
-                                    GovernmentChange(
-                                        turn = c.getInt("turn"),
-                                        from = requireNotNull(Government.parse(c.getString("from"))),
-                                        to = requireNotNull(Government.parse(c.getString("to"))),
-                                        cause = requireNotNull(GovernmentChangeCause.parse(c.getString("cause"))),
-                                        leader = c.getString("leader")
-                                    )
-                                }
-                            }.orEmpty(),
-                            lowStabilityStreak = r.optInt("lowStabilityStreak", 0)
-                        )
-                    },
-                    directiveUses = o.optJSONArray("directiveUses")?.let { a ->
+                    }
+                },
+                pendingOrders = field("pendingOrders", PlayerOrders()) { TurnStateCodec.decodeOrders(o.optJSONObject("pendingOrders")) },
+                worldFeedback = field("worldFeedback", null) { o.optJSONArray("worldFeedback")?.let { a -> (0 until a.length()).map { a.getString(it) } } },
+                unOutcomes = field("unOutcomes", emptyList()) { TurnStateCodec.decodeOutcomes(o.optJSONArray("unOutcomes")) },
+                warNotice = field("warNotice", null) { if (o.isNull("warNotice")) null else o.getString("warNotice") },
+                leaderNotice = field("leaderNotice", null) { if (o.isNull("leaderNotice")) null else o.getString("leaderNotice") },
+                difficulty = Difficulty.parse(o.optString("difficulty")) ?: Difficulty.NORMAL,
+                importsFollowDemand = o.optBoolean("importsFollowDemand", true),
+                budgetFollowsTarget = o.optBoolean("budgetFollowsTarget", true),
+                eventLastResolved = field("eventLastResolved", emptyMap()) { intMap(o.optJSONObject("eventLastResolved")) },
+                reignRecords = field("reignRecords", null) { o.optJSONObject("reignRecords")?.let(::decodeReignRecords) },
+                directiveUses = field("directiveUses", emptyList()) {
+                    o.optJSONArray("directiveUses")?.let { a ->
                         (0 until a.length()).map { i -> a.getJSONObject(i).let { DirectiveUse(it.getInt("turn"), it.getString("category")) } }
-                    }.orEmpty(),
-                    regimeCrisisPending = o.optBoolean("regimeCrisisPending", false),
-                    narrative = NarrativeStoreCodec.decode(o.optJSONObject("narrative")),
-                    cast = CastCodec.decodeCast(o.optJSONObject("cast")),
-                    chronicle = CastCodec.decodeChronicle(o.optJSONArray("chronicle"))
-                )
-            }.getOrNull()
+                    }.orEmpty()
+                },
+                regimeCrisisPending = o.optBoolean("regimeCrisisPending", false),
+                narrative = field("narrative", NarrativeStore.EMPTY) { NarrativeStoreCodec.decode(o.optJSONObject("narrative")) },
+                cast = field("cast", null) { CastCodec.decodeCast(o.optJSONObject("cast")) },
+                chronicle = field("chronicle", emptyList()) { CastCodec.decodeChronicle(o.optJSONArray("chronicle")) },
+                damagedFields = damaged
+            )
         }
+
+        private fun decodePolicy(p: JSONObject): PolicyControls = PolicyControls(
+            defenseShare = p.getDouble("defenseShare"),
+            infraShare = p.getDouble("infraShare"),
+            rdShare = p.getDouble("rdShare"),
+            socialShare = p.getDouble("socialShare"),
+            targetDoctrine = TacticalDoctrine.valueOf(p.getString("targetDoctrine")),
+            oilImportTarget = p.getDouble("oilImportTarget"),
+            steelImportTarget = p.getDouble("steelImportTarget"),
+            recruitUnits = intMap(p.optJSONObject("recruitUnits")),
+            disarmUnits = intMap(p.optJSONObject("disarmUnits"))
+        )
+
+        private fun decodeCovertOps(ops: JSONArray): List<ActiveCovertOpItem> = (0 until ops.length()).map { i ->
+            val op = ops.getJSONObject(i)
+            ActiveCovertOpItem(
+                opId = op.getString("opId"),
+                targetCountry = op.getString("targetCountry"),
+                opNameKo = op.getString("opNameKo"),
+                opType = op.getString("opType"),
+                tier = op.getInt("tier"),
+                progressPercent = op.getInt("progressPercent"),
+                remainingMonths = op.getInt("remainingMonths"),
+                monthlyCost = op.getDouble("monthlyCost"),
+                successRate = op.getDouble("successRate"),
+                detectionRisk = op.getDouble("detectionRisk"),
+                blowbackSeverity = op.getString("blowbackSeverity"),
+                description = op.getString("description")
+            )
+        }
+
+        private fun decodeReignRecords(r: JSONObject): ReignRecords = ReignRecords(
+            peakGdp = r.getDouble("peakGdp"),
+            peakGdpTurn = r.getInt("peakGdpTurn"),
+            peaceStreak = r.getInt("peaceStreak"),
+            longestPeaceStreak = r.getInt("longestPeaceStreak"),
+            governmentChanges = r.optJSONArray("governmentChanges")?.let { a ->
+                (0 until a.length()).map { i ->
+                    val c = a.getJSONObject(i)
+                    GovernmentChange(
+                        turn = c.getInt("turn"),
+                        from = requireNotNull(Government.parse(c.getString("from"))),
+                        to = requireNotNull(Government.parse(c.getString("to"))),
+                        cause = requireNotNull(GovernmentChangeCause.parse(c.getString("cause"))),
+                        leader = c.getString("leader")
+                    )
+                }
+            }.orEmpty(),
+            lowStabilityStreak = r.optInt("lowStabilityStreak", 0)
+        )
 
         /** Pre-phase saves (extras v2) only stored `gameOver`: a finished 120th turn is CAMPAIGN_COMPLETE, earlier is ENDED. */
         private fun decodePhase(o: JSONObject, turnsCompleted: Int): SessionPhase = when {

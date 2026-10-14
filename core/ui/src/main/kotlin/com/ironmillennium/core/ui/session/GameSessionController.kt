@@ -360,6 +360,7 @@ class GameSessionController(
             resolvedChoiceId = null
         }
         crisisTurn = turn
+        castCoordinator.alignOpposition(challengerLeaning())
         briefings.syncEra(_sessionState.value, worldState)
         briefings.syncCastNames(CAST_NAME_POOL, castCoordinator.castNameForms() + worldState.leaders.values.flatMap(CastDynamics::nameForms))
         val persona = briefings.adaptPersona(engine, defcon, event, crashProgramActive, governmentIdeology)
@@ -401,6 +402,15 @@ class GameSessionController(
     /** The cabinet with the cast's ministers in it. */
     private fun ministers(): Map<String, MinisterProfileState> = castCoordinator.ministers(identity.ministers)
 
+    /** The leaning an opposition election win would govern with (P3); null when no player election lies ahead. */
+    private fun challengerLeaning(): Leaning? {
+        if (government != Government.DEMOCRACY) return null
+        val nation = turnEngine.playerNation
+        val term = worldState.leaderTerms[nation] ?: return null
+        val rule = LeaderSuccession.RULES[nation] ?: return null
+        return Leaning.of(LeaderSuccession.challengerIdeology(rule, term, gameSeed))
+    }
+
     /** The cast and recent chronicle lines for the CLI `cast` view (stored text, else templates). */
     fun castRoster(): CastRosterState =
         castCoordinator.roster(_sessionState.value.playerNationName) { kind, key -> briefings.stored(kind, key)?.text }
@@ -426,7 +436,7 @@ class GameSessionController(
         if (resolved != null && choice != null) {
             castCoordinator.record(
                 completedTurn, ChronicleType.CRISIS, "${resolved.title} 위기에서 '${choice.label}' 결정",
-                "${resolved.title.take(8)}·${choice.label.take(4)}", category = resolved.category,
+                "${CastCoordinator.clip(resolved.title, 8)}·${CastCoordinator.clip(choice.label, 4)}", category = resolved.category,
                 importance = if (resolved.isBlackSwan) ChronicleType.CRISIS.importance + 1 else ChronicleType.CRISIS.importance
             )
         }
@@ -434,8 +444,7 @@ class GameSessionController(
         if (warBefore == null && war != null) castCoordinator.record(completedTurn, ChronicleType.WAR_START, "${enemyName(war)}과(와)의 전쟁 발발", "${enemyName(war)} 개전")
         if (warBefore != null && war == null) castCoordinator.record(completedTurn, ChronicleType.WAR_END, "${enemyName(warBefore)}과(와)의 전쟁 종결", "${enemyName(warBefore)} 휴전")
         succession?.let { s ->
-            val body = PlayerSuccessionNotice.chronicle(s)
-            castCoordinator.record(completedTurn, ChronicleType.ELECTION, body, body.take(10), roles = setOf(CastRole.OPPOSITION))
+            castCoordinator.record(completedTurn, ChronicleType.ELECTION, PlayerSuccessionNotice.chronicle(s), PlayerSuccessionNotice.memo(s), roles = setOf(CastRole.OPPOSITION))
             if (s.next.name != s.previous.name) {
                 val leaning = Leaning.of(s.next.ideology)
                 if (s.kind == PlayerSuccessionKind.OPPOSITION_WIN && s.next.name == castCoordinator.oppositionLeaderName) {
@@ -688,34 +697,40 @@ class GameSessionController(
         val warBefore = activeWarTarget
 
         val rollback = saves.capture(snapshot())
-        val result = try {
-            stepSimulation()
+        val castBefore = castCoordinator.checkpoint()
+        val successionBefore = lastPlayerSuccession
+        var snapshot: TurnSnapshot
+        val collapsed: Boolean
+        // The cast step stays inside the rollback too: a retry must not record a step's chronicle facts twice.
+        try {
+            val result = stepSimulation()
+            snapshot = result.snapshot
+            updateWarTarget(result)
+            lastPlayerSuccession = result.playerSuccession
+            leaderNotice = result.playerSuccession?.let { PlayerSuccessionNotice.result(it, turnEngine.playerNation) }
+            if (wasRegimeCollapsed) {
+                engine.state.stability = 0.0
+                snapshot = snapshot.copy(stability = 0.0)
+            }
+            val extended = _sessionState.value.phase == SessionPhase.EXTENDED
+            // The under-20 streak starts after the extended grace, so the campaign's T120 trough is not judged; <= 0 still is.
+            val streakJudged = extended && completedTurn > CAMPAIGN_TURNS + CrisisDirector.EXTENDED_GRACE_TURNS
+            val lowStreak = if (streakJudged && snapshot.stability < RegimeTransition.LOW_STABILITY) reignRecords.lowStabilityStreak + 1 else 0
+            reignRecords = reignRecords.after(snapshot).copy(lowStabilityStreak = lowStreak)
+
+            // 3. Phase change (campaign complete at T120, regime collapse in any phase), decided before the commit
+            collapsed = wasRegimeCollapsed || engine.state.stability <= 0.0 || snapshot.stability <= 0.0 ||
+                lowStreak >= RegimeTransition.LOW_STABILITY_TURNS
+            // POLITICS_PLAN §3.3: the first two extended collapses raise the regime-transition crisis; the third ends the reign.
+            if (collapsed && extended && reignRecords.regimeCrises < RegimeTransition.MAX_CRISES) regimeCrisisPending = true
+            advanceCast(completedTurn, resolvedCrisis, warBefore, result.playerSuccession, opinionBefore)
         } catch (e: Throwable) {
-            rollback?.let { capture -> runCatching { rollBackTo(capture) }.exceptionOrNull()?.let(e::addSuppressed) }
+            lastPlayerSuccession = successionBefore
+            rollback?.let { capture -> runCatching { rollBackTo(capture, castBefore) }.exceptionOrNull()?.let(e::addSuppressed) }
             throw e
         }
-        var snapshot = result.snapshot
-        updateWarTarget(result)
-        lastPlayerSuccession = result.playerSuccession
-        leaderNotice = result.playerSuccession?.let { PlayerSuccessionNotice.result(it, turnEngine.playerNation) }
-        if (wasRegimeCollapsed) {
-            engine.state.stability = 0.0
-            snapshot = snapshot.copy(stability = 0.0)
-        }
-        val extended = _sessionState.value.phase == SessionPhase.EXTENDED
-        // The under-20 streak starts after the extended grace, so the campaign's T120 trough is not judged; <= 0 still is.
-        val streakJudged = extended && completedTurn > CAMPAIGN_TURNS + CrisisDirector.EXTENDED_GRACE_TURNS
-        val lowStreak = if (streakJudged && snapshot.stability < RegimeTransition.LOW_STABILITY) reignRecords.lowStabilityStreak + 1 else 0
-        reignRecords = reignRecords.after(snapshot).copy(lowStabilityStreak = lowStreak)
-
-        // 3. Phase change (campaign complete at T120, regime collapse in any phase), decided before the commit
         val turnsCompleted = completedTurn
-        val collapsed = wasRegimeCollapsed || engine.state.stability <= 0.0 || snapshot.stability <= 0.0 ||
-            lowStreak >= RegimeTransition.LOW_STABILITY_TURNS
-        // POLITICS_PLAN §3.3: the first two extended collapses raise the regime-transition crisis; the third ends the reign.
-        if (collapsed && extended && reignRecords.regimeCrises < RegimeTransition.MAX_CRISES) regimeCrisisPending = true
         val session = _sessionState.value.let { it.copy(playerLeaderName = seatPlayerLeader() ?: it.playerLeaderName) }
-        advanceCast(completedTurn, resolvedCrisis, warBefore, result.playerSuccession, opinionBefore)
         val phase = when {
             collapsed && !regimeCrisisPending -> SessionPhase.ENDED
             session.phase == SessionPhase.CAMPAIGN && completedTurn >= CAMPAIGN_TURNS -> SessionPhase.CAMPAIGN_COMPLETE
@@ -1031,12 +1046,16 @@ class GameSessionController(
         }
 
         val extras = loaded.extras
+        extras?.damagedFields?.takeIf { it.isNotEmpty() }?.let { fields ->
+            val notice = "슬롯 $slotId 의 세션 데이터 일부(${fields.joinToString(", ")})를 읽지 못해 기본값으로 불러왔습니다."
+            lastLoadNotice = listOfNotNull(lastLoadNotice, notice).joinToString(" ")
+        }
         resetTransientTurnState()
         briefings.restore(extras?.narrative ?: NarrativeStore.EMPTY)
         warNotice = extras?.warNotice
         leaderNotice = extras?.leaderNotice
         restoreSimulation(loaded, restored, world, current = null)
-        castCoordinator.restore(extras?.cast, extras?.chronicle.orEmpty(), turnEngine.playerNation, gameSeed)
+        castCoordinator.restore(extras?.cast, extras?.chronicle.orEmpty(), turnEngine.playerNation, gameSeed, worldState.leaders.values.toSet())
         identity = NationIdentity.of(iso, meta.playerNationName, NationIdentity.loadDefinition(iso))
         newCampaignPending = false
         lastCommitSucceeded = null
@@ -1114,10 +1133,13 @@ class GameSessionController(
         lastWorldPhase = loaded.lastWorldPhase
     }
 
-    /** Undoes a failed [advanceTurn] from the turn-start capture, keeping the still-open crisis. */
-    private fun rollBackTo(capture: LoadedSession) {
+    /** Undoes a failed [advanceTurn] from the turn-start capture and cast checkpoint, keeping the still-open crisis. */
+    private fun rollBackTo(capture: LoadedSession, cast: CastCoordinator.Checkpoint) {
         val restored = saves.restoreEngine(capture) ?: return
         restoreSimulation(capture, restored, capture.worldState ?: worldState, crisis.currentEvent)
+        castCoordinator.rollBack(cast)
+        warNotice = capture.extras?.warNotice
+        leaderNotice = capture.extras?.leaderNotice
         publishSessionFlags()
         publishAll()
     }

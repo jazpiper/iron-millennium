@@ -42,10 +42,29 @@ class CastCoordinator {
         records = emptyList()
     }
 
-    /** A save without a cast (before N2) gets the cast its seed draws at session start; earlier changes are not replayed. */
-    fun restore(saved: Cast?, savedRecords: List<ChronicleRecord>, nation: NationId, gameSeed: Long) {
-        cast = saved ?: CastDynamics.draw(nation, gameSeed)
+    /**
+     * A save without a cast (before N2) gets the cast its seed draws at session start; earlier changes are not replayed.
+     * A cast saved before the science slot gets its science minister ([reserved]: names in office).
+     */
+    fun restore(saved: Cast?, savedRecords: List<ChronicleRecord>, nation: NationId, gameSeed: Long, reserved: Set<String> = emptySet()) {
+        cast = (saved ?: CastDynamics.draw(nation, gameSeed))?.let { CastDynamics.withScience(it, gameSeed, reserved) }
         records = savedRecords.takeLast(NarrativePolicy.CHRONICLE_MAX_ENTRIES)
+    }
+
+    /** The cast and records as of now, for [rollBack] when a turn fails after changing them. */
+    data class Checkpoint(val cast: Cast?, val records: List<ChronicleRecord>)
+
+    fun checkpoint(): Checkpoint = Checkpoint(cast, records)
+
+    fun rollBack(to: Checkpoint) {
+        cast = to.cast
+        records = to.records
+    }
+
+    /** Gives the opposition leader the leaning they would govern with; null (no election ahead) keeps the drawn one. */
+    fun alignOpposition(leaning: Leaning?) {
+        val current = cast ?: return
+        if (leaning != null && current.member(CastRole.OPPOSITION)?.leaning != leaning) cast = CastDynamics.alignOpposition(current, leaning)
     }
 
     val oppositionLeaderName: String? get() = cast?.member(CastRole.OPPOSITION)?.name
@@ -102,11 +121,12 @@ class CastCoordinator {
         records.filter { it.turn == turn - 1 && (it.type == ChronicleType.CAST || it.type == ChronicleType.CABINET) }
             .map { "- ${it.body}${it.effect}" }
 
-    /** The cabinet with the cast's four ministers in their ministries (names, loyalty, stance from the cast). */
+    /** The cabinet with the cast's four ministers in their ministries (names, loyalty, stance from the cast) and the science minister's name. */
     fun ministers(base: Map<String, MinisterProfileState>): Map<String, MinisterProfileState> {
         val current = cast ?: return base
         val r = rules ?: return base
-        return base + current.ministers.associate { m ->
+        val science = current.science?.let { name -> base[SCIENCE_KEY]?.let { SCIENCE_KEY to it.copy(ministerName = name.substringBefore(" (").trim()) } }
+        return base + listOfNotNull(science) + current.ministers.associate { m ->
             val key = requireNotNull(m.role.ministryKey)
             val old = base[key]
             key to MinisterProfileState(
@@ -142,9 +162,12 @@ class CastCoordinator {
         return picked.map { "${shortLabel(it, r)} ${it.displayName} ${it.leaning.labelKo}" }
     }
 
-    /** Chronicle memos ranked by importance, match to the crisis category and the [CAST] roles, and recency. */
+    /**
+     * Chronicle memos ranked by importance, match to the crisis category and the [CAST] roles, and recency. Past T120,
+     * campaign crisis memos are left out: their titles can name real 2000s people (A7).
+     */
     fun promptMemory(turn: Int, category: String?, castRoles: Set<CastRole>): List<String> =
-        records.sortedWith(
+        records.filterNot { turn > TurnClock.CAMPAIGN_TURNS && it.type == ChronicleType.CRISIS && it.turn <= TurnClock.CAMPAIGN_TURNS }.sortedWith(
             compareByDescending<ChronicleRecord> { rec ->
                 rec.importance * 3.0 +
                     (if (category != null && rec.category == category) 3.0 else 0.0) +
@@ -184,8 +207,11 @@ class CastCoordinator {
     fun backgroundKeys(): Set<String> =
         cast?.let { c -> (c.members + c.former.map { it.member }).map(::backgroundKey).toSet() }.orEmpty()
 
-    /** Name forms model text may use from the pool: current cast members (the ruling leaders are added by the caller). */
-    fun castNameForms(): Set<String> = cast?.members.orEmpty().flatMap { CastDynamics.nameForms(it.name) }.toSet()
+    /**
+     * Name forms model text may use from the pool: everyone this session's cast has named, departed members included, since
+     * records and [MEMORY] still mention them (the ruling leaders are added by the caller); never-drawn names stay off.
+     */
+    fun castNameForms(): Set<String> = cast?.everNamed.orEmpty().flatMap(CastDynamics::nameForms).toSet()
 
     /** The CLI roster: [stored] gives the stored background / chronicle line by (kind, key), else the template shows. */
     fun roster(nationName: String, stored: (NarrativeKind, String) -> String?): CastRosterState {
@@ -232,6 +258,18 @@ class CastCoordinator {
     companion object {
         private const val MEMORY_LINES = 4
         private const val ROSTER_LINES = 5
+        private const val SCIENCE_KEY = "SCIENCE_TECH"
+
+        /** [text] cut to whole words within [max] chars (a first word longer than [max] is cut), so memos never end mid-word. */
+        fun clip(text: String, max: Int): String {
+            val words = text.trim().split(Regex("\\s+"))
+            var out = words.first().take(max)
+            for (w in words.drop(1)) {
+                if (out.length + 1 + w.length > max) break
+                out += " $w"
+            }
+            return out
+        }
 
         fun backgroundKey(m: CastMember): String = "m${m.id}"
 
