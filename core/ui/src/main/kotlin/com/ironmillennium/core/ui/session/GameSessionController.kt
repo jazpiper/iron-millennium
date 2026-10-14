@@ -297,8 +297,10 @@ class GameSessionController(
     fun continueCampaign(): Boolean {
         if (_sessionState.value.phase != SessionPhase.CAMPAIGN_COMPLETE) return false
         // Successors (the player's included) take office before the T121 briefing, so no 2009 leader passes the deny-list.
+        val leaderBefore = worldState.leaders[turnEngine.playerNation].orEmpty()
         turnEngine.worldState = WorldAiEngine.installSuccessors(worldState, turnEngine.playerNation, gameSeed)
         desk.reseatSenders(worldState.leaders)
+        aftermath.reseatLeader(leaderBefore, worldState.leaders[turnEngine.playerNation].orEmpty())
         // The handover is a government change: its record and new cabinet belong to the completed campaign (shown at T121).
         worldState.leaderTerms[turnEngine.playerNation]?.let { term ->
             val leader = term.name.substringBefore(" (")

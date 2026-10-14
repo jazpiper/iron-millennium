@@ -10,6 +10,7 @@ import com.ironmillennium.core.database.model.EventTrigger
 import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
+import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.ui.model.ChronicleType
 import com.ironmillennium.core.ui.model.SessionPhase
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -137,6 +138,24 @@ class AftermathSessionTest {
         c.advanceTo(41)
         assertTrue(c.pendingAftermath.isEmpty())
         assertTrue(c.crisisId != FOLLOWUP)
+    }
+
+    @Test
+    fun theT121HandoverKeepsASameGovernmentRecordEligible() {
+        // Decided at T120 (2009-12), due at T129; continuing seats a fictional successor for the same government.
+        val c = controller(repo(choice("a", rule(delay = 9, condition = AftermathCondition(AftermathConditionType.SAME_GOVERNMENT))), year = 2009, month = 12))
+        c.startSession("KOR", gameSeed = 7L)
+        c.advanceTo(120)
+        assertTrue(c.selectCrisisChoice("a"))
+        val decidedUnder = c.pendingAftermath.single().leader
+        c.advanceTurn()
+        assertTrue(c.continueCampaign())
+        val successor = requireNotNull(c.worldState.leaders[NationId.KOR])
+        assertTrue(successor != decidedUnder)
+        assertEquals(successor, c.pendingAftermath.single().leader)
+        c.advanceTo(129)
+        assertEquals(FOLLOWUP, c.crisisId)
+        assertTrue(requireNotNull(c.crisisState.value).description.startsWith("9개월 전 "))
     }
 
     @Test

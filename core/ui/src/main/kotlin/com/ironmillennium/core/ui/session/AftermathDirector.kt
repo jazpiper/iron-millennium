@@ -86,6 +86,11 @@ class AftermathDirector {
         state = state.copy(nextSeq = seq, pending = state.pending + added)
     }
 
+    /** The T121 handover is no change of government in game terms: records decided under [from] now track [to]. */
+    fun reseatLeader(from: String, to: String) {
+        state = state.copy(pending = state.pending.map { if (it.leader == from) it.copy(leader = to) else it })
+    }
+
     /**
      * Rolls the records due by [turn] (probability, then condition): passing ones become ready, failing ones are dropped,
      * as are due ones whose follow-up is [AftermathContext.recent]. When [slotFree], the oldest ready one whose condition
