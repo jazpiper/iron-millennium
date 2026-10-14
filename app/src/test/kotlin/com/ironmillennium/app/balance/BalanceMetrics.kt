@@ -480,7 +480,7 @@ object BalanceMetrics {
      * re-pin stability (CMD track, NARRATIVE_PLAN §6).
      */
     fun evaluateSpammer(spam: List<RunResult>, auto: List<RunResult>, label: String = "Spammer"): List<MetricResult> =
-        spammerMetrics(spam, auto).map { it.copy(name = it.name.replaceFirst("Spammer", label)) }
+        spammerMetrics(spam, auto).map { it.copy(name = it.name.replace("Spammer", label).replace("spammer", label.lowercase())) }
 
     private fun spammerMetrics(spam: List<RunResult>, auto: List<RunResult>): List<MetricResult> {
         val out = ArrayList<MetricResult>()
