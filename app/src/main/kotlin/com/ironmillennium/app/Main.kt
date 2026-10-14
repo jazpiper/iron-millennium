@@ -207,6 +207,11 @@ fun executeCommand(
         CliCommand.Cast -> println(castScreen(controller))
         CliCommand.Press -> println(renderer.renderPress(controller.press()))
         CliCommand.Letters -> println(renderer.renderLetters(controller.letters()))
+        is CliCommand.Diplomacy -> {
+            val fb = controller.sendDiplomaticMessage(command.target, command.text)
+            if (fb.delivered) println("[*] 외교부: '${fb.action}'(으)로 해석 (${if (fb.byModel) "모델" else "키워드"})")
+            println(if (fb.delivered) "[+] ${fb.report}" else "[-] ${fb.report}")
+        }
         CliCommand.ReportCount -> println("[*] 접수된 AI 콘텐츠 신고: ${controller.gameStateRepository.aiContentReports.count()}건")
         is CliCommand.ReportExport -> handleReportsExport(controller, command.path)
         is CliCommand.Usage -> println(command.message)
@@ -568,6 +573,7 @@ fun printHelp() {
         cast, 인물        - Show the cast (ministers, opposition, reporter, rival) and recent chronicle lines
         press, 신문       - This month's press: outlets' headlines and editorials, engine poll numbers
         letters, 서한     - This month's summit letters from foreign leaders
+        diplo <ISO> <글>  - Send a message to a major nation's leader, 1 per month (외교); answer next month
         s, sign           - Sign & approve monthly briefing
         opt <A|B|C|D>     - Select crisis resolution choice (1-4 also work in the crisis view)
         c <directive>     - Issue natural language presidential directive

@@ -2,6 +2,7 @@ package com.ironmillennium.core.ui.session
 
 import com.ironmillennium.core.engine.GameData
 import com.ironmillennium.core.engine.model.Leaning
+import com.ironmillennium.core.engine.world.diplomacy.DiplomaticMessage
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -42,7 +43,10 @@ data class LetterKindData(val title: String, val tone: String, val bodies: List<
 
 data class LetterAction(val kind: LetterKind, val label: String)
 
-data class LetterData(val maxLetters: Int, val kinds: Map<LetterKind, LetterKindData>, val actions: Map<String, LetterAction>)
+/** Leaders' answers to the player's messages (N5): bodies by action and outcome (true = accepted), outside [LetterData.maxLetters]. */
+data class ReplyData(val title: String, val tones: Map<Boolean, String>, val outcomes: Map<Boolean, String>, val bodies: Map<DiplomaticMessage, Map<Boolean, List<String>>>)
+
+data class LetterData(val maxLetters: Int, val kinds: Map<LetterKind, LetterKindData>, val actions: Map<String, LetterAction>, val replies: ReplyData)
 
 /**
  * `data/narrative/{press,advisors,letters}.json` (N4). Each file loads on its own: a missing or malformed one turns only
@@ -120,7 +124,17 @@ data class NarrativeDeskData(
             val actions = o.getJSONObject("actions").let { a ->
                 a.keySet().associateWith { key -> a.getJSONObject(key).let { LetterAction(LetterKind.valueOf(it.getString("kind")), it.getString("label")) } }
             }
-            return LetterData(o.getInt("maxLetters").coerceAtLeast(1), kinds, actions)
+            return LetterData(o.getInt("maxLetters").coerceAtLeast(1), kinds, actions, parseReplies(o.getJSONObject("replies")))
+        }
+
+        private fun parseReplies(o: JSONObject): ReplyData {
+            fun outcomes(m: JSONObject): Map<Boolean, String> = mapOf(true to m.getString("ACCEPT"), false to m.getString("REJECT"))
+            val bodies = o.getJSONObject("bodies").let { b ->
+                DiplomaticMessage.entries.associateWith { action ->
+                    b.getJSONObject(action.name).let { mapOf(true to strings(it.getJSONArray("ACCEPT")), false to strings(it.getJSONArray("REJECT"))) }
+                }
+            }
+            return ReplyData(o.getString("title"), outcomes(o.getJSONObject("tones")), outcomes(o.getJSONObject("outcomes")), bodies)
         }
 
         private fun stances(o: JSONObject): Map<Stance, List<String>> = Stance.entries.associateWith { strings(o.getJSONArray(it.name)) }

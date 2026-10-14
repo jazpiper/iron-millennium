@@ -38,3 +38,16 @@ data class LetterState(
 
 /** [unavailable]: why there are no letters (data file missing or unreadable); null when the letters are on. */
 data class LettersState(val dateFormatted: String, val letters: List<LetterState>, val unavailable: String? = null)
+
+/**
+ * The answer to a `diplo` message (NARRATIVE_PLAN §3.7), engine values only. [delivered] false: refused before any model
+ * call or cost, [report] says why. [byModel]: the action came from the model rather than the keyword fallback.
+ */
+data class DiplomacyFeedbackState(
+    val delivered: Boolean,
+    val report: String,
+    val target: String? = null,
+    val action: String? = null,
+    val byModel: Boolean = false,
+    val accepted: Boolean = false
+)

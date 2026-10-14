@@ -13,6 +13,8 @@ import com.ironmillennium.core.engine.model.TurnSnapshot
 import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.engine.world.TurnEngineResult
 import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
+import com.ironmillennium.core.engine.world.diplomacy.DiplomaticMessage
+import com.ironmillennium.core.engine.world.diplomacy.PlayerDiplomacyRules
 import com.ironmillennium.core.engine.world.math.DeterministicRng
 import com.ironmillennium.core.engine.world.state.WorldState
 import com.ironmillennium.core.ui.model.AdvisorLineState
@@ -34,8 +36,11 @@ data class DeskDecision(val title: String, val choice: String, val leaning: Lean
 /** The month's lead: [subject] goes into template headlines, [news] into the editorial prompt. */
 data class PressTopic(val kind: TopicKind, val subject: String, val news: String, val choice: String? = null, val leaning: Leaning? = null)
 
-/** A world-AI action on the player delivered as [sender]'s letter; [action] keys `letters.json` actions. */
-data class LetterFact(val nation: NationId, val sender: String, val action: String)
+/**
+ * A world-AI action on the player delivered as [sender]'s letter; [action] keys `letters.json` actions. With [accepted] set
+ * it is the answer to the player's message instead (N5): [action] names the [DiplomaticMessage].
+ */
+data class LetterFact(val nation: NationId, val sender: String, val action: String, val accepted: Boolean? = null)
 
 /** What a completed turn leaves for [turn]'s press and letters (persisted as `session_extras_json.desk`). Null [topic]: economy. */
 data class DeskFacts(val turn: Int, val topic: PressTopic?, val governmentLeaning: Leaning, val letters: List<LetterFact>)
@@ -220,7 +225,8 @@ class NarrativeDesk(private val briefings: AiBriefingCoordinator) {
         worldBefore: WorldState,
         worldAfter: WorldState,
         player: NationId,
-        warEnded: NationId?
+        warEnded: NationId?,
+        reply: LetterFact? = null
     ) {
         val turnRecords = records.filter { it.turn == completedTurn }
         fun record(vararg types: ChronicleType) = turnRecords.filter { it.type in types }.maxByOrNull { it.importance }
@@ -232,7 +238,9 @@ class NarrativeDesk(private val briefings: AiBriefingCoordinator) {
                 ?: decision?.let { PressTopic(TopicKind.DECISION, CastCoordinator.clip(it.title, 20), "${it.title}에서 '${it.choice}' 결정", it.choice, it.leaning) }
                 ?: record(ChronicleType.CAST, ChronicleType.CABINET)?.let { PressTopic(TopicKind.CAST, it.memo, it.body) }
         }
-        facts = DeskFacts(completedTurn + 1, topic, governmentLeaning, letterFacts(result, worldBefore, worldAfter, player, warEnded))
+        // The answer to the player's message always arrives, outside the world-AI letter cap.
+        val letters = letterFacts(result, worldBefore, worldAfter, player, warEnded) + listOfNotNull(reply?.takeIf { data.letters != null })
+        facts = DeskFacts(completedTurn + 1, topic, governmentLeaning, letters)
     }
 
     private fun letterFacts(result: TurnEngineResult, before: WorldState, after: WorldState, player: NationId, warEnded: NationId?): List<LetterFact> {
@@ -261,7 +269,8 @@ class NarrativeDesk(private val briefings: AiBriefingCoordinator) {
     fun notice(turn: Int): String? {
         val letterData = data.letters ?: return null
         val shown = facts?.takeIf { it.turn == turn }?.letters.orEmpty().mapNotNull { f ->
-            letterData.actions[f.action]?.let { "${senderLabel(f)}(${letterData.kinds.getValue(it.kind).title})" }
+            if (f.accepted != null) "${senderLabel(f)}(${letterData.replies.title})"
+            else letterData.actions[f.action]?.let { "${senderLabel(f)}(${letterData.kinds.getValue(it.kind).title})" }
         }
         return if (shown.isEmpty()) null else "- 정상 서한 도착: ${shown.joinToString(", ")}. 서한함에서 열람하십시오."
     }
@@ -398,6 +407,7 @@ class NarrativeDesk(private val briefings: AiBriefingCoordinator) {
     private fun letterPlan(letterData: LetterData, turn: Int, gameSeed: Long, facts: List<LetterFact>, playerName: String, extended: Boolean): List<Letter> {
         val lowEnd = briefings.lowEndNarration
         return facts.mapNotNull { f ->
+            if (f.accepted != null) return@mapNotNull replyLetter(letterData.replies, f, f.accepted, turn, gameSeed, playerName, extended, lowEnd)
             val action = letterData.actions[f.action] ?: return@mapNotNull null
             val kind = letterData.kinds.getValue(action.kind)
             val rng = rng(gameSeed, STREAM_LETTER, turn, f.nation.ordinal.toLong())
@@ -416,11 +426,40 @@ class NarrativeDesk(private val briefings: AiBriefingCoordinator) {
         }
     }
 
+    /** The answer to the player's message: the engine's outcome in the template and in the model prompt (fictional senders only). */
+    private fun replyLetter(
+        replies: ReplyData,
+        f: LetterFact,
+        accepted: Boolean,
+        turn: Int,
+        gameSeed: Long,
+        playerName: String,
+        extended: Boolean,
+        lowEnd: Boolean
+    ): Letter? {
+        val message = DiplomaticMessage.parse(f.action) ?: return null
+        val bodies = replies.bodies.getValue(message).getValue(accepted)
+        val rng = rng(gameSeed, STREAM_REPLY, turn, f.nation.ordinal.toLong())
+        val label = "${PlayerDiplomacyRules.CURRENT?.rule(message)?.label ?: message.name} ${replies.outcomes.getValue(accepted)}"
+        val template = bodies[rng.nextInt(bodies.size)].replace("{nation}", f.nation.displayName).replace("{player}", playerName).replace("{action}", label)
+        val real = !extended || LeaderProfileCatalog.PROFILES.any { it.name == f.sender }
+        val prompt = if (real) NO_PROMPT
+        else NarrativePrompts.letter("${f.nation.displayName} 지도자 ${display(f.sender)}", "$playerName 정부", label, replies.tones.getValue(accepted))
+        return Letter(
+            senderLabel(f), replies.title, label,
+            NarrationItem(
+                NarrativeKind.LETTER, turn, "t$turn.r.${f.nation.name}", prompt, template,
+                NarrativePrompts.LETTER_MAX_TOKENS, NarrativePrompts.LETTER_MAX_CHARS, templateOnly = real || lowEnd
+            )
+        )
+    }
+
     companion object {
         private const val DESK_STREAM_KEY = 0x4445534BL
         private const val STREAM_ADVISOR = 1L
         private const val STREAM_PRESS = 2L
         private const val STREAM_LETTER = 3L
+        private const val STREAM_REPLY = 4L
         private val NO_PROMPT = PromptParts("", "")
 
         private fun rng(gameSeed: Long, stream: Long, turn: Int, vararg extra: Long): DeterministicRng =
@@ -476,7 +515,9 @@ class NarrativeDesk(private val briefings: AiBriefingCoordinator) {
                         .apply { t.choice?.let { put("choice", it) } }.apply { t.leaning?.let { put("leaning", it.name) } })
                 }
             }
-            .put("letters", JSONArray(f.letters.map { JSONObject().put("nation", it.nation.name).put("sender", it.sender).put("action", it.action) }))
+            .put("letters", JSONArray(f.letters.map { l ->
+                JSONObject().put("nation", l.nation.name).put("sender", l.sender).put("action", l.action).apply { l.accepted?.let { put("accepted", it) } }
+            }))
 
         /** Throws on a malformed object (the caller's per-field fallback names it); unreadable letters are skipped. */
         fun decode(o: JSONObject): DeskFacts {
@@ -490,7 +531,10 @@ class NarrativeDesk(private val briefings: AiBriefingCoordinator) {
                 (0 until a.length()).mapNotNull { i ->
                     val l = a.optJSONObject(i) ?: return@mapNotNull null
                     val nation = NationId.fromString(l.optString("nation")) ?: return@mapNotNull null
-                    LetterFact(nation, l.optString("sender").takeIf(String::isNotBlank) ?: return@mapNotNull null, l.optString("action"))
+                    LetterFact(
+                        nation, l.optString("sender").takeIf(String::isNotBlank) ?: return@mapNotNull null, l.optString("action"),
+                        if (l.has("accepted")) l.getBoolean("accepted") else null
+                    )
                 }
             }.orEmpty()
             return DeskFacts(o.getInt("turn"), topic, Leaning.valueOf(o.getString("government")), letters)

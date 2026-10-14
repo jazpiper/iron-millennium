@@ -13,7 +13,9 @@ enum class ChronicleType(val importance: Int) {
     CABINET(1),
     CAST(2),
     /** A follow-up crisis of an earlier decision fired (N3). */
-    AFTERMATH(2);
+    AFTERMATH(2),
+    /** The player's message to a foreign leader and its answer (N5). */
+    DIPLOMACY(1);
 
     companion object {
         fun parse(code: String?): ChronicleType? = entries.firstOrNull { it.name == code }

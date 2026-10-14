@@ -26,6 +26,7 @@ import com.ironmillennium.core.engine.nation.NationStateFactory
 import com.ironmillennium.core.engine.policy.DefaultPolicy
 import com.ironmillennium.core.engine.rules.DefconCalculator
 import com.ironmillennium.core.engine.tech.ResearchManager
+import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.engine.world.PlayerOrders
 import com.ironmillennium.core.engine.world.WorldPhaseResult
 import com.ironmillennium.core.engine.world.institution.VoteOutcome
@@ -48,6 +49,11 @@ data class SessionStats(
     val blackSwansEncountered: Int = 0,
     val turnsCompleted: Int = 0
 )
+
+/** [DiplomacyDirector]'s persisted state: the message window (category = target nation) and the answer due next turn. */
+data class DiplomacyLog(val uses: List<DirectiveUse> = emptyList(), val pendingReply: LetterFact? = null) {
+    val isEmpty: Boolean get() = uses.isEmpty() && pendingReply == null
+}
 
 /** Session state outside the simulation tables, stored as save_games.session_extras_json. */
 data class SessionExtras(
@@ -102,6 +108,8 @@ data class SessionExtras(
     val desk: DeskFacts? = null,
     /** The facts the saved month's press and letters were built from (a finished save shows that month again). */
     val deskShown: DeskFacts? = null,
+    /** Free diplomacy (N5): messages inside the window and this turn's pending answer; empty in older saves. */
+    val diplomacy: DiplomacyLog = DiplomacyLog(),
     /** Fields of a loaded save that were unreadable and fell back to their defaults (never written). */
     val damagedFields: List<String> = emptyList()
 )
@@ -445,7 +453,28 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .apply { if (!e.aftermath.isEmpty) put("aftermath", AftermathCodec.encode(e.aftermath)) }
                 .apply { e.desk?.let { put("desk", NarrativeDesk.encode(it)) } }
                 .apply { e.deskShown?.let { put("deskShown", NarrativeDesk.encode(it)) } }
+                .apply { if (!e.diplomacy.isEmpty) put("diplomacy", encodeDiplomacy(e.diplomacy)) }
                 .toString()
+        }
+
+        private fun encodeDiplomacy(d: DiplomacyLog): JSONObject = JSONObject()
+            .put("uses", JSONArray(d.uses.map { JSONObject().put("turn", it.turn).put("category", it.category) }))
+            .apply {
+                d.pendingReply?.let { r ->
+                    put("reply", JSONObject().put("nation", r.nation.name).put("sender", r.sender).put("action", r.action).put("accepted", r.accepted == true))
+                }
+            }
+
+        /** Absent → empty; a reply naming an unknown nation is dropped. */
+        private fun decodeDiplomacy(o: JSONObject?): DiplomacyLog {
+            if (o == null) return DiplomacyLog()
+            val uses = o.optJSONArray("uses")?.let { a ->
+                (0 until a.length()).map { i -> a.getJSONObject(i).let { DirectiveUse(it.getInt("turn"), it.getString("category")) } }
+            }.orEmpty()
+            val reply = o.optJSONObject("reply")?.let { r ->
+                NationId.fromString(r.getString("nation"))?.let { LetterFact(it, r.getString("sender"), r.getString("action"), r.getBoolean("accepted")) }
+            }
+            return DiplomacyLog(uses, reply)
         }
 
         /**
@@ -537,6 +566,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 aftermath = field("aftermath", AftermathState()) { AftermathCodec.decode(o.optJSONObject("aftermath")) },
                 desk = field("desk", null) { o.optJSONObject("desk")?.let(NarrativeDesk::decode) },
                 deskShown = field("deskShown", null) { o.optJSONObject("deskShown")?.let(NarrativeDesk::decode) },
+                diplomacy = field("diplomacy", DiplomacyLog()) { decodeDiplomacy(o.optJSONObject("diplomacy")) },
                 damagedFields = damaged
             )
         }

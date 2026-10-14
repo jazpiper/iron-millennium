@@ -40,6 +40,9 @@ sealed class CliCommand {
     /** The month's press and the summit-letter box (NARRATIVE_PLAN N4). */
     data object Press : CliCommand()
     data object Letters : CliCommand()
+
+    /** A free-text message to a major nation's leader (NARRATIVE_PLAN N5); [target] is an ISO code or Korean name. */
+    data class Diplomacy(val target: String, val text: String) : CliCommand()
     data class ReportExport(val path: String) : CliCommand()
 
     /** Recognised command with missing/invalid arguments; [message] is the usage line to print. */
@@ -64,6 +67,8 @@ object CliCommandParser {
     const val REPORT_USAGE =
         "[-] Usage: report <offensive|hateful|sexual|violent|misinformation|real_person|other> [메모] " +
             "(한글: 불쾌|혐오|선정|폭력|허위|실존인물|기타)"
+
+    const val DIPLO_USAGE = "[-] Usage: diplo <USA|CHN|RUS|JPN|DEU|GBR|FRA|IND|BRA|KOR> <서한 내용> (외교)"
 
     fun reportReason(token: String): AiReportReason? = REPORT_REASONS[token.trim().lowercase()]
 
@@ -121,6 +126,9 @@ object CliCommandParser {
             "cast", "인물" -> CliCommand.Cast
             "press", "신문" -> CliCommand.Press
             "letters", "서한" -> CliCommand.Letters
+            "diplo", "외교" -> arg.split("\\s+".toRegex(), limit = 2).let { t ->
+                if (t.size < 2 || t[1].isBlank()) CliCommand.Usage(DIPLO_USAGE) else CliCommand.Diplomacy(t[0], t[1].trim())
+            }
             "report" -> parseReport(arg)
             "reports" -> parseReports(arg)
             else -> CliCommand.Unknown(cmd)

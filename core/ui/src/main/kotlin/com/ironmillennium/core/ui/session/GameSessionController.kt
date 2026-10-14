@@ -160,6 +160,7 @@ class GameSessionController(
     private val castCoordinator = CastCoordinator()
     private val desk = NarrativeDesk(briefings)
     private val aftermath = AftermathDirector()
+    private val diplomacy = DiplomacyDirector(aiGameMaster)
 
     val activeProjects: List<NationalProjectState> get() = projects.activeProjects
     val completedProjectIds: Set<String> get() = projects.completedProjectIds
@@ -261,6 +262,7 @@ class GameSessionController(
         aftermath.restore(AftermathState())
         covert.clear()
         directives.limiter.restore(emptyList())
+        diplomacy.restore(emptyList(), null)
         resetTransientTurnState()
         newCampaignPending = true
         lastCommitSucceeded = null
@@ -541,7 +543,8 @@ class GameSessionController(
             worldBefore = worldBefore,
             worldAfter = worldState,
             player = turnEngine.playerNation,
-            warEnded = warBefore?.takeIf { activeWarTarget == null }?.targetNationId?.let(NationId::fromString)
+            warEnded = warBefore?.takeIf { activeWarTarget == null }?.targetNationId?.let(NationId::fromString),
+            reply = diplomacy.takeReply()
         )
     }
 
@@ -725,6 +728,26 @@ class GameSessionController(
         )
         publishAll(lastFeedback = feedback)
         return feedback
+    }
+
+    /**
+     * Sends [text] to the leader of major nation [target] (NARRATIVE_PLAN §3.7): one closed action, judged and applied by the
+     * engine now, answered by letter next month and recorded in the chronicle. Blocks like [submitPlayerCommand].
+     */
+    fun sendDiplomaticMessage(target: String, text: String): DiplomacyFeedbackState {
+        if (!_sessionState.value.phase.acceptsTurns) return DiplomacyFeedbackState(false, "진행 중인 국정이 없어 서한을 보낼 수 없습니다.")
+        val outcome = diplomacy.send(target, text, turnEngine, gameSeed)
+        outcome.exchange?.let { x ->
+            val result = if (x.verdict.accepted) "수용" else "거부"
+            val rival = castCoordinator.cast?.member(CastRole.RIVAL)?.nation == x.target
+            castCoordinator.record(
+                engine.state.turn, ChronicleType.DIPLOMACY, "${x.target.displayName}에 ${x.label} 서한, 상대 $result", "${x.target.displayName} ${x.label} $result",
+                category = "외교", roles = if (rival) setOf(CastRole.FOREIGN, CastRole.RIVAL) else setOf(CastRole.FOREIGN)
+            )
+            audio.stamp()
+            publishAll()
+        }
+        return outcome.feedback
     }
 
     /** Selects active ministry tab in the Command Console (View 4). */
@@ -1229,6 +1252,7 @@ class GameSessionController(
         research.restore(extras?.crashProgramActive ?: false)
         covert.restore(extras?.covertOps.orEmpty())
         directives.limiter.restore(extras?.directiveUses.orEmpty())
+        diplomacy.restore(extras?.diplomacy?.uses.orEmpty(), extras?.diplomacy?.pendingReply)
         pendingOrders = extras?.pendingOrders ?: PlayerOrders()
         lastWorldPhase = loaded.lastWorldPhase
     }
@@ -1306,7 +1330,8 @@ class GameSessionController(
                 chronicle = castCoordinator.records,
                 desk = desk.facts,
                 deskShown = desk.shown,
-                aftermath = aftermath.state
+                aftermath = aftermath.state,
+                diplomacy = DiplomacyLog(diplomacy.limiter.uses, diplomacy.pendingReply)
             ),
             cabinet = if (identity.persistCabinet) ministers().values else null
         )
