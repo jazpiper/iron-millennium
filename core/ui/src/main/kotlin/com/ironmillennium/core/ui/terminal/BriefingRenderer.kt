@@ -33,8 +33,11 @@ internal class BriefingRenderer(private val palette: AnsiPalette) {
         sb.appendLine(boxLine(""))
 
         sb.appendLine(boxLine("  $RADAR_GREEN$BOLD[2] 지난달 통치 명령 사후 감사 (Declassified Audit)$RESET"))
-        wrapText(state.previousTurnAudit, 60).forEach { line ->
-            sb.appendLine(boxLine("  - $line"))
+        // One marker per notice: session notices already start with "- ", and wrapped continuations are indented.
+        state.previousTurnAudit.lines().filter { it.isNotBlank() }.forEach { notice ->
+            wrapText(notice.removePrefix("- "), 60).forEachIndexed { i, line ->
+                sb.appendLine(boxLine(if (i == 0) "  - $line" else "    $line"))
+            }
         }
 
         if (state.betrayalHazardWarning != null) {

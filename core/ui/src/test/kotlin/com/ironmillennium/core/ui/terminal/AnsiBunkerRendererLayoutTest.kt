@@ -252,6 +252,17 @@ class AnsiBunkerRendererLayoutTest {
     }
 
     @Test
+    fun auditNoticesKeepOneMarkerAndIndentTheirContinuations() {
+        val audit = "전월 감사 요약.\n- 정상 서한 도착: 미국 지도자 가상인물(답신). 서한함에서 열람하십시오. 긴 줄이 이어지면 다음 줄로 넘어갑니다.\n- 직전 위기 결단: 대화 조치 채택."
+        val output = stripAnsi(AnsiBunkerRenderer(enableAnsiColor = false).renderBriefing(
+            BriefingReportState(folderCode = "NSC", dateFormatted = "2000.02", turnNumber = 2, worldNews = "정세.", previousTurnAudit = audit)
+        ))
+        assertAllLinesAre69Columns("briefing-notices", output)
+        assertTrue(!output.contains("- - "), output)
+        assertTrue(output.contains("|  - 정상 서한 도착") && output.contains("|  - 직전 위기 결단") && output.contains("|    "), output)
+    }
+
+    @Test
     fun resultScreenShowsTheLatestChapterAndHistoryPagesThroughAll() {
         val chapters = listOf(
             EraChapterState(1, "제1장 · 포화의 시대", "2000.01~2009.12", listOf(EraParagraphState("첫 문단.", true), EraParagraphState(null, false))),
