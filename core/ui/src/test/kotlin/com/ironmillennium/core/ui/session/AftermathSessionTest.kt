@@ -202,6 +202,38 @@ class AftermathSessionTest {
         assertEquals(FOLLOWUP, c.crisisId)
     }
 
+    @Test
+    fun sameSeedGivesTheSameAftermathAcrossRunsAndAcrossSaveAndLoad() {
+        val turns = 150
+        val split = 60
+        fun trace(c: GameSessionController, until: Int, into: MutableList<Any?>) {
+            while (c.engine.state.turn <= until && !c.sessionState.value.isGameOver) {
+                into.add(Triple(c.engine.state.turn, c.crisisId, c.pendingAftermath))
+                c.autoTurn()
+            }
+        }
+        fun run(seed: Long): List<Any?> = mutableListOf<Any?>().also { out ->
+            val c = controller()
+            c.startSession("KOR", gameSeed = seed)
+            trace(c, turns, out)
+        }
+        val a = run(21L)
+        assertEquals(a, run(21L))
+        val fired = a.count { (it as Triple<*, *, *>).second.toString().startsWith("event_after_") }
+        assertTrue(fired > 0, "the run fires follow-ups")
+
+        val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
+        val first = controller(repo = repo)
+        first.startSession("KOR", gameSeed = 21L)
+        val resumed = mutableListOf<Any?>()
+        trace(first, split - 1, resumed)
+        assertTrue(first.saveSession(2, "split"))
+        val second = controller(repo = repo)
+        assertTrue(second.loadSession(2))
+        trace(second, turns, resumed)
+        assertEquals(a, resumed)
+    }
+
     private companion object {
         const val SOURCE = "event_src"
         const val FOLLOWUP = "event_after_test"

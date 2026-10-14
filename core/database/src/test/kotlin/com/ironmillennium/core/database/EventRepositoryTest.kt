@@ -22,14 +22,14 @@ class EventRepositoryTest {
     fun testCanonicalEventsAreUniqueAndWellFormed() {
         assertTrue(eventsDir.exists(), "Events directory must exist: ${eventsDir.absolutePath}")
 
-        val events = EventJsonLoader.loadAllFromDirectory(eventsDir)
+        val loaded = EventJsonLoader.loadAllFromDirectory(eventsDir)
+        val events = loaded.filterNot { it.isFollowup }
         assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, events.size, "Must load exactly 213 canonical events")
 
-        val uniqueIds = events.map { it.id }.toSet()
-        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, uniqueIds.size, "All 213 event IDs must be strictly unique")
+        assertEquals(loaded.size, loaded.map { it.id }.toSet().size, "All event IDs, follow-ups included, must be strictly unique")
         assertEquals(180, events.count { it.recurrence?.extendedOnly != true }, "The campaign keeps exactly 180 events")
 
-        for (event in events) {
+        for (event in loaded) {
             assertFalse(event.id.isBlank())
             assertFalse(event.title.isBlank())
             assertFalse(event.description.isBlank())
@@ -45,7 +45,7 @@ class EventRepositoryTest {
     @Test
     @DisplayName("Verify event distribution: 60 historical, 60 nation unique, 60 conditional generic, 33 extended-only")
     fun testEventDistribution() {
-        val (procedural, events) = EventJsonLoader.loadAllFromDirectory(eventsDir).partition { it.recurrence?.extendedOnly == true }
+        val (procedural, events) = EventJsonLoader.loadAllFromDirectory(eventsDir).filterNot { it.isFollowup }.partition { it.recurrence?.extendedOnly == true }
         assertEquals(33, procedural.size, "Expected exactly 33 extended-only procedural templates")
         assertTrue(procedural.all { it.trigger.year == null && it.trigger.targetCountry == null && it.trigger.requiredFlags.isNotEmpty() })
 
@@ -88,7 +88,8 @@ class EventRepositoryTest {
     fun testEventRepositoryQueries() {
         val repo = EventRepository()
         val count = repo.loadFromDirectory(eventsDir)
-        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, count)
+        assertEquals(count, repo.getEventCount())
+        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, repo.getAllEvents().count { !it.isFollowup })
 
         // 1. Query for Turn 1 (2000-01) for KOR
         val turn1Events = repo.getEventsForTurn(year = 2000, month = 1, nationId = "KOR")
@@ -124,12 +125,12 @@ class EventRepositoryTest {
     @DisplayName("GameStateRepository seeds all 213 events into SQLite and executes DB queries")
     fun testSeedAndQueryHistoricalEventsInDb() {
         val events = EventJsonLoader.loadAllFromDirectory(eventsDir)
-        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, events.size)
+        assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, events.count { !it.isFollowup })
 
         GameStateRepository().use { repo ->
             repo.seedHistoricalEvents(events)
 
-            assertEquals(EventJsonLoader.CANONICAL_EVENT_COUNT, repo.getEventCountInDb(), "All 213 events must be persisted in SQLite table")
+            assertEquals(events.size, repo.getEventCountInDb(), "All 213 events and the follow-ups must be persisted in SQLite table")
 
             val events200001 = repo.queryHistoricalEventsFromDb(year = 2000, month = 1)
             assertTrue(events200001.isNotEmpty())
@@ -165,6 +166,13 @@ class EventRepositoryTest {
 
             val korUniqueFromDb = repo.queryNationUniqueEventsFromDb("KOR")
             assertEquals(6, korUniqueFromDb.size, "Must retrieve exactly 6 KOR-unique events from DB")
+
+            // N3: aftermath rules ride along in the choices, follow-ups keep their marker.
+            val iraq = events.single { it.id == "event_2003_03_iraq_war_invasion" }
+            val fromDb = repo.queryHistoricalEventsFromDb(year = 2003, month = 3).single { it.id == iraq.id }
+            assertEquals(iraq.choices.map { it.aftermath }, fromDb.choices.map { it.aftermath })
+            assertTrue(iraq.choices.any { it.aftermath.isNotEmpty() })
+            assertTrue(repo.queryConditionalGenericEventsFromDb().none { it.isFollowup })
         }
     }
 }
