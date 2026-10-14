@@ -12,8 +12,11 @@ enum class NarrativeKind {
     /** A cast member's one-line background (N2), written once when the member joins. */
     CAST;
 
-    /** SPECULATIVE-lane priority: higher starts first, so the briefing outranks every other kind. */
-    val schedulerPriority: Int get() = entries.size - ordinal
+    /**
+     * SPECULATIVE-lane priority, higher starts first: the advisor debate (read this turn) before next turn's briefing
+     * speculation, then declaration order. The budget still admits in declaration order.
+     */
+    val schedulerPriority: Int get() = if (this == ADVISOR) entries.size + 1 else entries.size - ordinal
 }
 
 enum class NarrativeSource { AI, TEMPLATE }

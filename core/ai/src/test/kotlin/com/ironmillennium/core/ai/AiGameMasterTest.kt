@@ -8,10 +8,12 @@ import com.ironmillennium.core.ai.engine.LlmEvent
 import com.ironmillennium.core.ai.engine.LlmRequest
 import com.ironmillennium.core.ai.engine.MockLlmEngine
 import com.ironmillennium.core.ai.engine.PromptParts
+import com.ironmillennium.core.ai.engine.SamplingParams
 import com.ironmillennium.core.ai.engine.SamplingProfiles
 import com.ironmillennium.core.ai.model.AiPersona
 import com.ironmillennium.core.ai.model.CommandDisposition
 import com.ironmillennium.core.ai.model.CommandInterpretationResult
+import com.ironmillennium.core.ai.narrative.NarrativeGenerator
 import com.ironmillennium.core.ai.narrative.NarrativeKind
 import com.ironmillennium.core.ai.narrative.ThermalLevel
 import com.ironmillennium.core.ai.persona.PersonaMetrics
@@ -101,6 +103,30 @@ class AiGameMasterTest {
 
         gm.preGenQueue.invalidate()
         assertEquals(MissReason.STALE, (gm.briefing(8, candidate) as Briefing.Fallback).reason)
+        gm.shutdown()
+    }
+
+    @Test
+    @DisplayName("An advisor line (shown this turn) starts before next turn's briefing speculation queued ahead of it")
+    fun testAdvisorDebateOutranksQueuedBriefingSpeculation() = runTest {
+        val fake = GatedFakeLlmEngine()
+        val gm = AiGameMaster(fake, backgroundScope)
+        val sampling = SamplingParams(maxTokens = 70)
+        gm.narrative.request(NarrativeGenerator.Key(4, NarrativeKind.CHRONICLE, "c"), PromptParts("S", "chronicle"), sampling)
+        runCurrent()
+        val blocker = fake.lastRequest()
+        gm.speculate(5, listOf(Candidate("a", PromptParts("S", "briefing"))))
+        runCurrent()
+        gm.narrative.request(NarrativeGenerator.Key(4, NarrativeKind.ADVISOR, "t4.m1"), PromptParts("S", "advisor"), sampling)
+        runCurrent()
+        assertEquals(listOf(blocker.id), fake.requests.map { it.id }, "the lane is busy: both wait")
+
+        fake.complete(blocker.id, "글")
+        runCurrent()
+        assertEquals("advisor", fake.lastRequest().prompt.dynamicSuffix)
+        fake.complete(fake.lastRequest().id, "글")
+        runCurrent()
+        assertEquals("briefing", fake.lastRequest().prompt.dynamicSuffix)
         gm.shutdown()
     }
 
