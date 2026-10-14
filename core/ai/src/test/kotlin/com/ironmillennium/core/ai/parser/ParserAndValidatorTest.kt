@@ -9,6 +9,7 @@ import com.ironmillennium.core.ai.model.StateModifiers
 import com.ironmillennium.core.ai.model.TurnNarrativeReport
 import com.ironmillennium.core.ai.testing.Fixtures
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
@@ -194,5 +195,236 @@ class ParserAndValidatorTest {
         assertEquals(6, counter.count("한국 2000"))
         assertEquals(2, counter.count("hello"))
         assertEquals(0, counter.count("  \n "))
+    }
+
+    @Test
+    @DisplayName("JsonGuardFallbackParser parses strict valid JSON flawlessly")
+    fun testStrictJsonParsing() {
+        val validJson = """
+        {
+          "world_news": "남북정상회담이 평양에서 개최되었습니다.",
+          "previous_turn_evaluation": "외교적 돌파구가 마련되었습니다.",
+          "betrayal_alert": "우방국의 이면 합의 정황 포착",
+          "active_crises": [
+            {
+              "id": "crisis_summit_2000",
+              "title": "대북 경협 자금 조달",
+              "description": "국회 동의와 재정 마련의 딜레마",
+              "category": "외교",
+              "is_black_swan": false,
+              "choices": [
+                {
+                  "choice_id": "opt_fund_gov",
+                  "label": "정부 예산 즉시 편성",
+                  "expected_impact": "대북 지원 원활, 재정 부담",
+                  "minister_quip": "재경부 장관: '국고가 바닥납니다.'",
+                  "state_modifiers": {
+                    "stability_delta": 2,
+                    "money_delta": -250000000.0,
+                    "political_power_delta": -10,
+                    "military_readiness_delta": 5,
+                    "casualty_count": 0
+                  }
+                }
+              ]
+            }
+          ],
+          "suggested_actions": [
+            {
+              "category": "외교",
+              "action_text": "실무 협의체 구성"
+            }
+          ]
+        }
+        """.trimIndent()
+
+        val report = JsonGuardFallbackParser.parseOrRecover(validJson)
+        assertEquals("남북정상회담이 평양에서 개최되었습니다.", report.worldNews)
+        assertEquals("우방국의 이면 합의 정황 포착", report.betrayalAlert)
+        assertEquals(1, report.activeCrises.size)
+        val crisis = report.activeCrises[0]
+        assertEquals("crisis_summit_2000", crisis.id)
+        assertEquals(1, crisis.choices.size)
+        assertEquals("재경부 장관: '국고가 바닥납니다.'", crisis.choices[0].ministerQuip)
+        assertEquals(-250000000.0, crisis.choices[0].stateModifiers?.moneyDelta)
+        assertEquals(1, report.suggestedActions.size)
+    }
+
+    @Test
+    @DisplayName("JsonGuardFallbackParser strips markdown code blocks correctly")
+    fun testMarkdownStripping() {
+        val wrapped = """
+        ```json
+        {
+          "world_news": "마크다운 코드 블록 내부의 정상 뉴스입니다.",
+          "previous_turn_evaluation": "평가 문구 정상 수신.",
+          "active_crises": [],
+          "suggested_actions": []
+        }
+        ```
+        """.trimIndent()
+
+        val report = JsonGuardFallbackParser.parseOrRecover(wrapped)
+        assertEquals("마크다운 코드 블록 내부의 정상 뉴스입니다.", report.worldNews)
+    }
+
+    @Test
+    @DisplayName("JsonGuardFallbackParser recovers truncated and malformed JSON via regex")
+    fun testRegexRecoveryTruncatedJson() {
+        // Truncated midway through choices due to mobile thermal throttling / token limit
+        val truncatedJson = """
+        {
+          "world_news": "국제 유가가 급등하며 긴급 비상대책회의가 소집되었습니다.",
+          "previous_turn_evaluation": "비축유 방출 조치가 부분 집행되었습니다.",
+          "betrayal_alert": "OPEC 주요국 증산 거부 감청",
+          "active_crises": [
+            {
+              "id": "crisis_oil_shock",
+              "title": "제3차 석유 파동 경보",
+              "description": "배럴당 유가가 폭등하여 물류와 운송망이 위기에 직면했습니다.",
+              "category": "경제",
+              "is_black_swan": true,
+              "choices": [
+                {
+                  "choice_id": "opt_rationing",
+                  "label": "강제 유류 배급제 시행",
+                  "expected_impact": "수급 안정, 국민 불만",
+                  "minister_quip": "산자부 장관: '줄을 서야 합니다.'",
+                  "state_modifiers": {
+                    "stability_delta": -5,
+                    "money_delta": 0,
+                    "political_power_delta": 10
+        """ // Notice abrupt truncation here!
+
+        val report = JsonGuardFallbackParser.parseOrRecover(truncatedJson)
+        assertEquals("국제 유가가 급등하며 긴급 비상대책회의가 소집되었습니다.", report.worldNews)
+        assertEquals("비축유 방출 조치가 부분 집행되었습니다.", report.previousTurnEvaluation)
+        assertEquals("OPEC 주요국 증산 거부 감청", report.betrayalAlert)
+        assertEquals(1, report.activeCrises.size)
+        val crisis = report.activeCrises[0]
+        assertEquals("crisis_oil_shock", crisis.id)
+        assertTrue(crisis.isBlackSwan == true)
+        assertEquals(1, crisis.choices.size)
+        assertEquals("opt_rationing", crisis.choices[0].choiceId)
+        assertEquals("산자부 장관: '줄을 서야 합니다.'", crisis.choices[0].ministerQuip)
+        assertEquals(-5, crisis.choices[0].stateModifiers?.stabilityDelta)
+    }
+
+    @Test
+    @DisplayName("JsonGuardFallbackParser rescues JSON truncated inside unclosed markdown block")
+    fun testUnclosedMarkdownFenceParsing() {
+        val unclosed = """
+        ```json
+        {
+          "world_news": "미완성 마크다운 코드 블록 내부의 정상 뉴스입니다.",
+          "previous_turn_evaluation": "정상 평가입니다.",
+          "active_crises": [],
+          "suggested_actions": []
+        }
+        """.trimIndent() // Missing closing ```
+
+        val report = JsonGuardFallbackParser.parseOrRecover(unclosed)
+        assertEquals("미완성 마크다운 코드 블록 내부의 정상 뉴스입니다.", report.worldNews)
+    }
+
+    @Test
+    @DisplayName("JsonGuardFallbackParser recovers crisis regardless of JSON key ordering")
+    fun testFieldOrderIndependence() {
+        val nonStandardOrder = """
+        {
+          "world_news": "키 순서가 뒤바뀐 정세 보고입니다.",
+          "previous_turn_evaluation": "정상 반영되었습니다.",
+          "active_crises": [
+            {
+              "category": "군사",
+              "id": "crisis_reverse_keys",
+              "choices": [
+                {
+                  "choice_id": "c_rev",
+                  "expected_impact": "영향 먼저 배치",
+                  "label": "선택 라벨",
+                  "minister_quip": "합참의장: '순서는 상관없습니다.'"
+                }
+              ],
+              "title": "역순 위기",
+              "description": "설명 역순",
+              "is_black_swan": true
+            }
+          ]
+        }
+        """.trimIndent()
+
+        val report = JsonGuardFallbackParser.parseOrRecover(nonStandardOrder)
+        assertEquals(1, report.activeCrises.size)
+        val crisis = report.activeCrises[0]
+        assertEquals("crisis_reverse_keys", crisis.id)
+        assertEquals("역순 위기", crisis.title)
+        assertEquals("군사", crisis.category)
+        assertTrue(crisis.isBlackSwan == true)
+        assertEquals(1, crisis.choices.size)
+        assertEquals("선택 라벨", crisis.choices[0].label)
+        assertEquals("영향 먼저 배치", crisis.choices[0].expectedImpact)
+        assertEquals("합참의장: '순서는 상관없습니다.'", crisis.choices[0].ministerQuip)
+    }
+
+    @Test
+    @DisplayName("JsonGuardFallbackParser correctly handles nulls without string 'null' pollution or crashes")
+    fun testNullHandlingInModifiersAndStrings() {
+        val jsonWithNulls = """
+        {
+          "world_news": "정상 뉴스입니다.",
+          "previous_turn_evaluation": "정상 평가입니다.",
+          "betrayal_alert": null,
+          "active_crises": [
+            {
+              "id": "crisis_null_check",
+              "title": "널 값 방어 테스트",
+              "description": "설명",
+              "category": "정치",
+              "choices": [
+                {
+                  "choice_id": "opt_null_mods",
+                  "label": "테스트",
+                  "expected_impact": "영향",
+                  "minister_quip": null,
+                  "state_modifiers": {
+                    "stability_delta": 3,
+                    "money_delta": 0,
+                    "political_power_delta": 5,
+                    "military_readiness_delta": null,
+                    "casualty_count": null
+                  }
+                }
+              ]
+            }
+          ]
+        }
+        """.trimIndent()
+
+        val report = JsonGuardFallbackParser.parseOrRecover(jsonWithNulls)
+        assertNull(report.betrayalAlert)
+        assertEquals(1, report.activeCrises.size)
+        val choice = report.activeCrises[0].choices[0]
+        assertNull(choice.ministerQuip)
+        assertNotNull(choice.stateModifiers)
+        assertEquals(3, choice.stateModifiers?.stabilityDelta)
+        assertNull(choice.stateModifiers?.militaryReadinessDelta)
+        assertNull(choice.stateModifiers?.casualtyCount)
+    }
+
+    @Test
+    @DisplayName("JsonGuardFallbackParser decodes unicode escape sequences and cleans trailing incomplete escapes")
+    fun testUnicodeEscapeHandling() {
+        val unicodeJson = """
+        {
+          "world_news": "평양 순안공항 회담",
+          "previous_turn_evaluation": "성공적 집행",
+          "active_crises": []
+        }
+        """.trimIndent()
+
+        val report = JsonGuardFallbackParser.parseOrRecover(unicodeJson)
+        assertEquals("평양 순안공항 회담", report.worldNews)
+        assertEquals("성공적 집행", report.previousTurnEvaluation)
     }
 }

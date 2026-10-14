@@ -34,7 +34,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class AiGameMasterM2Test {
+class AiGameMasterTest {
 
     private fun assertDeferred(result: CommandInterpretationResult) {
         assertTrue(result.deferred, "expected deferred result, got $result")

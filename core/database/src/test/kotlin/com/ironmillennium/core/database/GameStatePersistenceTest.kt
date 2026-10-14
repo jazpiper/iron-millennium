@@ -191,7 +191,52 @@ class GameStatePersistenceTest {
         }
     }
 
+    @Test
+    fun saveGameRoundTripsEveryRecordField() {
+        GameStateRepository(url()).use { repo ->
+            val meta = save(flags = listOf("flag_imf_workout_in_progress")).copy(saveName = "대한민국 2000 시작")
+            val nations = listOf(nation().copy(nationName = "대한민국", leaderName = "김대중", defconLevel = 4, tensionIndex = 28.5, militaryReadiness = 85))
+            val cabinet = listOf(minister(id = "min_def_kor").copy(name = "조성태", role = "국방부 장관", loyalty = 85, personaSeed = "[SEED:P2_HAWK]"))
+            val tech = listOf(tech().copy(techTier = 1, researchSlotsUnlocked = 1, unlockedTechsJson = "[\"tech_mat_t1_composite_armor\"]"))
+            repo.saveGame(meta, nations, cabinet, tech)
+
+            val loaded = repo.loadSaveGame(1)!!
+            assertEquals(meta, loaded.saveGame)
+            assertEquals(nations.map { it.copy(updatedAt = 0) }, loaded.nations.map { it.copy(updatedAt = 0) })
+            assertEquals(cabinet.map { it.copy(updatedAt = 0) }, loaded.cabinet.map { it.copy(updatedAt = 0) })
+            assertEquals(tech.map { it.copy(updatedAt = 0) }, loaded.techProgress.map { it.copy(updatedAt = 0) })
+        }
+    }
+
     // ---------------------------------------------------------------- commitTurn
+
+    @Test
+    fun commitTurnAdvancesSaveAndPersistsFlagsWhileHistoriesStayOptIn() {
+        GameStateRepository().use { repo ->
+            val first = save(slot = 0, flags = listOf("initial_flag"))
+            repo.saveGame(first, listOf(nation(0)))
+            val turn1 = history(0, 1).copy(
+                activeCrisisId = "event_2000_01_y2k_aftermath", selectedChoiceId = "y2k_invest_digital_infra", eventFlags = listOf("new_turn1_flag")
+            )
+
+            val historyId = repo.commitTurn(
+                first.copy(currentMonth = 2, currentTurn = 2, eventFlags = listOf("initial_flag", "new_turn1_flag")),
+                listOf(nation(0, readiness = 86)), emptyList(), emptyList(), turn1
+            )
+            assertTrue(historyId > 0)
+
+            val updated = repo.loadSaveGame(0)!!
+            assertEquals(2, updated.saveGame.currentMonth)
+            assertEquals(2, updated.saveGame.currentTurn)
+            assertEquals(listOf("initial_flag", "new_turn1_flag"), updated.saveGame.eventFlags)
+            assertTrue(updated.histories.isEmpty(), "Histories are opt-in on load")
+
+            val histories = repo.getTurnHistories(0)
+            assertEquals("y2k_invest_digital_infra", histories.single().selectedChoiceId)
+            assertEquals(listOf("new_turn1_flag"), histories.single().eventFlags)
+            assertEquals(histories, repo.loadSaveGame(0, includeHistories = true)!!.histories)
+        }
+    }
 
     @Test
     fun commitTurnIsAtomic() {
