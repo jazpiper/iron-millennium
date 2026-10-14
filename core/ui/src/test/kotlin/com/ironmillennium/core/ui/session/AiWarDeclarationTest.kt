@@ -2,10 +2,10 @@ package com.ironmillennium.core.ui.session
 
 import com.ironmillennium.core.database.repository.EventRepository
 import com.ironmillennium.core.database.repository.GameStateRepository
+import com.ironmillennium.core.engine.rules.DefconCalculator
 import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.ui.audio.MockAudioEngineService
-import com.ironmillennium.core.ui.model.DefconCalculator
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull

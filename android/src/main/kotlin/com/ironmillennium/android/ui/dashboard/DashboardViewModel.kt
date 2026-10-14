@@ -5,10 +5,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.ironmillennium.android.data.SettingsRepository
 import com.ironmillennium.core.engine.IronMillenniumEngine
-import com.ironmillennium.core.engine.model.PolicyControls
-import com.ironmillennium.core.engine.model.SimulationState
-import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.nation.NationStateFactory
+import com.ironmillennium.core.engine.policy.DefaultPolicy
+import com.ironmillennium.core.engine.rules.DefconCalculator
 import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.engine.world.TurnEngine
 import com.ironmillennium.core.engine.world.state.WorldState
@@ -79,7 +78,7 @@ class DashboardViewModel(
 
         viewModelScope.launch {
             try {
-                val policy = createDefaultPolicy(turnEngine.playerEngine.state)
+                val policy = DefaultPolicy.forEngine(turnEngine.playerEngine)
                 val result = withContext(Dispatchers.Default) {
                     turnEngine.step(policy)
                 }
@@ -108,7 +107,7 @@ class DashboardViewModel(
         val year = 2000 + (turn - 1) / 12
         val month = (turn - 1) % 12 + 1
         val dateDisplay = "%04d.%02d".format(Locale.US, year, month)
-        val defconLevel = calculateDefcon(s)
+        val defconLevel = DefconCalculator.of(s)
 
         _uiState.value = _uiState.value.copy(
             nationId = nationIso,
@@ -144,41 +143,6 @@ class DashboardViewModel(
     }
 
     companion object {
-        fun calculateDefcon(state: SimulationState): Int {
-            if (state.isAtWar) return 1
-            val stabBand = when {
-                state.stability >= 70.0 -> 5
-                state.stability >= 50.0 -> 4
-                state.stability >= 35.0 -> 3
-                state.stability >= 20.0 -> 2
-                else -> 1
-            }
-            val threatBand = when {
-                state.regionalWar || state.rivalRelation <= -70.0 -> 2
-                state.deterrenceRatio < 0.7 -> 3
-                state.deterrenceRatio < 1.0 -> 4
-                else -> 5
-            }
-            return minOf(stabBand, threatBand)
-        }
-
-        fun createDefaultPolicy(state: SimulationState): PolicyControls {
-            val monthlyGdpB = (state.gdp / 12.0) / 1e9
-            val oilDemand = 0.12 * monthlyGdpB
-            val neededOil = maxOf(0.0, oilDemand - state.baseProduction.getOrDefault("oil", 0.0))
-            val neededSteel = maxOf(35.0, (0.08 * state.industrialTier * monthlyGdpB - state.baseProduction.getOrDefault("steel", 0.0)) * 1.1)
-
-            return PolicyControls(
-                defenseShare = 0.25,
-                infraShare = 0.20,
-                rdShare = 0.15,
-                socialShare = 0.20,
-                targetDoctrine = TacticalDoctrine.MANEUVER,
-                oilImportTarget = maxOf(150.0, neededOil),
-                steelImportTarget = maxOf(35.0, neededSteel)
-            )
-        }
-
         fun formatBillions(amount: Double): String =
             "%.1f".format(Locale.US, amount / 1e9)
     }

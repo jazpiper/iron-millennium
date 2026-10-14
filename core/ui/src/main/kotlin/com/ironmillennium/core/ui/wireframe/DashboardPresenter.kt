@@ -3,6 +3,7 @@ package com.ironmillennium.core.ui.wireframe
 import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.Leaning
 import com.ironmillennium.core.engine.model.SimulationState
+import com.ironmillennium.core.engine.rules.DefconCalculator
 import com.ironmillennium.core.engine.rules.SimulationFormulas
 import com.ironmillennium.core.ui.model.*
 import java.util.Locale

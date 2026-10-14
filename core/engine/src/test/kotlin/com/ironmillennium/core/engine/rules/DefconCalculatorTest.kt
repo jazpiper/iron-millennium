@@ -1,4 +1,4 @@
-package com.ironmillennium.core.ui.model
+package com.ironmillennium.core.engine.rules
 
 import com.ironmillennium.core.engine.model.SimulationState
 import org.junit.jupiter.api.Assertions.assertEquals

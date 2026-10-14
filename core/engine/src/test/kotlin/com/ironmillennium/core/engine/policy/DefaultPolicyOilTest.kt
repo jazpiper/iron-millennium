@@ -1,4 +1,4 @@
-package com.ironmillennium.core.ui.session
+package com.ironmillennium.core.engine.policy
 
 import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.TurnSnapshot

@@ -4,7 +4,7 @@ import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.PolicyControls
 import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.nation.NationStateFactory
-import com.ironmillennium.core.ui.session.DefaultPolicy
+import com.ironmillennium.core.engine.policy.DefaultPolicy
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.params.ParameterizedTest

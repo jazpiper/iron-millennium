@@ -19,6 +19,7 @@ import com.ironmillennium.core.engine.model.TacticalDoctrine
 import com.ironmillennium.core.engine.model.TurnSnapshot
 import com.ironmillennium.core.engine.model.WarTarget
 import com.ironmillennium.core.engine.nation.NationStateFactory
+import com.ironmillennium.core.engine.rules.DefconCalculator
 import com.ironmillennium.core.engine.tech.ResearchManager
 import com.ironmillennium.core.engine.world.PlayerOrders
 import com.ironmillennium.core.engine.world.WorldPhaseResult
@@ -26,7 +27,6 @@ import com.ironmillennium.core.engine.world.institution.VoteOutcome
 import com.ironmillennium.core.engine.world.state.WorldState
 import com.ironmillennium.core.engine.world.state.WorldStateCodec
 import com.ironmillennium.core.ui.model.ActiveCovertOpItem
-import com.ironmillennium.core.ui.model.DefconCalculator
 import com.ironmillennium.core.ui.model.GovernmentChange
 import com.ironmillennium.core.ui.model.GovernmentChangeCause
 import com.ironmillennium.core.ui.model.MinisterProfileState

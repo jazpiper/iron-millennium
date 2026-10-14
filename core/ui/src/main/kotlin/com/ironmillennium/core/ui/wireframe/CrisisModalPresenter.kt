@@ -2,9 +2,9 @@ package com.ironmillennium.core.ui.wireframe
 
 import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.engine.model.SimulationState
+import com.ironmillennium.core.engine.rules.DefconCalculator
 import com.ironmillennium.core.ui.model.CrisisChoiceState
 import com.ironmillennium.core.ui.model.CrisisModalState
-import com.ironmillennium.core.ui.model.DefconCalculator
 import com.ironmillennium.core.ui.model.ModifierDiffChipState
 import com.ironmillennium.core.ui.model.TurnClock
 import java.util.Locale

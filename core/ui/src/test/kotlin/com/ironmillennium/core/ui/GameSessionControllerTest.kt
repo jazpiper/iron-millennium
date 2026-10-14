@@ -4,10 +4,10 @@ import com.ironmillennium.core.database.model.EventChoice
 import com.ironmillennium.core.database.model.EventTrigger
 import com.ironmillennium.core.database.model.HistoricalEvent
 import com.ironmillennium.core.engine.model.Government
+import com.ironmillennium.core.engine.policy.DefaultPolicy
 import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.ui.model.WarRoomScreenView
 import com.ironmillennium.core.ui.session.CrisisDirector
-import com.ironmillennium.core.ui.session.DefaultPolicy
 import com.ironmillennium.core.ui.session.GameSessionController
 import com.ironmillennium.core.ui.session.SessionHarness
 import com.ironmillennium.core.ui.session.singleCrisisRepo
