@@ -3,6 +3,7 @@ package com.ironmillennium.core.database.loader
 import com.ironmillennium.core.database.model.AftermathRule
 import com.ironmillennium.core.database.model.EventJsonCodec
 import com.ironmillennium.core.database.model.HistoricalEvent
+import com.ironmillennium.core.engine.world.NationId
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -108,6 +109,9 @@ object EventJsonLoader {
                 byCategory[category] = byCategory[category].orEmpty() + EventJsonCodec.parseAftermath(e.getJSONArray("aftermath"))
             }
         }
+        val proceduralCategories = events.filter { it.recurrence?.extendedOnly == true }.map { it.category }.toSet()
+        byCategory.keys.firstOrNull { it !in proceduralCategories }
+            ?.let { throw IllegalArgumentException("Aftermath targets unknown procedural category '$it' (known: $proceduralCategories)") }
         val canonicalIds = events.map { it.id }.toSet()
         followups.firstOrNull { it.id in canonicalIds }?.let { throw IllegalArgumentException("Follow-up id ${it.id} is a canonical event id") }
         val attached = events.map { ev ->
@@ -119,6 +123,10 @@ object EventJsonLoader {
         val known = attached.flatMap { ev -> ev.choices.map { ev.id to it.choiceId } }.toSet()
         byChoice.keys.firstOrNull { it !in known }?.let { throw IllegalArgumentException("Aftermath targets unknown choice ${it.first}/${it.second}") }
         val all = attached + followups
+        for (ev in all) for (c in ev.choices) for (rule in c.aftermath) {
+            val nation = rule.condition?.nation ?: continue
+            requireNotNull(NationId.fromString(nation)) { "Aftermath condition on ${ev.id}/${c.choiceId} has unknown nation '$nation'" }
+        }
         val followupIds = followups.map { it.id }.toSet()
         all.flatMap { ev -> ev.choices.flatMap { it.aftermath } }.firstOrNull { it.followupId !in followupIds }
             ?.let { throw IllegalArgumentException("Aftermath references unknown follow-up ${it.followupId}") }

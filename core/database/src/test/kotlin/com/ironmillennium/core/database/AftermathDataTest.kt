@@ -111,5 +111,17 @@ class AftermathDataTest {
         assertThrows(IllegalArgumentException::class.java) { EventJsonLoader.withAftermath(base, listOf(badDelay)) }
     }
 
+    @Test
+    fun `an unknown condition nation or procedural category fails the load naming the culprit`() {
+        val base = events.filter { !it.isFollowup }.map { ev -> ev.copy(choices = ev.choices.map { it.copy(aftermath = emptyList()) }) }
+        val followup = """{"id":"f1","title":"t","description":"d","category":"경제","trigger":{"year":null,"month":null,"target_country":null},"followup":true,"choices":[{"choice_id":"c","label":"l","expected_impact":"e","state_modifiers":{}}]}"""
+        val badNation = JSONObject("""{"followups":[$followup],"choices":[{"event_id":"event_2000_01_y2k_aftermath","choice_id":"y2k_fiscal_audit","aftermath":[{"followup_id":"f1","delay_months":3,"probability":1,"condition":{"type":"relation_below","value":10,"nation":"XXX"}}]}]}""")
+        val nationError = assertThrows(IllegalArgumentException::class.java) { EventJsonLoader.withAftermath(base, listOf(badNation)) }
+        assertTrue(nationError.message.orEmpty().let { "event_2000_01_y2k_aftermath/y2k_fiscal_audit" in it && "XXX" in it }, nationError.message)
+        val badCategory = JSONObject("""{"followups":[$followup],"procedural":[{"category":"경재","aftermath":[{"followup_id":"f1","delay_months":3,"probability":1}]}]}""")
+        val categoryError = assertThrows(IllegalArgumentException::class.java) { EventJsonLoader.withAftermath(base, listOf(badCategory)) }
+        assertTrue("경재" in categoryError.message.orEmpty(), categoryError.message)
+    }
+
     private fun squash(text: String): String = text.filterNot(Char::isWhitespace).lowercase()
 }
