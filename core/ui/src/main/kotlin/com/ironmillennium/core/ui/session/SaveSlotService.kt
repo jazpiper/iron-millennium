@@ -96,6 +96,8 @@ data class SessionExtras(
     val cast: Cast? = null,
     /** Structured chronicle records (N2), bounded like their store lines; empty in older saves. */
     val chronicle: List<ChronicleRecord> = emptyList(),
+    /** Scheduled decision follow-ups and the latest firing (N3); empty in older saves. */
+    val aftermath: AftermathState = AftermathState(),
     /** The last turn's facts for the press lead and letters (N4); null in older saves (the press then leads with the economy). */
     val desk: DeskFacts? = null,
     /** The facts the saved month's press and letters were built from (a finished save shows that month again). */
@@ -440,6 +442,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 .apply { if (!e.narrative.isEmpty) put("narrative", NarrativeStoreCodec.encode(e.narrative)) }
                 .apply { e.cast?.let { put("cast", CastCodec.encodeCast(it)) } }
                 .apply { if (e.chronicle.isNotEmpty()) put("chronicle", CastCodec.encodeChronicle(e.chronicle)) }
+                .apply { if (!e.aftermath.isEmpty) put("aftermath", AftermathCodec.encode(e.aftermath)) }
                 .apply { e.desk?.let { put("desk", NarrativeDesk.encode(it)) } }
                 .apply { e.deskShown?.let { put("deskShown", NarrativeDesk.encode(it)) } }
                 .toString()
@@ -531,6 +534,7 @@ class SaveSlotService(private val repository: GameStateRepository) {
                 narrative = field("narrative", NarrativeStore.EMPTY) { NarrativeStoreCodec.decode(o.optJSONObject("narrative")) },
                 cast = field("cast", null) { CastCodec.decodeCast(o.optJSONObject("cast")) },
                 chronicle = field("chronicle", emptyList()) { CastCodec.decodeChronicle(o.optJSONArray("chronicle")) },
+                aftermath = field("aftermath", AftermathState()) { AftermathCodec.decode(o.optJSONObject("aftermath")) },
                 desk = field("desk", null) { o.optJSONObject("desk")?.let(NarrativeDesk::decode) },
                 deskShown = field("deskShown", null) { o.optJSONObject("deskShown")?.let(NarrativeDesk::decode) },
                 damagedFields = damaged

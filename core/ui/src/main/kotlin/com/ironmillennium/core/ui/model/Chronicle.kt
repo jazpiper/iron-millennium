@@ -11,7 +11,9 @@ enum class ChronicleType(val importance: Int) {
     ELECTION(2),
     REGIME(3),
     CABINET(1),
-    CAST(2);
+    CAST(2),
+    /** A follow-up crisis of an earlier decision fired (N3). */
+    AFTERMATH(2);
 
     companion object {
         fun parse(code: String?): ChronicleType? = entries.firstOrNull { it.name == code }

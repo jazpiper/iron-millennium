@@ -72,8 +72,15 @@ data class TurnRow(
     /** Model-interpreted directives that were executed this turn (spammer mode). */
     val directivesApplied: Int = 0,
     /** The player's extended term end this turn (PlayerSuccessionKind name), "" otherwise. */
-    val succession: String = ""
+    val succession: String = "",
+    /** Category of this turn's crisis ("" without one). */
+    val crisisCategory: String = "",
+    /** Aftermath records the crisis choice scheduled (N3). */
+    val aftermathScheduled: Int = 0
 ) {
+    /** This turn's crisis was a decision follow-up (N3). */
+    val followup: Boolean get() = crisisId.startsWith("event_after_")
+
     val year: Int get() = 2000 + (turn - 1) / 12
 }
 
@@ -133,7 +140,9 @@ object BalanceRunner {
         val opinionOpen = state.publicOpinion
         c.signBriefing()
         val modal = c.crisisState.value?.takeIf { !it.isResolved }
+        val pendingBefore = c.pendingAftermath.size
         val choice = if (modal == null) "" else resolveCrisis(c, modal.choices, mode)
+        val scheduled = c.pendingAftermath.size - pendingBefore
         val dStability = state.stability - stabilityOpen
         val dOpinion = state.publicOpinion - opinionOpen
         val applied = if (mode == AutoPlayerMode.SPAMMER) spamDirectives(c, t) else 0
@@ -158,7 +167,9 @@ object BalanceRunner {
             rivalRelation = s.rivalRelation, warEnemy = c.activeWarTarget?.targetNationId ?: "", regionalWar = s.regionalWar,
             npcWars = c.worldState.activeWars.joinToString(";") { w -> w.warId + (w.defenders.drop(1).takeIf { it.isNotEmpty() }?.joinToString("+", "+") ?: "") },
             directivesApplied = applied,
-            succession = c.lastPlayerSuccession?.kind?.name ?: ""
+            succession = c.lastPlayerSuccession?.kind?.name ?: "",
+            crisisCategory = modal?.category ?: "",
+            aftermathScheduled = scheduled
         )
     }
 

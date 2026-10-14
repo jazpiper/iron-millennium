@@ -1,0 +1,118 @@
+{
+  "procedural": [
+    {"category": "경제", "aftermath": [{"followup_id": "event_after_proc_economy", "delay_months": [4, 9], "probability": 0.3}]},
+    {"category": "사회", "aftermath": [{"followup_id": "event_after_proc_society", "delay_months": [4, 9], "probability": 0.3}]},
+    {"category": "정치", "aftermath": [{"followup_id": "event_after_proc_politics", "delay_months": [4, 9], "probability": 0.3, "condition": {"type": "same_government"}}]},
+    {"category": "군사", "aftermath": [{"followup_id": "event_after_proc_military", "delay_months": [4, 9], "probability": 0.3}]},
+    {"category": "첩보", "aftermath": [{"followup_id": "event_after_proc_intel", "delay_months": [4, 9], "probability": 0.3}]},
+    {"category": "외교", "aftermath": [{"followup_id": "event_after_proc_diplomacy", "delay_months": [4, 9], "probability": 0.3}]},
+    {"category": "기술", "aftermath": [{"followup_id": "event_after_proc_tech", "delay_months": [4, 9], "probability": 0.3}]}
+  ],
+  "followups": [
+    {
+      "id": "event_after_proc_economy",
+      "title": "경제 대책의 부작용 청구서",
+      "description": "몇 달 전 내놓은 경제 대책의 부작용이 시장 곳곳에서 드러나고 있습니다. 혜택에서 빠진 업계와 재정 당국이 서로 다른 처방을 요구하고 있습니다.",
+      "category": "경제",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_economy",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "proc_eco_patch_gaps", "label": "대책 보완 및 사각지대 지원", "expected_impact": "부작용을 덜지만 재정이 더 듭니다.", "state_modifiers": {"stability_delta": 0, "money_gdp_share": -0.002, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "proc_eco_fine_tune", "label": "시장 점검반 운영 및 미세 조정", "expected_impact": "큰 비용 없이 관리하지만 불만은 남습니다.", "state_modifiers": {"stability_delta": -1, "money_gdp_share": -0.0005, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "proc_eco_stay_course", "label": "기존 대책 고수 및 비판 정면 반박", "expected_impact": "일관성은 지키지만 반발이 커집니다.", "state_modifiers": {"stability_delta": -2, "money_gdp_share": 0.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 6}}
+      ]
+    },
+    {
+      "id": "event_after_proc_society",
+      "title": "봉합했던 사회 갈등의 재점화",
+      "description": "얼마 전 수습한 사회 갈등이 약속 이행이 더디다는 이유로 다시 불붙었습니다. 당사자들은 정부가 말만 했다며 거리로 나서고 있습니다.",
+      "category": "사회",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_domestic",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "proc_soc_progress_report", "label": "이행 점검 결과 공개 및 일정 재확약", "expected_impact": "신뢰를 일부 되찾지만 불만은 이어집니다.", "state_modifiers": {"stability_delta": -1, "money_gdp_share": -0.0005, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "proc_soc_hard_line", "label": "불법 집회 엄정 대응 및 원칙 고수", "expected_impact": "질서는 세우지만 갈등이 깊어집니다.", "state_modifiers": {"stability_delta": -2, "money_gdp_share": 0.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 7}},
+        {"choice_id": "proc_soc_accelerate_promise", "label": "약속 조기 이행 및 추가 지원", "expected_impact": "갈등을 풀지만 비용이 늘어납니다.", "state_modifiers": {"stability_delta": 0, "money_gdp_share": -0.0025, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_proc_politics",
+      "title": "정치적 결단의 역풍",
+      "description": "같은 정부가 몇 달 전 내린 정치적 결단을 두고 반대 진영이 책임론을 본격 제기하고 나섰습니다. 여당 내부에서도 노선 수정 요구가 나옵니다.",
+      "category": "정치",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_domestic",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "proc_pol_defend_decision", "label": "결단의 정당성 정면 변론", "expected_impact": "지지층은 결집하지만 대립이 격해집니다.", "state_modifiers": {"stability_delta": -2, "money_gdp_share": 0.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 7}},
+        {"choice_id": "proc_pol_cross_party_talks", "label": "여야 협의체 구성 및 보완 입법 약속", "expected_impact": "갈등을 누그러뜨리지만 주도권을 일부 내줍니다.", "state_modifiers": {"stability_delta": 0, "money_gdp_share": -0.0005, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "proc_pol_reshuffle_aides", "label": "실무 책임자 교체로 수습", "expected_impact": "분위기를 바꾸지만 근본 논쟁은 남습니다.", "state_modifiers": {"stability_delta": -1, "money_gdp_share": 0.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_proc_military",
+      "title": "군사 조치의 후속 부담",
+      "description": "얼마 전 단행한 군사 조치의 운영 부담이 쌓이면서 일선 부대의 피로와 예산 압박이 커지고 있습니다. 상대측도 대응 수위를 높이고 있습니다.",
+      "category": "군사",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_military",
+      "sfx_cue": "alert_klaxon",
+      "choices": [
+        {"choice_id": "proc_mil_sustain_with_funds", "label": "추가 예산 투입으로 태세 유지", "expected_impact": "대비는 지키지만 재정 부담이 늘어납니다.", "state_modifiers": {"stability_delta": 0, "money_gdp_share": -0.002, "political_power_delta": -5, "military_readiness_delta": 5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "proc_mil_scale_down", "label": "운영 규모 축소 및 순환 배치", "expected_impact": "부담을 덜지만 억지력이 약해집니다.", "state_modifiers": {"stability_delta": -1, "money_gdp_share": 0.0, "political_power_delta": 5, "military_readiness_delta": -5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "proc_mil_escalate", "label": "맞대응 수위 상향", "expected_impact": "주도권을 쥐지만 충돌 위험이 커집니다.", "state_modifiers": {"stability_delta": -2, "money_gdp_share": -0.001, "political_power_delta": 10, "military_readiness_delta": 10, "opinion_delta": -2, "opposition_delta": 6}}
+      ]
+    },
+    {
+      "id": "event_after_proc_intel",
+      "title": "정보 작전의 뒷말",
+      "description": "몇 달 전 승인한 정보 작전의 세부 내용이 일부 언론에 흘러나갔습니다. 작전의 적법성과 보안 관리 책임을 두고 논란이 커지고 있습니다.",
+      "category": "첩보",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_intel",
+      "sfx_cue": "classified_stamp",
+      "choices": [
+        {"choice_id": "proc_intel_internal_probe", "label": "내부 감찰 및 보안 체계 점검", "expected_impact": "수습에 나서지만 의혹은 남습니다.", "state_modifiers": {"stability_delta": -1, "money_gdp_share": -0.0005, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "proc_intel_deny", "label": "보도 내용 부인 및 유출자 색출", "expected_impact": "작전 기밀은 지키지만 불신이 커집니다.", "state_modifiers": {"stability_delta": -2, "money_gdp_share": 0.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 6}},
+        {"choice_id": "proc_intel_oversight_briefing", "label": "국회 정보위 보고 및 통제 강화 약속", "expected_impact": "신뢰를 회복하지만 정보 활동이 위축됩니다.", "state_modifiers": {"stability_delta": 0, "money_gdp_share": -0.0005, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_proc_diplomacy",
+      "title": "외교 결정의 후속 청구서",
+      "description": "얼마 전 내린 외교 결정에 대해 상대국들이 후속 조치를 요구하며 압박 수위를 높이고 있습니다. 국내에서는 외교 성과가 과장됐다는 비판이 나옵니다.",
+      "category": "외교",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_diplomacy",
+      "sfx_cue": "radio_chirp",
+      "choices": [
+        {"choice_id": "proc_dip_hold_position", "label": "기존 입장 고수 및 추가 요구 거절", "expected_impact": "원칙은 지키지만 관계가 냉각됩니다.", "state_modifiers": {"stability_delta": -2, "money_gdp_share": 0.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 6}},
+        {"choice_id": "proc_dip_follow_through", "label": "후속 협력 패키지 제시로 관계 관리", "expected_impact": "관계를 지키지만 비용이 듭니다.", "state_modifiers": {"stability_delta": 0, "money_gdp_share": -0.0015, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "proc_dip_working_level", "label": "실무 협의로 요구 수위 조율", "expected_impact": "시간을 벌지만 압박은 계속됩니다.", "state_modifiers": {"stability_delta": -1, "money_gdp_share": 0.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_proc_tech",
+      "title": "기술 정책의 후속 논란",
+      "description": "몇 달 전 결정한 기술 정책을 두고 업계와 연구계가 상반된 평가를 내놓고 있습니다. 예산 집행의 효과를 따지는 감사 요구도 이어집니다.",
+      "category": "기술",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_tech",
+      "sfx_cue": "radar_ping",
+      "choices": [
+        {"choice_id": "proc_tech_independent_review", "label": "외부 평가단 구성 및 사업 재설계", "expected_impact": "신뢰를 얻지만 일정이 늦어집니다.", "state_modifiers": {"stability_delta": 0, "money_gdp_share": -0.001, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "proc_tech_targeted_fix", "label": "문제 과제만 선별 조정", "expected_impact": "부담을 줄이지만 논란은 남습니다.", "state_modifiers": {"stability_delta": -1, "money_gdp_share": -0.0005, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "proc_tech_full_speed", "label": "정책 기조 유지 및 예산 확대", "expected_impact": "속도는 지키지만 낭비 비판이 커집니다.", "state_modifiers": {"stability_delta": -2, "money_gdp_share": -0.001, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 5}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,636 @@
+{
+  "choices": [
+    {"event_id": "event_2000_01_y2k_aftermath", "choice_id": "y2k_deregulate_ventures", "aftermath": [
+      {"followup_id": "event_after_y2k_venture_tax_abuse", "delay_months": [8, 14], "probability": 0.6}
+    ]},
+    {"event_id": "event_2000_03_dotcom_crash", "choice_id": "dotcom_emergency_bailout", "aftermath": [
+      {"followup_id": "event_after_dotcom_guarantee_defaults", "delay_months": [6, 12], "probability": 0.7}
+    ]},
+    {"event_id": "event_2000_03_dotcom_crash", "choice_id": "dotcom_market_restructuring", "aftermath": [
+      {"followup_id": "event_after_dotcom_layoff_rally", "delay_months": [3, 6], "probability": 0.6, "condition": {"type": "stability_below", "value": 65}}
+    ]},
+    {"event_id": "event_2000_06_inter_korean_summit", "choice_id": "sunshine_joint_declaration", "aftermath": [
+      {"followup_id": "event_after_summit_aid_diversion", "delay_months": [10, 18], "probability": 0.6}
+    ]},
+    {"event_id": "event_2000_06_inter_korean_summit", "choice_id": "hardline_security_reaffirmation", "aftermath": [
+      {"followup_id": "event_after_summit_nll_show_of_force", "delay_months": [4, 8], "probability": 0.6, "condition": {"type": "relation_below", "value": 0, "nation": "PRK"}}
+    ]},
+    {"event_id": "event_2000_08_kursk_submarine_disaster", "choice_id": "kursk_humanitarian_rescue_diplomacy", "aftermath": [
+      {"followup_id": "event_after_kursk_joint_exercise", "delay_months": [6, 12], "probability": 0.5, "condition": {"type": "relation_above", "value": -20, "nation": "RUS"}}
+    ]},
+    {"event_id": "event_2000_10_uss_cole_bombing", "choice_id": "uss_cole_intel_strike", "aftermath": [
+      {"followup_id": "event_after_cole_retaliation_alert", "delay_months": [3, 6], "probability": 0.6}
+    ]},
+    {"event_id": "event_2000_11_us_presidential_election", "choice_id": "us_election_strategic_autonomy", "aftermath": [
+      {"followup_id": "event_after_autonomy_alliance_friction", "delay_months": [6, 12], "probability": 0.6, "condition": {"type": "same_government"}}
+    ]},
+    {"event_id": "event_2001_04_hainan_island_incident", "choice_id": "hainan_strict_neutrality", "aftermath": [
+      {"followup_id": "event_after_hainan_intel_cutoff", "delay_months": [4, 9], "probability": 0.5}
+    ]},
+    {"event_id": "event_2001_06_sco_founding", "choice_id": "sco_pragmatic_engagement", "aftermath": [
+      {"followup_id": "event_after_sco_energy_deal_stall", "delay_months": [8, 14], "probability": 0.6}
+    ]},
+    {"event_id": "event_2001_09_september_11_attacks", "choice_id": "solidarity_with_us_war_on_terror", "aftermath": [
+      {"followup_id": "event_after_911_asset_bill", "delay_months": [5, 10], "probability": 0.7, "condition": {"type": "same_government"}}
+    ]},
+    {"event_id": "event_2001_09_september_11_attacks", "choice_id": "multilateral_un_framework_advocacy", "aftermath": [
+      {"followup_id": "event_after_911_alliance_isolation", "delay_months": [3, 6], "probability": 0.6}
+    ]},
+    {"event_id": "event_2001_10_war_in_afghanistan", "choice_id": "deploy_support_units_afghan", "aftermath": [
+      {"followup_id": "event_after_afghan_hostage_crisis", "delay_months": [12, 24], "probability": 0.5}
+    ]},
+    {"event_id": "event_2001_10_war_in_afghanistan", "choice_id": "deploy_special_combat_forces", "aftermath": [
+      {"followup_id": "event_after_afghan_combat_casualties", "delay_months": [4, 8], "probability": 0.7}
+    ]},
+    {"event_id": "event_2001_11_china_wto_accession", "choice_id": "china_wto_export_drive", "aftermath": [
+      {"followup_id": "event_after_wto_hollowing_out", "delay_months": [12, 20], "probability": 0.6}
+    ]},
+    {"event_id": "event_2001_11_china_wto_accession", "choice_id": "china_wto_domestic_shield", "aftermath": [
+      {"followup_id": "event_after_wto_subsidy_dispute", "delay_months": [6, 10], "probability": 0.7}
+    ]},
+    {"event_id": "event_2001_12_argentina_default", "choice_id": "argentina_fire_sale_opportunity", "aftermath": [
+      {"followup_id": "event_after_argentina_toxic_assets", "delay_months": [6, 12], "probability": 0.6}
+    ]},
+    {"event_id": "event_2002_01_euro_currency_introduction", "choice_id": "asian_monetary_unit_initiative", "aftermath": [
+      {"followup_id": "event_after_amu_initiative_stall", "delay_months": [8, 14], "probability": 0.5}
+    ]},
+    {"event_id": "event_2002_06_world_cup_and_yeonpyeong", "choice_id": "yeonpyeong_decisive_retaliation", "aftermath": [
+      {"followup_id": "event_after_yeonpyeong_escalation", "delay_months": [1, 3], "probability": 0.7}
+    ]},
+    {"event_id": "event_2002_06_world_cup_and_yeonpyeong", "choice_id": "worldcup_cool_headed_defense", "aftermath": [
+      {"followup_id": "event_after_yeonpyeong_weakness_criticism", "delay_months": [2, 5], "probability": 0.5, "condition": {"type": "stability_below", "value": 70}}
+    ]},
+    {"event_id": "event_2002_10_moscow_theater_crisis", "choice_id": "civil_liberties_and_safety_standard", "aftermath": [
+      {"followup_id": "event_after_moscow_negotiation_test", "delay_months": [8, 16], "probability": 0.5}
+    ]},
+    {"event_id": "event_2002_10_bali_bombing", "choice_id": "bali_travel_advisory_lockdown", "aftermath": [
+      {"followup_id": "event_after_bali_tourism_losses", "delay_months": [3, 6], "probability": 0.6}
+    ]},
+    {"event_id": "event_2003_01_dprk_npt_withdrawal", "choice_id": "npt_military_alert", "aftermath": [
+      {"followup_id": "event_after_npt_alert_fatigue", "delay_months": [4, 8], "probability": 0.6}
+    ]},
+    {"event_id": "event_2003_01_dprk_npt_withdrawal", "choice_id": "npt_multilateral_diplomacy", "aftermath": [
+      {"followup_id": "event_after_npt_side_deal_leak", "delay_months": [6, 12], "probability": 0.5, "condition": {"type": "same_government"}}
+    ]},
+    {"event_id": "event_2003_02_sars_outbreak", "choice_id": "sars_border_lockdown", "aftermath": [
+      {"followup_id": "event_after_sars_small_business_collapse", "delay_months": [2, 4], "probability": 0.7}
+    ]},
+    {"event_id": "event_2003_02_sars_outbreak", "choice_id": "sars_biotech_rd", "aftermath": [
+      {"followup_id": "event_after_sars_agency_audit", "delay_months": [10, 16], "probability": 0.5}
+    ]},
+    {"event_id": "event_2003_03_iraq_war_invasion", "choice_id": "iraq_join_coalition", "aftermath": [
+      {"followup_id": "event_after_iraq_troops_ambushed", "delay_months": [6, 14], "probability": 0.7}
+    ]},
+    {"event_id": "event_2003_03_iraq_war_invasion", "choice_id": "iraq_antiwar_neutrality", "aftermath": [
+      {"followup_id": "event_after_iraq_reconstruction_exclusion", "delay_months": [6, 12], "probability": 0.6, "condition": {"type": "relation_below", "value": 60, "nation": "USA"}}
+    ]},
+    {"event_id": "event_2003_08_first_six_party_talks", "choice_id": "six_party_economic_incentives", "aftermath": [
+      {"followup_id": "event_after_six_party_payment_default", "delay_months": [8, 14], "probability": 0.6}
+    ]},
+    {"event_id": "event_2004_03_madrid_train_bombing", "choice_id": "madrid_withdraw_or_reassess", "aftermath": [
+      {"followup_id": "event_after_madrid_ally_protest", "delay_months": [2, 5], "probability": 0.6}
+    ]},
+    {"event_id": "event_2004_05_eu_big_bang_enlargement", "choice_id": "eu_labor_protection_firewall", "aftermath": [
+      {"followup_id": "event_after_eu_quota_lawsuit", "delay_months": [6, 12], "probability": 0.5}
+    ]},
+    {"event_id": "event_2004_09_beslan_school_siege", "choice_id": "beslan_counter_terror_iron_fist", "aftermath": [
+      {"followup_id": "event_after_beslan_rights_report", "delay_months": [4, 8], "probability": 0.6}
+    ]},
+    {"event_id": "event_2004_11_orange_revolution", "choice_id": "orange_energy_diversification", "aftermath": [
+      {"followup_id": "event_after_orange_lng_site_protest", "delay_months": [6, 12], "probability": 0.6}
+    ]},
+    {"event_id": "event_2004_12_indian_ocean_tsunami", "choice_id": "tsunami_massive_military_aid", "aftermath": [
+      {"followup_id": "event_after_tsunami_reconstruction_request", "delay_months": [6, 12], "probability": 0.6}
+    ]},
+    {"event_id": "event_2004_12_indian_ocean_tsunami", "choice_id": "tsunami_early_warning_system", "aftermath": [
+      {"followup_id": "event_after_tsunami_warning_first_alarm", "delay_months": [10, 20], "probability": 0.5}
+    ]}
+  ],
+  "followups": [
+    {
+      "id": "event_after_y2k_venture_tax_abuse",
+      "title": "벤처 세제 혜택 악용과 '무늬만 벤처' 논란",
+      "description": "민간 자율 전환과 함께 도입한 벤처 세제 혜택을 노린 위장 벤처가 대거 적발됐습니다. 혜택을 받은 기업 상당수가 기술 개발 없이 주가 부양에만 매달린 것으로 드러나 조세 형평 논란이 커지고 있습니다.",
+      "category": "경제",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_economy",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "venture_tax_clawback", "label": "부당 감면액 전액 환수 및 벤처 인증 제도 전면 재설계", "expected_impact": "형평 논란은 잦아들지만 행정 비용과 업계 위축을 감수해야 합니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -600000000.0, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "venture_tax_targeted_audit", "label": "적발 상위 기업 선별 세무조사로 수습", "expected_impact": "논란을 일부 진정시키되 근본 대책은 뒤로 미룹니다.", "state_modifiers": {"stability_delta": -1, "money_delta": 200000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "venture_tax_keep_incentives", "label": "혜택 유지 및 벤처 육성 기조 고수 선언", "expected_impact": "업계는 반기지만 특혜 시비가 거세집니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -300000000.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 6}}
+      ]
+    },
+    {
+      "id": "event_after_dotcom_guarantee_defaults",
+      "title": "벤처 특례보증 대규모 부실화",
+      "description": "닷컴 붕괴 당시 공급한 특례보증 가운데 상당액이 부실로 돌아왔습니다. 보증기금의 대위변제가 급증해 추가 출연 없이는 기금이 바닥날 처지입니다.",
+      "category": "경제",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_economy",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "guarantee_partial_recapitalization", "label": "보증기금 부분 출연 및 신규 보증 심사 강화", "expected_impact": "기금은 버티지만 신규 창업 자금줄이 마릅니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -800000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "guarantee_let_fund_absorb", "label": "추가 출연 없이 기금 자체 손실 흡수", "expected_impact": "재정은 아끼지만 연쇄 도산 우려가 커집니다.", "state_modifiers": {"stability_delta": -2, "money_delta": 0.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 7}},
+        {"choice_id": "guarantee_full_backstop", "label": "정부 전액 보전 및 회생 가능 기업 재기 지원", "expected_impact": "시장은 안정되지만 막대한 재정이 들어갑니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -1800000000.0, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_dotcom_layoff_rally",
+      "title": "구조조정 실직자 대규모 상경 집회",
+      "description": "시장 자율 구조조정으로 문을 닫은 기술 기업의 실직자들이 수도 한복판에서 대규모 집회를 열었습니다. 재취업 대책 없는 구조조정이었다는 비판이 여론을 타고 번지고 있습니다.",
+      "category": "사회",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_domestic",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "layoff_rally_hold_line", "label": "구조조정 원칙 고수 및 불법 집회 엄정 대응", "expected_impact": "원칙은 지키지만 강경 대응 논란이 일어납니다.", "state_modifiers": {"stability_delta": -2, "money_delta": 0.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 8}},
+        {"choice_id": "layoff_rally_retraining_fund", "label": "실직자 재교육 기금 및 재취업 장려금 신설", "expected_impact": "민심을 달래지만 상당한 예산이 듭니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -1200000000.0, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "layoff_rally_dialogue_table", "label": "노사정 대화 테이블 구성 및 단계적 지원 약속", "expected_impact": "시간을 벌지만 결론은 미뤄집니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -300000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_summit_aid_diversion",
+      "title": "남북 경협 자금 전용 의혹",
+      "description": "공동선언 이후 집행한 경협 자금 일부가 군사 목적으로 전용됐다는 정보 보고가 언론에 유출됐습니다. 야당은 국정조사를 요구하며 경협 중단을 압박하고 있습니다.",
+      "category": "정치",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_domestic",
+      "sfx_cue": "classified_stamp",
+      "choices": [
+        {"choice_id": "aid_diversion_independent_probe", "label": "독립 검증단 구성 및 경협 자금 집행 내역 전면 공개", "expected_impact": "투명성을 보여 주지만 경협 속도가 늦춰집니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -400000000.0, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "aid_diversion_conditional_freeze", "label": "의혹 해소 시까지 신규 경협 집행 보류", "expected_impact": "논란은 누그러지지만 상대측의 반발을 삽니다.", "state_modifiers": {"stability_delta": -1, "money_delta": 300000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "aid_diversion_deny_and_continue", "label": "의혹 일축 및 경협 일정 강행", "expected_impact": "정책 일관성은 지키지만 정쟁이 격화됩니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -500000000.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 9}}
+      ]
+    },
+    {
+      "id": "event_after_summit_nll_show_of_force",
+      "title": "북방한계선 일대 무력 시위",
+      "description": "억지력 재확인 선언 이후 상대측 경비정이 북방한계선 일대에서 잇따라 무력 시위를 벌이고 있습니다. 어민 조업 통제가 길어지며 접경 지역의 불만도 쌓이고 있습니다.",
+      "category": "군사",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_military",
+      "sfx_cue": "alert_klaxon",
+      "choices": [
+        {"choice_id": "nll_reinforce_patrols", "label": "해군 초계 증강 및 어선 보호 조업 구역 운영", "expected_impact": "충돌은 막지만 경계 비용이 늘어납니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -600000000.0, "political_power_delta": 5, "military_readiness_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "nll_warning_fire_authority", "label": "경고 사격 권한 현장 위임 및 단호 대응 천명", "expected_impact": "억지 의지는 분명해지지만 우발 충돌 위험이 커집니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -300000000.0, "political_power_delta": 15, "military_readiness_delta": 10, "opinion_delta": -2, "opposition_delta": 7}},
+        {"choice_id": "nll_military_talks", "label": "군사 실무회담 제안 및 우발 충돌 방지 직통선 가동", "expected_impact": "긴장을 낮추지만 저자세라는 비판을 받습니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -200000000.0, "political_power_delta": -10, "military_readiness_delta": 0, "opinion_delta": 2, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_kursk_joint_exercise",
+      "title": "러시아 해군의 공동 해난 구조 훈련 제안",
+      "description": "구조 기술 교류로 쌓은 신뢰를 바탕으로 러시아 해군이 공동 해난 구조 훈련을 제안해 왔습니다. 동맹국은 민감한 수중 작전 정보가 노출될 수 있다며 우려를 전달했습니다.",
+      "category": "외교",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_diplomacy",
+      "sfx_cue": "radio_chirp",
+      "choices": [
+        {"choice_id": "kursk_exercise_full_join", "label": "공동 훈련 전면 참여 및 정례화 합의", "expected_impact": "협력 채널은 넓어지지만 동맹의 의구심을 삽니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -300000000.0, "political_power_delta": 15, "opinion_delta": -2, "opposition_delta": 5}},
+        {"choice_id": "kursk_exercise_observer", "label": "참관단 파견으로 수위 조절 및 동맹과 사전 협의", "expected_impact": "양쪽 체면을 세우지만 외교력이 소모됩니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -100000000.0, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "kursk_exercise_decline", "label": "정중한 거절과 인도적 구조 협력 채널 유지", "expected_impact": "위험은 피하지만 쌓은 신뢰가 식습니다.", "state_modifiers": {"stability_delta": -1, "money_delta": 0.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_cole_retaliation_alert",
+      "title": "배후 조직의 보복 테러 경보",
+      "description": "은신처 정밀 타격 이후 배후 조직이 재외 공관과 상선을 겨냥한 보복을 예고했다는 첩보가 입수됐습니다. 해외 공관마다 경계 강화 요청이 쇄도하고 있습니다.",
+      "category": "첩보",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_intel",
+      "sfx_cue": "classified_stamp",
+      "choices": [
+        {"choice_id": "cole_alert_embassy_hardening", "label": "재외 공관·상선 방호 인력 긴급 증파", "expected_impact": "국민 안전을 지키지만 비용이 큽니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -900000000.0, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "cole_alert_intel_sharing", "label": "우방 정보기관과 위협 정보 실시간 공유", "expected_impact": "적은 비용으로 대비하지만 공백이 남습니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -300000000.0, "political_power_delta": 10, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "cole_alert_preemptive_raid", "label": "추가 선제 타격으로 위협 원천 제거", "expected_impact": "위협을 꺾을 수 있지만 보복의 악순환을 부릅니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -1000000000.0, "political_power_delta": 15, "military_readiness_delta": 5, "opinion_delta": -2, "opposition_delta": 6}}
+      ]
+    },
+    {
+      "id": "event_after_autonomy_alliance_friction",
+      "title": "자주노선을 둘러싼 동맹 마찰",
+      "description": "정치 공백기에 강화한 독자 외교 노선을 두고 새 행정부가 공개적으로 불만을 드러냈습니다. 주둔 병력 재배치와 방위비 분담 재협상 카드가 거론되고 있습니다.",
+      "category": "외교",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_diplomacy",
+      "sfx_cue": "radio_chirp",
+      "choices": [
+        {"choice_id": "friction_special_envoy", "label": "고위급 특사 파견으로 노선 취지 설명 및 이견 관리", "expected_impact": "갈등을 관리하지만 근본 이견은 남습니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -200000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "friction_hold_course", "label": "자주노선 고수 및 재배치 협상 정면 대응", "expected_impact": "주권 의지는 보이지만 안보 불안이 커집니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -500000000.0, "political_power_delta": 15, "opinion_delta": -2, "opposition_delta": 7}},
+        {"choice_id": "friction_burden_concession", "label": "방위비 분담 일부 증액으로 동맹 관계 복원", "expected_impact": "관계는 복원되지만 재정 부담이 늘어납니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -1500000000.0, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_hainan_intel_cutoff",
+      "title": "양대 강국의 정보 공유 축소 통보",
+      "description": "군용기 충돌 사태 당시 완전 중립을 표명한 이후 두 강대국이 모두 군사 정보 공유 수준을 낮추겠다고 통보했습니다. 역내 감시 공백을 자체 자산으로 메워야 할 상황입니다.",
+      "category": "외교",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_diplomacy",
+      "sfx_cue": "radio_chirp",
+      "choices": [
+        {"choice_id": "intel_cutoff_go_alone", "label": "독자 감시 자산 확충으로 공백 자력 보완", "expected_impact": "자립도는 오르지만 비용과 반발이 따릅니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -1200000000.0, "political_power_delta": 10, "military_readiness_delta": 5, "opinion_delta": -2, "opposition_delta": 5}},
+        {"choice_id": "intel_cutoff_restore_channels", "label": "양측과 개별 정보 협정 재협상", "expected_impact": "공백을 메우지만 외교력이 크게 듭니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -300000000.0, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "intel_cutoff_accept", "label": "축소 수용 및 중립 노선 유지", "expected_impact": "노선은 지키지만 감시 공백이 남습니다.", "state_modifiers": {"stability_delta": -1, "money_delta": 0.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_sco_energy_deal_stall",
+      "title": "유라시아 에너지 협정 이행 지연",
+      "description": "실용 에너지 파트너십으로 약속받은 공급 물량이 상대국 내부 사정을 이유로 계속 미뤄지고 있습니다. 선투자한 육상 물류 사업의 손실이 불어나고 있습니다.",
+      "category": "경제",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_economy",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "sco_stall_renegotiate", "label": "공급 일정 재협상 및 지연 위약금 조항 관철", "expected_impact": "손실을 줄이지만 협상력이 크게 소모됩니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -200000000.0, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "sco_stall_alternative_supply", "label": "대체 공급선 병행 확보", "expected_impact": "공급 불안은 덜지만 이중 비용이 듭니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -800000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "sco_stall_write_off", "label": "사업 철수 및 선투자 손실 처리", "expected_impact": "출혈은 멈추지만 졸속 투자 책임론이 붙습니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -400000000.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 6}}
+      ]
+    },
+    {
+      "id": "event_after_911_asset_bill",
+      "title": "군사 자산 개방 공약의 청구서",
+      "description": "테러와의 전쟁 연대 공약에 따라 동맹국이 군 수송 자산과 기지 사용을 정식으로 요청해 왔습니다. 국내에서는 공약의 범위를 두고 논쟁이 벌어지고 있습니다.",
+      "category": "군사",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_military",
+      "sfx_cue": "alert_klaxon",
+      "choices": [
+        {"choice_id": "asset_bill_partial_access", "label": "수송 자산 한정 제공 및 기지 사용 사안별 협의", "expected_impact": "공약을 일부 지키며 부담을 조절합니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -500000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "asset_bill_full_access", "label": "공약대로 기지·수송 자산 전면 개방", "expected_impact": "동맹 신뢰는 굳히지만 전쟁 연루 우려가 커집니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -800000000.0, "political_power_delta": 20, "military_readiness_delta": -5, "opinion_delta": -2, "opposition_delta": 8}},
+        {"choice_id": "asset_bill_parliament_consent", "label": "국회 동의 절차를 거쳐 단계적 이행", "expected_impact": "정당성을 얻지만 동맹은 속도를 문제 삼습니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -200000000.0, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_911_alliance_isolation",
+      "title": "동맹 내 외교적 고립 논란",
+      "description": "국제법 중심 해결을 주창한 이후 주요 동맹국 협의체에서 우리 대표단이 잇따라 배제되고 있습니다. 경제계는 통상 보복으로 번질 것을 우려합니다.",
+      "category": "외교",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_diplomacy",
+      "sfx_cue": "radio_chirp",
+      "choices": [
+        {"choice_id": "isolation_stand_firm", "label": "원칙 외교 고수 및 다자 기구 연대 확대", "expected_impact": "노선은 지키지만 고립이 길어질 수 있습니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -200000000.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 7}},
+        {"choice_id": "isolation_reassurance_package", "label": "대테러 인도 지원 확대로 동맹 신뢰 회복", "expected_impact": "관계를 회복하지만 지원 예산이 늘어납니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -1000000000.0, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "isolation_quiet_diplomacy", "label": "물밑 접촉으로 통상 현안만 분리 관리", "expected_impact": "보복은 피하지만 소외는 이어집니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -100000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_afghan_hostage_crisis",
+      "title": "파병 지원부대 인근 민간인 피랍",
+      "description": "비전투 지원부대가 주둔한 지역에서 자국 민간 봉사단원들이 무장 세력에 납치됐습니다. 무장 세력은 지원부대 철수를 석방 조건으로 내걸었습니다.",
+      "category": "군사",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_military",
+      "sfx_cue": "alert_klaxon",
+      "choices": [
+        {"choice_id": "hostage_negotiated_release", "label": "현지 원로 중재를 통한 협상 석방 추진", "expected_impact": "인명을 우선하지만 테러 단체와 협상했다는 비판을 받습니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -800000000.0, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "hostage_joint_rescue", "label": "동맹군과 합동 구출 작전 준비 및 협상 병행", "expected_impact": "선택지를 넓히지만 작전 위험이 따릅니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -400000000.0, "political_power_delta": 5, "military_readiness_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "hostage_no_concession", "label": "철군 불가 원칙 천명 및 무관용 대응", "expected_impact": "원칙은 지키지만 인질 안전이 위태로워집니다.", "state_modifiers": {"stability_delta": -2, "money_delta": 0.0, "political_power_delta": 15, "opinion_delta": -2, "opposition_delta": 8}}
+      ]
+    },
+    {
+      "id": "event_after_afghan_combat_casualties",
+      "title": "파견 전투부대 첫 교전 사상자",
+      "description": "대테러 실전 교리 습득을 위해 파견한 특수부대가 매복 공격을 받아 사상자가 발생했습니다. 유가족과 시민단체가 즉각 철수를 요구하고 있습니다.",
+      "category": "군사",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_military",
+      "sfx_cue": "alert_klaxon",
+      "choices": [
+        {"choice_id": "casualties_rotate_and_review", "label": "부대 교대 및 작전 범위 재검토", "expected_impact": "위험을 줄이지만 철수 요구는 계속됩니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -300000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "casualties_reinforce", "label": "병력 증원 및 작전 지속 천명", "expected_impact": "동맹 기여는 커지지만 국내 반발이 거셉니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -900000000.0, "political_power_delta": 15, "military_readiness_delta": 10, "opinion_delta": -2, "opposition_delta": 9}},
+        {"choice_id": "casualties_phased_withdrawal", "label": "단계적 철수 일정 발표 및 유가족 예우 강화", "expected_impact": "여론은 진정되지만 동맹의 실망을 삽니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -400000000.0, "political_power_delta": -15, "military_readiness_delta": -5, "opinion_delta": 2, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_wto_hollowing_out",
+      "title": "생산기지 이전과 제조업 공동화",
+      "description": "수출 드라이브로 현지 생산기지를 늘린 결과 국내 공장의 해외 이전이 급증했습니다. 지방 산업도시의 일자리 감소가 정치 쟁점으로 떠올랐습니다.",
+      "category": "경제",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_economy",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "hollowing_market_adjustment", "label": "시장 조정 용인 및 서비스업 전환 가속", "expected_impact": "효율은 높아지지만 지역의 반발이 큽니다.", "state_modifiers": {"stability_delta": -2, "money_delta": 300000000.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 6}},
+        {"choice_id": "hollowing_reshoring_incentive", "label": "국내 복귀 기업 세제 지원 및 지역 고용 기금 조성", "expected_impact": "일자리를 지키지만 재정이 많이 듭니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -1500000000.0, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "hollowing_core_tech_retention", "label": "핵심 공정 국내 유지 협약 체결", "expected_impact": "기술 유출은 막지만 이전 흐름은 계속됩니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -300000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_wto_subsidy_dispute",
+      "title": "세이프가드 보조금 국제 분쟁 제소",
+      "description": "취약 산업에 지급한 긴급 보조금이 국제 통상 규범 위반이라며 주요 교역국이 분쟁 해결 절차를 신청했습니다. 패소하면 보복 관세가 예상됩니다.",
+      "category": "외교",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_diplomacy",
+      "sfx_cue": "radio_chirp",
+      "choices": [
+        {"choice_id": "subsidy_restructure_compliant", "label": "보조금을 규범에 맞는 구조조정 지원으로 전환", "expected_impact": "분쟁은 피하지만 전환 비용이 듭니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -700000000.0, "political_power_delta": -5, "opinion_delta": 1, "opposition_delta": 0}},
+        {"choice_id": "subsidy_negotiate_settlement", "label": "양자 협상으로 분쟁 조기 타결", "expected_impact": "보복은 막지만 일부 양보가 불가피합니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -200000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "subsidy_fight_case", "label": "보조금 유지 및 분쟁 절차 정면 대응", "expected_impact": "국내 산업을 지키지만 보복 관세 위험을 떠안습니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -300000000.0, "political_power_delta": 10, "opinion_delta": -1, "opposition_delta": 5}}
+      ]
+    },
+    {
+      "id": "event_after_argentina_toxic_assets",
+      "title": "염가 인수 자산의 부실 실체",
+      "description": "신흥국 디폴트 당시 헐값에 사들인 인프라 자산이 현지 정부의 요금 동결로 막대한 손실을 내고 있습니다. 감사 기관은 졸속 인수였다고 지적했습니다.",
+      "category": "경제",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_economy",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "toxic_assets_restructure", "label": "자산 구조조정 및 현지 정부와 요금 재협상", "expected_impact": "손실을 줄여 가지만 시간이 걸립니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -400000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "toxic_assets_hold", "label": "장기 보유 원칙 고수 및 손실 이연", "expected_impact": "당장은 덮지만 책임 공방이 커집니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -200000000.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 6}},
+        {"choice_id": "toxic_assets_sell_down", "label": "손절 매각 및 인수 책임자 문책", "expected_impact": "출혈을 멈추지만 손실이 확정됩니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -900000000.0, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_amu_initiative_stall",
+      "title": "아시아 공동 통화 구상의 좌초",
+      "description": "공동 통화 구상을 주도했지만 역내 강대국 간 주도권 다툼으로 실무 협의가 멈춰 섰습니다. 기축통화국은 우리 구상을 견제하는 신호를 보내고 있습니다.",
+      "category": "외교",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_diplomacy",
+      "sfx_cue": "radio_chirp",
+      "choices": [
+        {"choice_id": "amu_push_forward", "label": "독자 출자 확대로 구상 강행", "expected_impact": "주도권은 지키지만 부담과 견제가 커집니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -900000000.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 5}},
+        {"choice_id": "amu_scale_back_swaps", "label": "구상 축소 및 양자 통화스와프로 실리 확보", "expected_impact": "실리를 챙기지만 구상 실패를 인정하게 됩니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -200000000.0, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "amu_pause_review", "label": "협의 일시 중단 및 전략 재검토", "expected_impact": "손실은 없지만 동력이 사라집니다.", "state_modifiers": {"stability_delta": -1, "money_delta": 0.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_yeonpyeong_escalation",
+      "title": "보복 타격 이후 확전 위기",
+      "description": "해안포대 보복 타격 직후 상대측이 접경 도서를 향해 포격으로 맞대응했습니다. 국제사회는 양측에 자제를 촉구하고 있고 금융시장은 크게 흔들렸습니다.",
+      "category": "군사",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_military",
+      "sfx_cue": "alert_klaxon",
+      "choices": [
+        {"choice_id": "escalation_hotline_deescalate", "label": "긴급 군사 직통선 가동 및 추가 타격 보류", "expected_impact": "확전을 막지만 굴복이라는 비판을 받습니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -200000000.0, "political_power_delta": -15, "military_readiness_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "escalation_defensive_posture", "label": "방어 태세 유지 및 도서 주민 대피", "expected_impact": "피해를 줄이지만 긴장은 이어집니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -700000000.0, "political_power_delta": 5, "military_readiness_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "escalation_counter_battery", "label": "대포병 사격으로 2차 보복 단행", "expected_impact": "억지력을 과시하지만 전면전 위험이 커집니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -1200000000.0, "political_power_delta": 20, "military_readiness_delta": 10, "opinion_delta": -2, "opposition_delta": 9}}
+      ]
+    },
+    {
+      "id": "event_after_yeonpyeong_weakness_criticism",
+      "title": "저자세 대응 비판 여론",
+      "description": "비례 대응 원칙을 지킨 결정이 유가족과 일부 언론으로부터 저자세였다는 거센 비판을 받고 있습니다. 교전수칙 개정 요구가 국회 의제로 올랐습니다.",
+      "category": "정치",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_domestic",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "weakness_revise_rules_limited", "label": "교전수칙 부분 개정 및 현장 지휘관 재량 확대", "expected_impact": "비판을 수용하지만 우발 충돌 여지가 생깁니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -200000000.0, "political_power_delta": 5, "military_readiness_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "weakness_defend_decision", "label": "원칙 대응의 정당성 공개 변론", "expected_impact": "일관성은 지키지만 반발이 더 커집니다.", "state_modifiers": {"stability_delta": -2, "money_delta": 0.0, "political_power_delta": -5, "opinion_delta": -2, "opposition_delta": 7}},
+        {"choice_id": "weakness_honor_fallen", "label": "전사자 예우 격상 및 서해 전력 보강 예산 편성", "expected_impact": "민심을 다독이지만 국방 예산이 늘어납니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -1100000000.0, "political_power_delta": 10, "military_readiness_delta": 5, "opinion_delta": 2, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_moscow_negotiation_test",
+      "title": "인질 협상 전문 체계의 첫 실전",
+      "description": "시민 생명 최우선 원칙으로 신설한 협상 전문 체계가 국내 금융기관 인질 사건에서 처음 가동됐습니다. 대치가 길어지자 강제 진압을 요구하는 목소리도 커지고 있습니다.",
+      "category": "사회",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_domestic",
+      "sfx_cue": "alert_klaxon",
+      "choices": [
+        {"choice_id": "negotiation_force_entry", "label": "특공대 강제 진입 승인", "expected_impact": "사태를 빨리 끝내지만 인명 피해 위험이 큽니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -100000000.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 6}},
+        {"choice_id": "negotiation_patient_talks", "label": "협상 원칙 유지 및 전문가 협상 지속", "expected_impact": "원칙을 지키지만 무능 비판을 견뎌야 합니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -300000000.0, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "negotiation_hybrid", "label": "협상 시한 설정 후 단계적 압박", "expected_impact": "균형을 잡지만 결과는 장담하기 어렵습니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -200000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_bali_tourism_losses",
+      "title": "여행금지령 장기화와 관광업계 손실 보전 요구",
+      "description": "동남아 고위험 지역 여행금지령이 길어지면서 여행·항공업계의 손실이 눈덩이처럼 불었습니다. 업계는 정부 결정에 따른 손실이라며 보전을 요구합니다.",
+      "category": "경제",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_economy",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "tourism_relief_loans", "label": "저리 긴급 융자 및 고용 유지 지원금", "expected_impact": "업계를 살리지만 재정이 듭니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -900000000.0, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "tourism_phased_lifting", "label": "위험도 재평가 후 단계적 해제", "expected_impact": "부담을 덜지만 안전 논란이 남습니다.", "state_modifiers": {"stability_delta": -1, "money_delta": 0.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "tourism_no_compensation", "label": "안전 우선 원칙 고수 및 보전 불가 방침", "expected_impact": "재정은 지키지만 업계의 분노를 삽니다.", "state_modifiers": {"stability_delta": -2, "money_delta": 0.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 5}}
+      ]
+    },
+    {
+      "id": "event_after_npt_alert_fatigue",
+      "title": "장기 경계태세 피로와 안전사고",
+      "description": "격상된 경계태세가 몇 달째 이어지면서 전방 부대에서 피로 누적에 따른 총기·차량 사고가 잇따르고 있습니다. 장병 가족들의 항의가 빗발칩니다.",
+      "category": "군사",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_military",
+      "sfx_cue": "alert_klaxon",
+      "choices": [
+        {"choice_id": "fatigue_rotation_plan", "label": "순환 근무 체계 도입 및 경계 강도 조정", "expected_impact": "사고를 줄이지만 대비 태세가 다소 느슨해집니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -400000000.0, "political_power_delta": 5, "military_readiness_delta": -5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "fatigue_maintain_alert", "label": "경계태세 유지 및 군기 강화 지시", "expected_impact": "대비는 유지하지만 사고와 불만이 이어집니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -200000000.0, "political_power_delta": 10, "military_readiness_delta": 5, "opinion_delta": -2, "opposition_delta": 7}},
+        {"choice_id": "fatigue_stand_down", "label": "경계태세 하향 및 장병 복지 예산 증액", "expected_impact": "사기를 회복하지만 안보 공백 우려가 나옵니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -800000000.0, "political_power_delta": -10, "military_readiness_delta": -10, "opinion_delta": 2, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_npt_side_deal_leak",
+      "title": "불침략 보장안 이면 합의 의혹",
+      "description": "다자회담에서 조율한 불침략 보장 패키지에 공개되지 않은 경제 지원 약속이 들어 있었다는 문건이 유출됐습니다. 야당은 밀실 외교라며 공세를 퍼붓고 있습니다.",
+      "category": "외교",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_diplomacy",
+      "sfx_cue": "classified_stamp",
+      "choices": [
+        {"choice_id": "side_deal_deny", "label": "문건 진위 부인 및 유출 경위 조사", "expected_impact": "협상 판은 지키지만 신뢰 논란이 커집니다.", "state_modifiers": {"stability_delta": -2, "money_delta": 0.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 8}},
+        {"choice_id": "side_deal_disclose", "label": "협상 경과 전면 공개 및 국회 보고", "expected_impact": "투명성을 얻지만 협상력이 떨어집니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -100000000.0, "political_power_delta": -15, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "side_deal_partial_briefing", "label": "국회 정보위 비공개 보고로 수습", "expected_impact": "파장을 줄이지만 의혹은 남습니다.", "state_modifiers": {"stability_delta": -1, "money_delta": 0.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_sars_small_business_collapse",
+      "title": "국경 봉쇄 장기화와 자영업 붕괴",
+      "description": "고위험국 입국 전면 차단이 길어지자 관광·요식업 자영업자의 폐업이 속출하고 있습니다. 상인 단체는 봉쇄 해제와 손실 보상을 동시에 요구합니다.",
+      "category": "경제",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_economy",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "sars_relief_package", "label": "자영업 손실 보상 및 긴급 생계 지원", "expected_impact": "민생을 지키지만 재정 부담이 큽니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -1500000000.0, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "sars_partial_reopening", "label": "검역 강화 조건부 단계적 입국 재개", "expected_impact": "숨통을 틔우지만 재확산 위험이 따릅니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -300000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "sars_keep_lockdown", "label": "봉쇄 유지 및 방역 우선 원칙 고수", "expected_impact": "방역은 지키지만 상인들의 분노가 커집니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -200000000.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 6}}
+      ]
+    },
+    {
+      "id": "event_after_sars_agency_audit",
+      "title": "방역 전담기구 예산 집행 감사",
+      "description": "감염병 위기 때 신설한 방역 전담기구가 연구개발 예산을 방만하게 집행했다는 감사 결과가 나왔습니다. 기구 축소론과 확대론이 정면으로 맞서고 있습니다.",
+      "category": "정치",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_domestic",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "agency_reform_governance", "label": "지배구조 개편 및 성과 평가제 도입", "expected_impact": "기구를 살리되 개혁 부담을 집니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -200000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "agency_downsize", "label": "기구 축소 및 예산 대폭 삭감", "expected_impact": "예산은 아끼지만 방역 역량 후퇴 비판을 받습니다.", "state_modifiers": {"stability_delta": -2, "money_delta": 500000000.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 6}},
+        {"choice_id": "agency_expand_with_oversight", "label": "외부 감독 강화 조건으로 기능 확대", "expected_impact": "다음 위기에 대비하지만 예산이 더 듭니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -800000000.0, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_iraq_troops_ambushed",
+      "title": "파병 부대 피습과 철군 여론",
+      "description": "다국적군에 합류한 자국 부대의 수송 행렬이 매복 공격을 받아 장병이 희생됐습니다. 철군을 요구하는 촛불 집회가 전국으로 번지고 있습니다.",
+      "category": "군사",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_military",
+      "sfx_cue": "alert_klaxon",
+      "choices": [
+        {"choice_id": "ambush_stay_the_course", "label": "파병 유지 및 방호 장비 긴급 보강", "expected_impact": "동맹 약속은 지키지만 국내 반발이 거셉니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -900000000.0, "political_power_delta": 15, "military_readiness_delta": 5, "opinion_delta": -2, "opposition_delta": 9}},
+        {"choice_id": "ambush_redeploy_safe_zone", "label": "안전 지역 재배치 및 재건 임무 전환", "expected_impact": "희생을 줄이지만 동맹은 기여 축소를 문제 삼습니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -500000000.0, "political_power_delta": -10, "military_readiness_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "ambush_review_committee", "label": "파병 연장 여부 국회 특위 검토", "expected_impact": "결정을 미루며 여론의 열기를 식힙니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -100000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_iraq_reconstruction_exclusion",
+      "title": "전후 재건 사업 수주 배제",
+      "description": "침공 반대 노선을 택한 이후 전후 재건 사업 입찰에서 자국 기업들이 사실상 배제됐습니다. 건설·플랜트 업계는 외교 노선의 대가라며 반발합니다.",
+      "category": "경제",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_economy",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "exclusion_humanitarian_bridge", "label": "인도적 재건 지원으로 관계 복원 시도", "expected_impact": "명분과 실리를 함께 노리지만 비용이 듭니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -800000000.0, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "exclusion_third_market", "label": "중동 다른 시장으로 수주 다변화 지원", "expected_impact": "손실을 일부 만회하지만 시간이 걸립니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -400000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "exclusion_hold_principle", "label": "반전 원칙 고수 및 업계 요구 일축", "expected_impact": "노선은 지키지만 업계와 지역 경제가 등을 돌립니다.", "state_modifiers": {"stability_delta": -2, "money_delta": 0.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 6}}
+      ]
+    },
+    {
+      "id": "event_after_six_party_payment_default",
+      "title": "선지급 보상 패키지 회수 불능",
+      "description": "회담 진전을 위해 미리 출자한 에너지 보상 패키지가 합의 파기로 회수 불능 상태가 됐습니다. 야당은 퍼주기 외교의 결과라며 책임자 문책을 요구합니다.",
+      "category": "경제",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_economy",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "payment_write_down", "label": "손실 처리 및 향후 출자 조건 강화", "expected_impact": "정리는 되지만 손실은 그대로 남습니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -300000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "payment_double_down", "label": "추가 출자로 협상 재개 유도", "expected_impact": "판을 살릴 수 있지만 퍼주기 비판이 폭발합니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -1000000000.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 8}},
+        {"choice_id": "payment_accountability", "label": "협상 실무진 문책 및 집행 내역 공개", "expected_impact": "책임은 지지만 협상 라인이 흔들립니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -100000000.0, "political_power_delta": -15, "opinion_delta": 2, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_madrid_ally_protest",
+      "title": "파병 재검토에 대한 동맹국 항의",
+      "description": "테러 이후 해외 파병 재검토를 발표하자 동맹국이 공식 항의 서한을 보내 왔습니다. 공동 작전 지휘 체계에서 배제될 수 있다는 경고도 담겼습니다.",
+      "category": "외교",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_diplomacy",
+      "sfx_cue": "radio_chirp",
+      "choices": [
+        {"choice_id": "protest_proceed_withdrawal", "label": "재검토 일정 강행 및 철군 착수", "expected_impact": "국내 약속은 지키지만 동맹 관계가 얼어붙습니다.", "state_modifiers": {"stability_delta": -2, "money_delta": 300000000.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 6}},
+        {"choice_id": "protest_compromise_rotation", "label": "철군 대신 비전투 임무로 전환 협의", "expected_impact": "타협점을 찾지만 양쪽 모두 불만이 남습니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -400000000.0, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "protest_delay_decision", "label": "결정 유보 및 동맹과 공동 평가", "expected_impact": "갈등을 미루지만 불확실성이 이어집니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -100000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_eu_quota_lawsuit",
+      "title": "이주 노동자 쿼터제 위헌 소송",
+      "description": "노동 시장 보호를 위해 도입한 이주 노동자 쿼터제가 차별이라며 헌법 소원이 제기됐습니다. 인력난을 겪는 중소기업들도 쿼터 확대를 요구하고 있습니다.",
+      "category": "사회",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_domestic",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "quota_flexible_reform", "label": "업종별 탄력 쿼터와 인권 보호 장치 도입", "expected_impact": "갈등을 풀지만 노동계 설득에 정치력이 듭니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -400000000.0, "political_power_delta": -10, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "quota_await_ruling", "label": "판결까지 현행 유지 및 실태 조사", "expected_impact": "시간을 벌지만 현장 인력난은 계속됩니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -100000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "quota_tighten", "label": "쿼터 축소 및 불법 체류 단속 강화", "expected_impact": "노동계는 반기지만 인권 논란과 인력난이 커집니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -200000000.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 7}}
+      ]
+    },
+    {
+      "id": "event_after_beslan_rights_report",
+      "title": "대테러 작전 과잉 진압 인권 보고서",
+      "description": "초강경 대테러 작전 지원 이후 국제 인권 단체가 민간인 피해를 고발하는 보고서를 냈습니다. 국내 시민사회는 작전 지원 중단을 요구합니다.",
+      "category": "정치",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_domestic",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "rights_joint_review", "label": "국제 공동 조사단 참여 및 작전 지침 보완", "expected_impact": "책임 있는 태도를 보이지만 논란은 이어집니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -200000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "rights_reject_report", "label": "보고서 반박 및 작전 지원 지속", "expected_impact": "노선은 지키지만 국제적 비난을 삽니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -300000000.0, "political_power_delta": 15, "military_readiness_delta": 5, "opinion_delta": -2, "opposition_delta": 6}},
+        {"choice_id": "rights_suspend_support", "label": "작전 지원 잠정 중단 및 피해 지원 기금 출연", "expected_impact": "비판은 잦아들지만 협력국의 불만을 삽니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -500000000.0, "political_power_delta": -10, "military_readiness_delta": -5, "opinion_delta": 2, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_orange_lng_site_protest",
+      "title": "LNG 인수기지 착공 지역 반발",
+      "description": "가스 의존도를 줄이려 조기 착공한 LNG 인수기지 예정지 주민들이 안전과 어업 피해를 이유로 공사장을 점거했습니다.",
+      "category": "사회",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_domestic",
+      "sfx_cue": "teletype_key",
+      "choices": [
+        {"choice_id": "lng_site_enforce", "label": "공권력 투입 및 공사 강행", "expected_impact": "일정은 지키지만 충돌과 비난이 뒤따릅니다.", "state_modifiers": {"stability_delta": -2, "money_delta": 0.0, "political_power_delta": 10, "opinion_delta": -2, "opposition_delta": 8}},
+        {"choice_id": "lng_site_compensation", "label": "주민 상생 기금 조성 및 안전 협약 체결", "expected_impact": "갈등을 풀지만 사업비가 늘어납니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -900000000.0, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "lng_site_relocation_study", "label": "대체 부지 타당성 재조사", "expected_impact": "반발을 누그러뜨리지만 착공이 늦어집니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -300000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}}
+      ]
+    },
+    {
+      "id": "event_after_tsunami_reconstruction_request",
+      "title": "피해국의 장기 재건 지원 요청",
+      "description": "대규모 구호단 파견으로 신뢰를 쌓은 피해국들이 항만과 학교 재건을 위한 장기 지원을 공식 요청했습니다. 국내에서는 해외 원조보다 민생이 먼저라는 반론도 나옵니다.",
+      "category": "외교",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_diplomacy",
+      "sfx_cue": "radio_chirp",
+      "choices": [
+        {"choice_id": "reconstruction_concessional_loans", "label": "유상 차관 중심 재건 지원으로 실리 확보", "expected_impact": "부담을 줄이며 관계를 이어 갑니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -600000000.0, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}},
+        {"choice_id": "reconstruction_ngo_partnership", "label": "민간 단체 연계 소규모 지원", "expected_impact": "적은 비용으로 성의를 보이지만 기대에는 못 미칩니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -200000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "reconstruction_full_grant", "label": "무상 원조 대폭 확대", "expected_impact": "국제적 위상은 높아지지만 국내 반발이 큽니다.", "state_modifiers": {"stability_delta": -2, "money_delta": -1500000000.0, "political_power_delta": 15, "opinion_delta": -2, "opposition_delta": 5}}
+      ]
+    },
+    {
+      "id": "event_after_tsunami_warning_first_alarm",
+      "title": "해양 조기경보망 첫 실전 경보",
+      "description": "참여한 해양 조기경보망이 해저 지진을 감지해 첫 실전 경보를 발령했습니다. 해안 주민 대피는 이뤄졌지만 실제 해일이 미미해 과잉 경보 논란이 일고 있습니다.",
+      "category": "사회",
+      "trigger": {"year": null, "month": null, "target_country": null},
+      "followup": true,
+      "image_fallback_key": "fallback_disaster",
+      "sfx_cue": "radar_ping",
+      "choices": [
+        {"choice_id": "alarm_calibrate_thresholds", "label": "경보 기준 재조정 및 대피 훈련 정례화", "expected_impact": "신뢰를 다지지만 논란이 바로 사라지지는 않습니다.", "state_modifiers": {"stability_delta": -1, "money_delta": -300000000.0, "political_power_delta": 5, "opinion_delta": 0, "opposition_delta": 0}},
+        {"choice_id": "alarm_cut_program", "label": "경보망 참여 축소 및 예산 회수", "expected_impact": "예산은 아끼지만 안전 경시 비판을 받습니다.", "state_modifiers": {"stability_delta": -2, "money_delta": 400000000.0, "political_power_delta": -5, "opinion_delta": -2, "opposition_delta": 5}},
+        {"choice_id": "alarm_public_education", "label": "경보 체계 대국민 설명 및 지역 대피소 확충", "expected_impact": "안전 문화를 키우지만 비용이 듭니다.", "state_modifiers": {"stability_delta": 0, "money_delta": -700000000.0, "political_power_delta": -5, "opinion_delta": 2, "opposition_delta": 0}}
+      ]
+    }
+  ]
+}

@@ -159,6 +159,7 @@ class GameSessionController(
     private val saves = SaveSlotService(gameStateRepository)
     private val castCoordinator = CastCoordinator()
     private val desk = NarrativeDesk(briefings)
+    private val aftermath = AftermathDirector()
 
     val activeProjects: List<NationalProjectState> get() = projects.activeProjects
     val completedProjectIds: Set<String> get() = projects.completedProjectIds
@@ -257,6 +258,7 @@ class GameSessionController(
         research.restore(crashProgram = false)
         projects.clear()
         crisis.restore(emptySet(), emptySet())
+        aftermath.restore(AftermathState())
         covert.clear()
         directives.limiter.restore(emptyList())
         resetTransientTurnState()
@@ -353,13 +355,24 @@ class GameSessionController(
             event = RegimeTransition.event(government, RegimeTransition.available(martialLawUsed()))
             resolvedChoiceId = null
             crisis.restoreCurrent(null)
+            aftermath.next(turn, aftermathContext(), gameSeed, slotFree = false)
         } else if (kept != null) {
-            event = kept.eventId?.let(::eventById)
+            event = kept.eventId?.let { id -> aftermath.firing(turn, id)?.let { crisis.followup(id, it.lead) } ?: eventById(id) }
             resolvedChoiceId = kept.resolvedChoiceId?.takeIf { event != null }
             crisis.restoreCurrent(if (resolvedChoiceId == null) event else null)
         } else {
             val triggerFlags = crisis.eventFlags + crisis.deriveDynamicStateFlags(state, defcon) + worldState.flags
-            event = crisis.selectEvent(turn, nationId, triggerFlags, gameSeed, _sessionState.value.phase == SessionPhase.EXTENDED)
+            val extended = _sessionState.value.phase == SessionPhase.EXTENDED
+            val drawn = crisis.selectEvent(turn, nationId, triggerFlags, gameSeed, extended)
+            // A follow-up yields to dated campaign events and the extended grace months; it then waits for the next free month.
+            val slotFree = drawn?.trigger?.year == null && !(extended && turn <= CAMPAIGN_TURNS + CrisisDirector.EXTENDED_GRACE_TURNS)
+            val firing = aftermath.next(turn, aftermathContext(), gameSeed, slotFree)
+            val followup = firing?.let { crisis.followup(it.record.rule.followupId, it.lead) }
+            event = followup ?: drawn
+            if (firing != null && followup != null) {
+                crisis.restoreCurrent(followup)
+                castCoordinator.record(turn, ChronicleType.AFTERMATH, firing.chronicleBody(followup.title), firing.memo, category = followup.category)
+            }
             resolvedChoiceId = null
         }
         crisisTurn = turn
@@ -530,6 +543,18 @@ class GameSessionController(
         )
     }
 
+    /** Scheduled decision follow-ups not fired yet (N3), read by tests and the harness. */
+    val pendingAftermath: List<PendingAftermath> get() = aftermath.state.pending
+
+    private fun aftermathContext(): AftermathContext {
+        val player = turnEngine.playerNation
+        return AftermathContext(
+            worldState.leaders[player].orEmpty(), government, engine.state.isAtWar, engine.state.stability,
+            relation = { code -> NationId.fromString(code)?.takeIf { it != player }?.let { worldState.getRelation(player, it) } },
+            recent = { id -> crisis.recentlyResolved(id, engine.state.turn) }
+        )
+    }
+
     /** A crisis id of a saved turn: repository events, or the code-built regime crisis (only ever restored resolved). */
     private fun eventById(id: String): HistoricalEvent? =
         if (id != RegimeTransition.EVENT_ID) crisis.eventById(id)
@@ -615,6 +640,7 @@ class GameSessionController(
         }
         val resolution = crisis.resolve(choiceId, engine.state)
         if (resolution !is CrisisResolution.Applied) return false
+        aftermath.schedule(resolution.event, resolution.choice, engine.state.turn, aftermathContext(), gameSeed)
 
         audio.stamp()
         briefings.choiceResolved(resolution.choice.choiceId)
@@ -1191,6 +1217,7 @@ class GameSessionController(
         turnEngine = newTurnEngine(restored, world, extras?.gameSeed ?: Random.nextLong())
         projects.restore(loaded.activeProjects, loaded.completedProjectIds, extras?.commandProjectSequence ?: 0)
         crisis.restore(loaded.save.eventFlags, loaded.resolvedEventIds, current, extras?.eventLastResolved.orEmpty())
+        aftermath.restore(extras?.aftermath ?: AftermathState())
         activePolicy = extras?.policy ?: DefaultPolicy.BASE
         importsFollowDemand = extras?.importsFollowDemand ?: true
         budgetFollowsTarget = extras?.budgetFollowsTarget ?: true
@@ -1276,7 +1303,8 @@ class GameSessionController(
                 cast = castCoordinator.cast,
                 chronicle = castCoordinator.records,
                 desk = desk.facts,
-                deskShown = desk.shown
+                deskShown = desk.shown,
+                aftermath = aftermath.state
             ),
             cabinet = if (identity.persistCabinet) ministers().values else null
         )

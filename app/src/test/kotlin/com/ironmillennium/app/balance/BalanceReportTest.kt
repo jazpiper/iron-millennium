@@ -56,8 +56,25 @@ class BalanceReportTest {
                 BalanceMetrics.renderSpammerMarkdown(BalanceMetrics.evaluateSpammer(campaign, auto))
             }
         File(outDir, "summary.md").writeText(summary)
+        File(outDir, "aftermath.md").writeText(aftermathSection(runs))
         println(summary)
         println("Balance report: ${runs.size} runs in ${(System.nanoTime() - started) / 1_000_000_000}s, written to ${outDir.absolutePath}")
         assertTrue(runs.all { it.rows.isNotEmpty() }, "a run recorded no turns; check balance.from/balance.to")
+    }
+
+    /** N3 firing distribution (info only, kept out of summary.md so the judged report stays comparable): per run and by category. */
+    private fun aftermathSection(runs: List<RunResult>): String {
+        fun phase(name: String, rows: (RunResult) -> List<TurnRow>): String {
+            val scheduled = runs.map { r -> rows(r).sumOf { it.aftermathScheduled } }
+            val fired = runs.map { r -> rows(r).count { it.followup } }
+            val byCategory = runs.flatMap { r -> rows(r).filter { it.followup }.map { it.crisisCategory } }.groupingBy { it }.eachCount()
+                .entries.sortedByDescending { it.value }.joinToString(" / ") { "${it.key} ${it.value}" }
+            return "| $name | ${"%.1f".format(scheduled.average())} (${scheduled.minOrNull()}-${scheduled.maxOrNull()}) | " +
+                "${"%.1f".format(fired.average())} (${fired.minOrNull()}-${fired.maxOrNull()}) | $byCategory |"
+        }
+        val campaign = phase("T1-120") { r -> r.rows.filter { it.turn <= BalanceMetrics.CAMPAIGN_TURNS } }
+        val extended = phase("T121+") { r -> r.rows.filter { it.turn > BalanceMetrics.CAMPAIGN_TURNS } }
+        return "# Aftermath (N3)\n\n${runs.size} runs\n\n| Phase | Scheduled per run (min-max) | Fired per run (min-max) | Fired by category (total) |\n" +
+            "|---|---|---|---|\n$campaign\n$extended\n"
     }
 }
