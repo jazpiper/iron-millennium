@@ -47,13 +47,17 @@ data class AftermathState(
     val isEmpty: Boolean get() = nextSeq == 0 && pending.isEmpty() && current == null
 }
 
-/** What aftermath conditions read at the due turn; [relation] is null for the player's own nation or an unknown code. */
+/**
+ * What aftermath conditions read at the due turn; [relation] is null for the player's own nation or an unknown code.
+ * [recent] is true for a follow-up resolved within its cooldown, which then never shows again so soon.
+ */
 class AftermathContext(
     val leader: String,
     val government: Government,
     val atWar: Boolean,
     val stability: Double,
-    val relation: (String) -> Double?
+    val relation: (String) -> Double?,
+    val recent: (String) -> Boolean = { false }
 )
 
 /**
@@ -83,13 +87,16 @@ class AftermathDirector {
     }
 
     /**
-     * Rolls the records due by [turn] (probability, then condition): passing ones become ready, failing ones are dropped.
-     * When [slotFree], the oldest ready one becomes [turn]'s firing; otherwise ready ones keep waiting.
+     * Rolls the records due by [turn] (probability, then condition): passing ones become ready, failing ones are dropped,
+     * as are due ones whose follow-up is [AftermathContext.recent]. When [slotFree], the oldest ready one becomes [turn]'s
+     * firing; otherwise ready ones keep waiting.
      */
     fun next(turn: Int, context: AftermathContext, gameSeed: Long, slotFree: Boolean): AftermathFiring? {
         val rolled = state.pending.mapNotNull { r ->
             when {
-                r.ready || r.dueTurn > turn -> r
+                r.dueTurn > turn -> r
+                context.recent(r.rule.followupId) -> null
+                r.ready -> r
                 passes(r, context, gameSeed) -> r.copy(ready = true)
                 else -> null
             }

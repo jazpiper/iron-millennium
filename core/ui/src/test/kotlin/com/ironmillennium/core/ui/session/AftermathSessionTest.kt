@@ -33,11 +33,11 @@ class AftermathSessionTest {
 
     private fun choice(id: String, vararg rules: AftermathRule) = EventChoice(id, "결정 $id", "영향 $id", neutral, aftermath = rules.toList())
 
-    private fun rule(delay: Int = 3, probability: Double = 1.0, condition: AftermathCondition? = null, max: Int = delay) =
-        AftermathRule(FOLLOWUP, delay, max, probability, condition)
+    private fun rule(delay: Int = 3, probability: Double = 1.0, condition: AftermathCondition? = null, max: Int = delay, target: String = FOLLOWUP) =
+        AftermathRule(target, delay, max, probability, condition)
 
-    private val followup = HistoricalEvent(
-        id = FOLLOWUP, title = "후속 사태", description = "후속 사태가 벌어졌습니다.", category = "외교",
+    private fun followup(id: String) = HistoricalEvent(
+        id = id, title = "후속 사태", description = "후속 사태가 벌어졌습니다.", category = "외교",
         trigger = EventTrigger(), choices = listOf(choice("x"), choice("y"), choice("z")), isFollowup = true
     )
 
@@ -47,7 +47,7 @@ class AftermathSessionTest {
             id = SOURCE, title = "원래 위기", description = "원래 위기입니다.", category = "외교",
             trigger = EventTrigger(year = year, month = month), choices = choices.toList()
         )
-        loadEvents(listOf(source, followup) + extra)
+        loadEvents(listOf(source, followup(FOLLOWUP), followup(FOLLOWUP_2)) + extra)
     }
 
     private fun dated(id: String, year: Int, month: Int) = HistoricalEvent(
@@ -164,7 +164,7 @@ class AftermathSessionTest {
     @Test
     fun aMidTurnSaveKeepsTheFollowUpItsLeadAndThePendingRecords() {
         val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
-        val events = repo(choice("a", rule(delay = 2), rule(delay = 5)))
+        val events = repo(choice("a", rule(delay = 2), rule(delay = 5, target = FOLLOWUP_2)))
         val c = controller(events, repo)
         c.startSession("KOR", gameSeed = 9L)
         assertTrue(c.selectCrisisChoice("a"))
@@ -180,8 +180,21 @@ class AftermathSessionTest {
         assertEquals(c.chronicle, loaded.chronicle)
         assertTrue(loaded.selectCrisisChoice("x"))
         loaded.advanceTo(6)
-        assertEquals(FOLLOWUP, loaded.crisisId)
+        assertEquals(FOLLOWUP_2, loaded.crisisId)
         assertTrue(requireNotNull(loaded.crisisState.value).description.startsWith("5개월 전 "))
+    }
+
+    @Test
+    fun aFollowUpResolvedWithinItsCooldownIsNotShownAgain() {
+        val c = controller(repo(choice("a", rule(delay = 2), rule(delay = 4))))
+        c.startSession("KOR", gameSeed = 8L)
+        assertTrue(c.selectCrisisChoice("a"))
+        c.advanceTo(3)
+        assertEquals(FOLLOWUP, c.crisisId)
+        assertTrue(c.selectCrisisChoice("x"))
+        c.advanceTo(5)
+        assertNull(c.crisisId)
+        assertTrue(c.pendingAftermath.isEmpty(), "the second record is dropped")
     }
 
     @Test
@@ -237,5 +250,6 @@ class AftermathSessionTest {
     private companion object {
         const val SOURCE = "event_src"
         const val FOLLOWUP = "event_after_test"
+        const val FOLLOWUP_2 = "event_after_test_2"
     }
 }

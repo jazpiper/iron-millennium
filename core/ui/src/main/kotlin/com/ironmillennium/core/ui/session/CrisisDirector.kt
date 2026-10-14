@@ -72,6 +72,13 @@ class CrisisDirector(
 
     fun eventById(id: String): HistoricalEvent? = eventRepository.getEventById(id)?.let(::scaled)
 
+    /** [id] was resolved less than its recurrence cooldown before [turn] (the rule every recurring crisis keeps). */
+    fun recentlyResolved(id: String, turn: Int): Boolean {
+        val last = lastResolved[id] ?: return false
+        val cooldown = eventRepository.getEventById(id)?.recurrence?.cooldownTurns ?: EventRecurrence.DEFAULT_COOLDOWN_TURNS
+        return turn - last < cooldown
+    }
+
     /** Follow-up [id] (N3) scaled like any crisis, its description opened by the aftermath [lead] line. */
     fun followup(id: String, lead: String): HistoricalEvent? =
         eventRepository.getEventById(id)?.let { scaled(it.copy(description = "$lead\n${it.description}")) }

@@ -497,9 +497,11 @@ class GameSessionController(
 
     private fun aftermathContext(): AftermathContext {
         val player = turnEngine.playerNation
-        return AftermathContext(worldState.leaders[player].orEmpty(), government, engine.state.isAtWar, engine.state.stability) { code ->
-            NationId.fromString(code)?.takeIf { it != player }?.let { worldState.getRelation(player, it) }
-        }
+        return AftermathContext(
+            worldState.leaders[player].orEmpty(), government, engine.state.isAtWar, engine.state.stability,
+            relation = { code -> NationId.fromString(code)?.takeIf { it != player }?.let { worldState.getRelation(player, it) } },
+            recent = { id -> crisis.recentlyResolved(id, engine.state.turn) }
+        )
     }
 
     /** A crisis id of a saved turn: repository events, or the code-built regime crisis (only ever restored resolved). */
