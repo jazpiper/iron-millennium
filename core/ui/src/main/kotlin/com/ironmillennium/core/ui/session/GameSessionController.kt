@@ -701,6 +701,7 @@ class GameSessionController(
         val successionBefore = lastPlayerSuccession
         var snapshot: TurnSnapshot
         val collapsed: Boolean
+        val session: SessionState
         // The cast step stays inside the rollback too: a retry must not record a step's chronicle facts twice.
         try {
             val result = stepSimulation()
@@ -723,6 +724,8 @@ class GameSessionController(
                 lowStreak >= RegimeTransition.LOW_STABILITY_TURNS
             // POLITICS_PLAN §3.3: the first two extended collapses raise the regime-transition crisis; the third ends the reign.
             if (collapsed && extended && reignRecords.regimeCrises < RegimeTransition.MAX_CRISES) regimeCrisisPending = true
+            // Seating the scheduled successor first: the cast step reads the new government's leaning and reserved names.
+            session = _sessionState.value.let { it.copy(playerLeaderName = seatPlayerLeader() ?: it.playerLeaderName) }
             advanceCast(completedTurn, resolvedCrisis, warBefore, result.playerSuccession, opinionBefore)
         } catch (e: Throwable) {
             lastPlayerSuccession = successionBefore
@@ -730,7 +733,6 @@ class GameSessionController(
             throw e
         }
         val turnsCompleted = completedTurn
-        val session = _sessionState.value.let { it.copy(playerLeaderName = seatPlayerLeader() ?: it.playerLeaderName) }
         val phase = when {
             collapsed && !regimeCrisisPending -> SessionPhase.ENDED
             session.phase == SessionPhase.CAMPAIGN && completedTurn >= CAMPAIGN_TURNS -> SessionPhase.CAMPAIGN_COMPLETE
