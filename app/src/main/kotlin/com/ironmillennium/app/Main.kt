@@ -203,6 +203,7 @@ fun executeCommand(
         CliCommand.Continue -> handleContinueCommand(controller)
         CliCommand.Retire -> handleRetireCommand(controller)
         is CliCommand.Report -> handleReportCommand(controller, command)
+        CliCommand.Cast -> println(castScreen(controller))
         CliCommand.ReportCount -> println("[*] 접수된 AI 콘텐츠 신고: ${controller.gameStateRepository.aiContentReports.count()}건")
         is CliCommand.ReportExport -> handleReportsExport(controller, command.path)
         is CliCommand.Usage -> println(command.message)
@@ -224,6 +225,17 @@ fun renderCurrentScreen(controller: GameSessionController, renderer: AnsiBunkerR
             scorecardScreen(controller, renderer) ?: "[*] 공식 통치 평가는 Turn ${GameSessionController.CAMPAIGN_TURNS} 완료 시 확정됩니다."
         )
     }
+}
+
+/** The `cast` view: each member's role, leaning, speech, loyalty/influence and background, then recent chronicle lines. */
+fun castScreen(controller: GameSessionController): String {
+    val roster = controller.castRoster()
+    if (roster.members.isEmpty()) return "[-] 등장인물 데이터가 없습니다."
+    val members = roster.members.joinToString("\n") { m ->
+        "  [${m.role}] ${m.name} · ${m.leaning} · 충성도 ${m.loyalty} · 영향력 ${m.influence}\n      ${m.speech} | ${m.background}"
+    }
+    val chronicle = roster.chronicle.takeIf { it.isNotEmpty() }?.joinToString("\n", "\n[최근 연대기]\n") { "  $it" }.orEmpty()
+    return "[등장인물]\n$members$chronicle"
 }
 
 /** The frozen official scorecard plus, past T120, the recent-window grade and reign records; null before T120. */
@@ -548,6 +560,7 @@ fun printHelp() {
         saves             - List all save slots and metadata
         settings [N]      - AI narration model options (default: off, templates); choose by number (모델 / 설정)
         score             - View the official T120 scorecard (+ recent 10-year grade and records past T120)
+        cast, 인물        - Show the cast (ministers, opposition, reporter, rival) and recent chronicle lines
         s, sign           - Sign & approve monthly briefing
         opt <A|B|C|D>     - Select crisis resolution choice (1-4 also work in the crisis view)
         c <directive>     - Issue natural language presidential directive

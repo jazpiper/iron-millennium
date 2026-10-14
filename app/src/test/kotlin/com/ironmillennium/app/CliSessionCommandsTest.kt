@@ -114,6 +114,21 @@ class CliSessionCommandsTest {
     }
 
     @Test
+    fun castCommandListsTheSevenMembersAndRecentChronicleLines() {
+        assertEquals(CliCommand.Cast, CliCommandParser.parse("cast", com.ironmillennium.core.ui.model.WarRoomScreenView.DASHBOARD, false))
+        assertEquals(CliCommand.Cast, CliCommandParser.parse("인물", com.ironmillennium.core.ui.model.WarRoomScreenView.DASHBOARD, false))
+        val controller = GameSessionController(aiGameMaster = AiGameMaster(UnavailableLlmEngine()), audioService = NoOpAudioEngineService())
+        controller.startSession("KOR", gameSeed = 3L)
+        TurnDriver(controller).playthrough(3)
+        val out = captureOut { executeCommand(controller, AnsiBunkerRenderer(), TurnDriver(controller), CliCommand.Cast) }
+        val cast = requireNotNull(controller.cast)
+        for (m in cast.members) assertTrue(out.contains(m.name), out)
+        assertTrue(out.contains("[국방 장관]") && out.contains("[야당 대표]") && out.contains("[정치부 기자]"), out)
+        assertTrue(out.contains("[최근 연대기]"), out)
+        controller.close()
+    }
+
+    @Test
     fun resumeLoadsTheAutosaveAndQuitMessageTracksTheLastCommit() {
         val db = tempDir.resolve("save.db")
         GameStateRepository.openFile(db).use { repo ->

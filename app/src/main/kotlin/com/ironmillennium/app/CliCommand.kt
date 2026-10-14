@@ -33,6 +33,9 @@ sealed class CliCommand {
     data class Auto(val turns: Int) : CliCommand()
     data class Report(val reason: AiReportReason, val note: String?) : CliCommand()
     data object ReportCount : CliCommand()
+
+    /** The fictional cast and the latest chronicle lines (NARRATIVE_PLAN N2). */
+    data object Cast : CliCommand()
     data class ReportExport(val path: String) : CliCommand()
 
     /** Recognised command with missing/invalid arguments; [message] is the usage line to print. */
@@ -111,6 +114,7 @@ object CliCommandParser {
                 val n = if (arg.isEmpty()) DEFAULT_AUTO_TURNS else arg.toIntOrNull()
                 if (n == null || n < 1) CliCommand.Usage("[-] Usage: auto <N> (N >= 1)") else CliCommand.Auto(n)
             }
+            "cast", "인물" -> CliCommand.Cast
             "report" -> parseReport(arg)
             "reports" -> parseReports(arg)
             else -> CliCommand.Unknown(cmd)
