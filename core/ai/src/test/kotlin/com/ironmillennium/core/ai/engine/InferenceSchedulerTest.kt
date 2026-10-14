@@ -52,6 +52,51 @@ class InferenceSchedulerTest {
     }
 
     @Test
+    @DisplayName("Queued SPECULATIVE requests start highest priority first, FIFO among equals; a running one is not preempted")
+    fun testSpeculativePriorityOrder() = runTest {
+        val fake = GatedFakeLlmEngine()
+        val scheduler = InferenceScheduler(fake, backgroundScope)
+
+        val running = scheduler.submit(prompt, GrammarType.NONE, sampling, Lane.SPECULATIVE, priority = 0)
+        runCurrent()
+        val low = scheduler.submit(prompt, GrammarType.NONE, sampling, Lane.SPECULATIVE, priority = 1)
+        val highFirst = scheduler.submit(prompt, GrammarType.NONE, sampling, Lane.SPECULATIVE, priority = 5)
+        val highSecond = scheduler.submit(prompt, GrammarType.NONE, sampling, Lane.SPECULATIVE, priority = 5)
+        runCurrent()
+        assertEquals(listOf(running.id), fake.requests.map { it.id }, "no intra-lane preemption")
+
+        for (handle in listOf(running, highFirst, highSecond, low)) {
+            fake.complete(handle.id, "ok")
+            runCurrent()
+        }
+        assertEquals(listOf(running.id, highFirst.id, highSecond.id, low.id), fake.requests.map { it.id })
+        assertTrue(scheduler.isIdle())
+    }
+
+    @Test
+    @DisplayName("A preempted SPECULATIVE request re-queues at the head and beats queued requests of equal priority")
+    fun testPreemptedRequeuesAtHead() = runTest {
+        val fake = GatedFakeLlmEngine()
+        val scheduler = InferenceScheduler(fake, backgroundScope)
+
+        val first = scheduler.submit(prompt, GrammarType.NONE, sampling, Lane.SPECULATIVE, priority = 2)
+        val second = scheduler.submit(prompt, GrammarType.NONE, sampling, Lane.SPECULATIVE, priority = 2)
+        runCurrent()
+        val fg = scheduler.submit(prompt, GrammarType.COMMAND_INTERPRETER, SamplingProfiles.COMMAND, Lane.FOREGROUND)
+        runCurrent()
+        fake.complete(fg.id, "{}")
+        runCurrent()
+        assertEquals(listOf(first.id, fg.id, first.id), fake.requests.map { it.id }, "preempted request restarts before its equal")
+
+        fake.complete(first.id, "a")
+        runCurrent()
+        fake.complete(second.id, "b")
+        runCurrent()
+        assertEquals("a", first.await().text)
+        assertEquals("b", second.await().text)
+    }
+
+    @Test
     @DisplayName("A handle cancelled before it starts completes as CANCELLED and never reaches the engine")
     fun testCancelBeforeStartNotLost() = runTest {
         val fake = GatedFakeLlmEngine()

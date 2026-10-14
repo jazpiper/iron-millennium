@@ -34,7 +34,8 @@ class InferenceHandle internal constructor(
 /**
  * Single-worker inference queue in front of the engine, which it owns. FOREGROUND requests run before
  * SPECULATIVE ones and preempt a running SPECULATIVE request; the preempted request is re-queued at
- * the head of its lane unless its handle was cancelled.
+ * the head of its lane unless its handle was cancelled. SPECULATIVE requests start highest priority
+ * first, FIFO among equals; a running one is never preempted by a higher-priority SPECULATIVE request.
  *
  * [scope] should be single-threaded: the engine is not required to be thread-safe.
  */
@@ -44,7 +45,7 @@ class InferenceScheduler(
 ) {
     enum class Lane { FOREGROUND, SPECULATIVE }
 
-    private class Task(val request: LlmRequest, val lane: Lane) {
+    private class Task(val request: LlmRequest, val lane: Lane, val priority: Int) {
         val visible = MutableStateFlow(Visible("", closed = false))
         val done = CompletableDeferred<LlmEvent.Done>()
         var cancelled = false   // guarded by lock
@@ -82,8 +83,9 @@ class InferenceScheduler(
         invokeOnCompletion { drainPending().forEach { it.finish(cancelledDone(it)) } }
     }
 
-    fun submit(prompt: PromptParts, grammar: GrammarType, sampling: SamplingParams, lane: Lane): InferenceHandle {
-        val task = Task(LlmRequest(ids.incrementAndGet(), prompt, grammar, sampling), lane)
+    /** [priority] orders the SPECULATIVE lane (higher first); FOREGROUND ignores it. */
+    fun submit(prompt: PromptParts, grammar: GrammarType, sampling: SamplingParams, lane: Lane, priority: Int = 0): InferenceHandle {
+        val task = Task(LlmRequest(ids.incrementAndGet(), prompt, grammar, sampling), lane, priority)
         val accepted = synchronized(lock) {
             if (!running) return@synchronized false
             tasks[task.request.id] = task
@@ -144,7 +146,7 @@ class InferenceScheduler(
     private suspend fun CoroutineScope.workLoop() {
         while (true) {
             val task = synchronized(lock) {
-                (foreground.removeFirstOrNull() ?: speculative.removeFirstOrNull())?.also { current = it }
+                (foreground.removeFirstOrNull() ?: popHighestSpeculative())?.also { current = it }
             }
             if (task == null) {
                 wake.receive()
@@ -171,6 +173,17 @@ class InferenceScheduler(
             }
         }
     }
+
+    /** Caller holds [lock]. The first of the highest priority wins, so a re-queued (head) task beats its equals. */
+    private fun popHighestSpeculative(): Task? {
+        if (speculative.isEmpty()) return null
+        var best = 0
+        for (i in 1 until speculative.size) if (speculative[i].priority > speculative[best].priority) best = i
+        return speculative.removeAt(best)
+    }
+
+    /** True when nothing is queued or running. */
+    fun isIdle(): Boolean = synchronized(lock) { current == null && foreground.isEmpty() && speculative.isEmpty() }
 
     private suspend fun execute(task: Task) {
         val text = StringBuilder()
