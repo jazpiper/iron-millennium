@@ -1,5 +1,6 @@
 package com.ironmillennium.core.ai.service
 
+import com.ironmillennium.core.ai.catalog.NarrationModel
 import com.ironmillennium.core.ai.command.FilterVerdict
 import com.ironmillennium.core.ai.command.RealismFilter
 import com.ironmillennium.core.ai.engine.FinishReason
@@ -13,6 +14,13 @@ import com.ironmillennium.core.ai.engine.TokenCounter
 import com.ironmillennium.core.ai.model.AiPersona
 import com.ironmillennium.core.ai.model.CommandInterpretationResult
 import com.ironmillennium.core.ai.model.TurnNarrativeReport
+import com.ironmillennium.core.ai.narrative.Admission
+import com.ironmillennium.core.ai.narrative.GenerationBudget
+import com.ironmillennium.core.ai.narrative.GenerationRequest
+import com.ironmillennium.core.ai.narrative.NarrativeGenerator
+import com.ironmillennium.core.ai.narrative.NarrativeKind
+import com.ironmillennium.core.ai.narrative.NarrativeValidator
+import com.ironmillennium.core.ai.narrative.ThermalLevel
 import com.ironmillennium.core.ai.parser.CommandParseOutcome
 import com.ironmillennium.core.ai.parser.JsonGuardFallbackParser
 import com.ironmillennium.core.ai.parser.ModifierBounds
@@ -35,6 +43,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -84,19 +93,44 @@ class AiGameMaster private constructor(
     private val scheduler = InferenceScheduler(engine, scope)
     private val closed = AtomicBoolean(false)
 
-    val preGenQueue = SpeculativePreGenQueue(scheduler, fallbackProvider, SamplingProfiles.turnReport())
+    val preGenQueue = SpeculativePreGenQueue(
+        scheduler, fallbackProvider, SamplingProfiles.turnReport(), lanePriority = NarrativeKind.BRIEFING.schedulerPriority
+    )
+
+    /** Free-text narrative kinds below the briefing; no session caller until N2. */
+    val narrative = NarrativeGenerator(scheduler)
 
     @Volatile
     var activePersona: AiPersona = initialPersona
         private set
 
-    /** Thermal state MODERATE or worse: shrinks the turn-report output budget for subsequent generations. */
+    /** MODERATE or worse shrinks the turn-report output cap; the level also keys the per-turn [GenerationBudget]. */
     @Volatile
-    var thermalDegraded: Boolean = false
+    var thermalLevel: ThermalLevel = ThermalLevel.NONE
         set(value) {
             field = value
-            preGenQueue.profile = SamplingProfiles.turnReport(value)
+            preGenQueue.profile = SamplingProfiles.turnReport(value.degraded)
         }
+
+    /** Alias of [thermalLevel] ≥ MODERATE; setting it picks MODERATE or NONE. */
+    var thermalDegraded: Boolean
+        get() = thermalLevel.degraded
+        set(value) {
+            thermalLevel = if (value) ThermalLevel.MODERATE else ThermalLevel.NONE
+        }
+
+    /**
+     * The session's effective model (device tier of the [GenerationBudget]). Defaults to the top tier so an injected
+     * engine is not throttled; [NarrationModel.NONE] never calls the engine.
+     */
+    @Volatile
+    var narrationModel: NarrationModel = NarrationModel.GEMMA4_E2B
+
+    /** What this turn's briefing would cost the budget. */
+    val briefingRequest: GenerationRequest
+        get() = GenerationRequest(NarrativeKind.BRIEFING, preGenQueue.profile.maxTokens)
+
+    fun admit(requests: List<GenerationRequest>): Admission = GenerationBudget.admit(narrationModel, thermalLevel, requests)
 
     /** Stable-prefix era (single writer: the session). A change drops every briefing pre-generated on the old prefix. */
     @Volatile
@@ -146,28 +180,44 @@ class AiGameMaster private constructor(
 
     fun speculate(turn: Int, candidates: List<Candidate>): EnqueueResult = preGenQueue.beginSpeculation(turn, candidates)
 
-    /** Non-suspending; a miss yields a deterministic fallback with its [MissReason]. */
+    /** Non-suspending; a miss or a [NarrativeValidator] rejection yields a deterministic fallback with its [MissReason]. */
     fun briefing(turn: Int, candidate: Candidate): Briefing {
         val briefing = preGenQueue.acquire(turn, candidate)
-        if (briefing !is Briefing.Generated || NarrativeReportValidator.deniedName(briefing.report, deniedNames) == null) return briefing
-        return Briefing.Fallback(fallbackProvider(turn, candidate.choiceId), MissReason.DENIED_NAME)
+        if (briefing !is Briefing.Generated) return briefing
+        val violation = NarrativeValidator.check(briefing.report, deniedNames) ?: return briefing
+        val reason = when (violation.rule) {
+            NarrativeValidator.Rule.DENIED_NAME -> MissReason.DENIED_NAME
+            NarrativeValidator.Rule.STATE_NUMBER -> MissReason.STATE_NUMBER
+            NarrativeValidator.Rule.OFF_CAST_NAME -> MissReason.OFF_CAST_NAME
+        }
+        return Briefing.Fallback(fallbackProvider(turn, candidate.choiceId), reason)
     }
 
     /**
-     * Deterministic filter first; undecided commands go to the model on the FOREGROUND lane.
-     * No first token within [COMMAND_TTFT_DEADLINE_MS], no result within [COMMAND_SOFT_CAP_MS] or unusable
-     * output → deferred zero-modifier result.
+     * Deterministic filter first; undecided commands go to the model on the FOREGROUND lane ([NarrationModel.NONE]:
+     * deferred without a call). No first token within [COMMAND_TTFT_DEADLINE_MS], no result within
+     * [COMMAND_SOFT_CAP_MS] or unusable output → deferred zero-modifier result.
      */
     suspend fun interpretCommand(text: String, ctx: CommandContext = CommandContext()): CommandInterpretationResult =
         when (val verdict = RealismFilter.screen(text, ctx.techTier, ctx.nationId, ctx.leaderTitle)) {
             is FilterVerdict.Final -> verdict.result
-            is FilterVerdict.NeedsInterpretation -> interpretWithModel(verdict.prompt, ctx.techTier)
+            is FilterVerdict.NeedsInterpretation ->
+                if (narrationModel == NarrationModel.NONE) RealismFilter.deferredResult() else interpretWithModel(verdict.prompt, ctx.techTier)
         }
+
+    /** Test hook: blocks until no speculative work is queued or running; false on timeout. */
+    fun awaitIdle(timeoutMs: Long): Boolean = runBlocking {
+        withTimeoutOrNull(timeoutMs) {
+            while (!(preGenQueue.isIdle() && narrative.isIdle() && scheduler.isIdle())) delay(IDLE_POLL_MS)
+            true
+        } ?: false
+    }
 
     /** Stops speculation and the inference worker, then closes the engine. Idempotent. */
     suspend fun shutdown() {
         if (!closed.compareAndSet(false, true)) return
         preGenQueue.close()
+        narrative.close()
         scheduler.shutdown()
         ownedDispatcher?.close()
     }
@@ -214,6 +264,8 @@ class AiGameMaster private constructor(
 
         /** Total budget from submit to parsed result (docs/ONDEVICE_RUNTIME_SPEC.md §4.3). */
         const val COMMAND_SOFT_CAP_MS: Long = 12_000L
+
+        private const val IDLE_POLL_MS: Long = 5L
 
         private val DEFAULT_FALLBACK: (Int, String) -> TurnNarrativeReport =
             { turn, _ -> JsonGuardFallbackParser.createTurnFallbackReport(turn) }

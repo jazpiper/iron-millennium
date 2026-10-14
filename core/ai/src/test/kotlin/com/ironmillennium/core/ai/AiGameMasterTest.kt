@@ -1,5 +1,6 @@
 package com.ironmillennium.core.ai
 
+import com.ironmillennium.core.ai.catalog.NarrationModel
 import com.ironmillennium.core.ai.engine.FinishReason
 import com.ironmillennium.core.ai.engine.GrammarType
 import com.ironmillennium.core.ai.engine.LlmEngine
@@ -11,6 +12,8 @@ import com.ironmillennium.core.ai.engine.SamplingProfiles
 import com.ironmillennium.core.ai.model.AiPersona
 import com.ironmillennium.core.ai.model.CommandDisposition
 import com.ironmillennium.core.ai.model.CommandInterpretationResult
+import com.ironmillennium.core.ai.narrative.NarrativeKind
+import com.ironmillennium.core.ai.narrative.ThermalLevel
 import com.ironmillennium.core.ai.persona.PersonaMetrics
 import com.ironmillennium.core.ai.pregen.Briefing
 import com.ironmillennium.core.ai.pregen.Candidate
@@ -111,6 +114,66 @@ class AiGameMasterTest {
         runCurrent()
         assertEquals(SamplingProfiles.TURN_REPORT_DEGRADED_MAX_TOKENS, fake.lastRequest().sampling.maxTokens)
         gm.shutdown()
+    }
+
+    @Test
+    @DisplayName("thermalLevel drives the output cap and the budget; thermalDegraded is its MODERATE alias")
+    fun testThermalLevelAndBudget() = runTest {
+        val gm = AiGameMaster(GatedFakeLlmEngine(), backgroundScope)
+        assertEquals(listOf(NarrativeKind.BRIEFING), gm.admit(listOf(gm.briefingRequest)).admitted)
+
+        gm.thermalLevel = ThermalLevel.MODERATE
+        assertTrue(gm.thermalDegraded)
+        assertEquals(SamplingProfiles.TURN_REPORT_DEGRADED_MAX_TOKENS, gm.briefingRequest.maxTokens)
+        gm.thermalLevel = ThermalLevel.SEVERE
+        assertEquals(listOf(NarrativeKind.BRIEFING), gm.admit(listOf(gm.briefingRequest)).rejected)
+
+        gm.thermalDegraded = false
+        assertEquals(ThermalLevel.NONE, gm.thermalLevel)
+        assertEquals(SamplingProfiles.TURN_REPORT_MAX_TOKENS, gm.briefingRequest.maxTokens)
+        gm.narrationModel = NarrationModel.NONE
+        assertTrue(gm.admit(listOf(gm.briefingRequest)).admitted.isEmpty())
+        gm.shutdown()
+    }
+
+    @Test
+    @DisplayName("With narration off an undecided command is deferred without calling the engine")
+    fun testNarrationOffNeverCallsTheEngine() = runTest {
+        val fake = GatedFakeLlmEngine()
+        val gm = AiGameMaster(fake, backgroundScope)
+        gm.narrationModel = NarrationModel.NONE
+        assertDeferred(gm.interpretCommand("국가 핵심 기간망 통신 인프라 및 전산 보안 투자"))
+        runCurrent()
+        assertTrue(fake.requests.isEmpty())
+        gm.shutdown()
+    }
+
+    @Test
+    @DisplayName("A generated briefing stating a state number falls back with STATE_NUMBER")
+    fun testBriefingStateNumberFallsBack() = runTest {
+        val fake = GatedFakeLlmEngine()
+        val gm = AiGameMaster(fake, backgroundScope)
+        val candidate = Candidate("a", PromptParts("S", "a"))
+        gm.speculate(4, listOf(candidate))
+        runCurrent()
+        fake.complete(fake.lastRequest().id, Fixtures.VALID_REPORT_JSON.replace("외교적 돌파구가 마련되었습니다.", "지지율 62 기록"))
+        runCurrent()
+        assertEquals(MissReason.STATE_NUMBER, (gm.briefing(4, candidate) as Briefing.Fallback).reason)
+        gm.shutdown()
+    }
+
+    @Test
+    @DisplayName("awaitIdle returns once the speculative briefing is cached")
+    fun testAwaitIdle() {
+        val gm = AiGameMaster(MockLlmEngine(tokenDelayMs = 2))
+        try {
+            val candidate = Candidate("a", PromptParts("S", "a"))
+            gm.speculate(3, listOf(candidate))
+            assertTrue(gm.awaitIdle(5_000))
+            assertTrue(gm.briefing(3, candidate) is Briefing.Generated)
+        } finally {
+            gm.close()
+        }
     }
 
     @Test

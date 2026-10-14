@@ -31,11 +31,13 @@ sealed interface Briefing {
 
 /**
  * [OVER_BUDGET]: the prompt exceeded [SystemPromptBuilder.INPUT_TOKEN_CEILING] and was never sent to the model.
- * [DENIED_NAME]: generated, but the text named a denied real person (set by AiGameMaster, never by the queue).
+ * [DENIED_NAME], [STATE_NUMBER], [OFF_CAST_NAME]: generated, but rejected by the narrative validator (set by
+ * AiGameMaster, never by the queue).
  */
-enum class MissReason { NOT_REQUESTED, QUEUED, IN_FLIGHT, FAILED, STALE, PAUSED, CLOSED, OVER_BUDGET, DENIED_NAME }
+enum class MissReason { NOT_REQUESTED, QUEUED, IN_FLIGHT, FAILED, STALE, PAUSED, CLOSED, OVER_BUDGET, DENIED_NAME, STATE_NUMBER, OFF_CAST_NAME }
 
-data class Candidate(val choiceId: String, val prompt: PromptParts, val priority: Int = 0)
+/** [seed] goes into the request's sampling (real engines); it is not part of the cache identity. */
+data class Candidate(val choiceId: String, val prompt: PromptParts, val priority: Int = 0, val seed: Long? = null)
 
 data class EnqueueResult(val generation: Long, val accepted: List<String>, val dropped: List<String>)
 
@@ -79,7 +81,9 @@ class SpeculativePreGenQueue(
     /** Applies to jobs started after the change (e.g. thermal degradation). */
     @Volatile var profile: SamplingParams,
     val cacheCapacity: Int = 8,
-    private val bounds: ModifierBounds = ModifierBounds()
+    private val bounds: ModifierBounds = ModifierBounds(),
+    /** SPECULATIVE-lane priority of every job (AiGameMaster passes the briefing's). */
+    private val lanePriority: Int = 0
 ) : AutoCloseable {
 
     private data class PreGenJob(val key: PreGenKey, val candidate: Candidate, val priority: Int, val attempt: Int = 0)
@@ -228,6 +232,9 @@ class SpeculativePreGenQueue(
         wake.trySend(Unit)
     }
 
+    /** True when no job is queued or running (a paused queue with work left is not idle). */
+    fun isIdle(): Boolean = synchronized(lock) { pending.isEmpty() && inFlight == null }
+
     fun clearCache() {
         synchronized(lock) { cache.clear() }
     }
@@ -244,7 +251,8 @@ class SpeculativePreGenQueue(
     }
 
     private suspend fun run(job: PreGenJob) {
-        val handle = scheduler.submit(job.candidate.prompt, GrammarType.TURN_REPORT_V2, profile, InferenceScheduler.Lane.SPECULATIVE)
+        val sampling = job.candidate.seed?.let { profile.copy(seed = it) } ?: profile
+        val handle = scheduler.submit(job.candidate.prompt, GrammarType.TURN_REPORT_V2, sampling, InferenceScheduler.Lane.SPECULATIVE, lanePriority)
         val stale = synchronized(lock) {
             inFlightHandle = handle
             if (paused) inFlightPausedOut = true
