@@ -9,10 +9,13 @@ import com.ironmillennium.core.ai.engine.MockLlmEngine
 import com.ironmillennium.core.ai.narrative.NarrativeValidator
 import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.database.repository.GameStateRepository
+import com.ironmillennium.core.engine.rules.SimulationConstants
 import com.ironmillennium.core.engine.world.NationId
 import com.ironmillennium.core.engine.world.agent.LeaderProfileCatalog
+import com.ironmillennium.core.engine.world.agent.LeaderSuccession
 import com.ironmillennium.core.engine.world.diplomacy.DiplomaticMessage
 import com.ironmillennium.core.engine.world.diplomacy.PlayerDiplomacyRules
+import com.ironmillennium.core.engine.world.state.NpcMemory
 import com.ironmillennium.core.ui.model.ChronicleType
 import com.ironmillennium.core.ui.model.DiplomacyFeedbackState
 import com.ironmillennium.core.ui.model.LetterState
@@ -231,6 +234,133 @@ class DiplomacySessionTest {
         c.turn(ai)
         assertTrue(ai.awaitIdle(5_000))
         assertFalse(c.replies().single().isAiGenerated)
+    }
+
+    @Test
+    fun aCampaignHandoverDuringTheStepSignsTheReplyWithTheSuccessor() {
+        val ai = AiGameMaster(DiploEngine()).apply { narrationModel = NarrationModel.NONE }
+        val c = sessions.controller(ai = ai)
+        c.startSession("KOR", gameSeed = 3L)
+        val (nation, handover) = (2..GameSessionController.CAMPAIGN_TURNS).firstNotNullOf { t ->
+            NationId.MAJOR_NATIONS.firstOrNull { it != NationId.KOR && LeaderSuccession.scheduledChange(it, t) != null }?.let { it to t }
+        }
+        while (c.engine.state.turn < handover - 2) c.turn()
+        var replaced = false
+        while (!replaced && c.engine.state.turn <= handover + 1) {
+            val before = c.worldState.leaders[nation]
+            assertTrue(c.sendDiplomaticMessage(nation.name, "양국 우호와 대화를 이어 갑시다").delivered)
+            c.turn()
+            val after = requireNotNull(c.worldState.leaders[nation])
+            replaced = after != before
+            assertEquals("${nation.displayName} 지도자 ${after.substringBefore(" (").trim()}", c.replies().single().sender)
+        }
+        assertTrue(replaced, "the scheduled $nation handover at T$handover fell inside a message's step")
+    }
+
+    @Test
+    fun anExtendedLeaderChangeDuringTheStepDecidesTemplateOrModelByTheNewSender() {
+        val engine = DiploEngine("""{"action":"IMPROVE_RELATIONS"}""")
+        val ai = AiGameMaster(engine)
+        val c = sessions.controller(ai = ai)
+        c.startSession("KOR", gameSeed = 9L)
+        while (c.engine.state.turn <= 122) c.turn(ai)
+        fun seat(nation: NationId, name: String) {
+            val w = c.worldState
+            val term = requireNotNull(w.leaderTerms[nation])
+            c.turnEngine.worldState = w.copy(leaders = w.leaders + (nation to name), leaderTerms = w.leaderTerms + (nation to term.copy(name = name)))
+        }
+        fun seatDuringStep(nation: NationId, name: String) {
+            c.afterBillingHook = { seat(nation, name).also { c.afterBillingHook = null } }
+        }
+        val replyPrompts = { engine.prompts.count { "[LETTER]" in it && "[ACTION] ${rules.rule(DiplomaticMessage.IMPROVE_RELATIONS).label}" in it } }
+
+        // Fictional at sending, a real (catalog) leader when the reply is written: theirs, and a template.
+        val real = LeaderProfileCatalog.PROFILES.first { it.nation == NationId.USA }.name
+        assertTrue(c.sendDiplomaticMessage("USA", "우호를 다집시다").delivered)
+        seatDuringStep(NationId.USA, real)
+        c.turn(ai)
+        assertTrue(ai.awaitIdle(5_000))
+        var reply = c.replies().single()
+        assertEquals("미국 지도자 ${real.substringBefore(" (").trim()}", reply.sender)
+        assertFalse(reply.isAiGenerated)
+        assertEquals(0, replyPrompts())
+
+        // Real at sending, fictional when the reply is written: the fictional successor's model reply.
+        val fictional = requireNotNull(c.worldState.leaders[NationId.JPN])
+        seat(NationId.JPN, LeaderProfileCatalog.PROFILES.first { it.nation == NationId.JPN }.name)
+        assertTrue(c.sendDiplomaticMessage("JPN", "우호를 다집시다").delivered)
+        seatDuringStep(NationId.JPN, fictional)
+        c.turn(ai)
+        assertTrue(ai.awaitIdle(5_000))
+        reply = c.replies().single()
+        assertEquals("일본 지도자 ${fictional.substringBefore(" (").trim()}", reply.sender)
+        assertTrue(reply.isAiGenerated, reply.toString())
+        assertEquals(1, replyPrompts())
+    }
+
+    /** KOR on seed 42 with CHN at -95 and no deterrent: CHN declares war on the third turn (AiWarDeclarationTest). */
+    private fun rivalCrisis(c: GameSessionController) {
+        c.startSession("KOR", gameSeed = 42L)
+        val world = c.turnEngine.worldState
+        c.turnEngine.worldState = world.copy(
+            relations = world.relations + mapOf((NationId.CHN to NationId.KOR) to -95.0, (NationId.KOR to NationId.CHN) to -95.0)
+        )
+        c.engine.state.bonusDeterrence = -100.0
+    }
+
+    @Test
+    fun aNationAtWarWithThePlayerIsRefusedWithoutCostOrModelCall() {
+        val engine = DiploEngine("""{"action":"IMPROVE_RELATIONS"}""")
+        val c = sessions.controller(ai = AiGameMaster(engine))
+        rivalCrisis(c)
+        repeat(3) { c.advanceTurn() }
+        assertEquals("CHN", c.activeWarTarget?.targetNationId, "fixture must be at war with CHN")
+        val pp = c.engine.state.politicalPowerOffset
+        val relation = c.worldState.getRelation(NationId.CHN, NationId.KOR)
+        val fb = c.sendDiplomaticMessage("CHN", "양국 우호와 대화를 이어 갑시다")
+        assertFalse(fb.delivered)
+        assertTrue(fb.report.contains("전쟁 중"), fb.report)
+        assertEquals(pp, c.engine.state.politicalPowerOffset)
+        assertEquals(relation, c.worldState.getRelation(NationId.CHN, NationId.KOR))
+        assertTrue(c.diplomacyUses.isEmpty())
+        assertEquals(0, engine.prompts.count { "[DIPLO]" in it })
+        assertTrue(c.sendDiplomaticMessage("USA", "양국 우호와 대화를 이어 갑시다").delivered, "other nations still take messages")
+    }
+
+    /**
+     * A WAR_CRISIS rival not yet at war still takes messages. One accepted IMPROVE_RELATIONS moves the relation by at most
+     * the cap (undamped below 0), so at -95 the standoff keeps counting and the war comes on the same turn as without it.
+     */
+    @Test
+    fun anAcceptedMessageToAWarCrisisRivalStaysInsideTheCapAndLeavesTheStandoff() {
+        fun play(message: Boolean): Int? {
+            val c = sessions.controller(ai = AiGameMaster(DiploEngine("""{"action":"IMPROVE_RELATIONS"}""")))
+            rivalCrisis(c)
+            // Goodwill and full credibility make the rival accept, the case that could undercut the war logic.
+            val w = c.worldState
+            c.turnEngine.worldState = w.copy(
+                credibility = w.credibility + (NationId.KOR to 100.0),
+                memories = w.memories + (NationId.CHN to (w.memories[NationId.CHN] ?: NpcMemory()).let { m -> m.copy(goodwill = m.goodwill + (NationId.KOR to 100.0)) })
+            )
+            val before = c.worldState.getRelation(NationId.CHN, NationId.KOR)
+            val fb = if (message) c.sendDiplomaticMessage("CHN", "양국 우호와 대화를 이어 갑시다") else null
+            if (fb != null) {
+                assertTrue(fb.delivered && fb.accepted, fb.toString())
+                val after = c.worldState.getRelation(NationId.CHN, NationId.KOR)
+                assertTrue(after - before in 0.0..rules.caps.relation, "$before -> $after")
+                assertTrue(after <= SimulationConstants.WAR_CRISIS_RELATION, "still in WAR_CRISIS: $after")
+            }
+            var warTurn: Int? = null
+            while (warTurn == null && c.engine.state.turn <= 6) {
+                c.advanceTurn()
+                if (c.activeWarTarget != null) warTurn = c.engine.state.turn
+            }
+            return warTurn
+        }
+        val withMessage = play(message = true)
+        val without = play(message = false)
+        assertTrue(without != null, "fixture must reach war")
+        assertEquals(without, withMessage)
     }
 
     @Test

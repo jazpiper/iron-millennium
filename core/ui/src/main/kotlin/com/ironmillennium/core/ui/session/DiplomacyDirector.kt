@@ -42,16 +42,18 @@ class DiplomacyDirector(private val aiGameMaster: AiGameMaster) {
     fun takeReply(): LetterFact? = pendingReply.also { pendingReply = null }
 
     /**
-     * Refusals (bad target, text, data or budget) cost nothing and call no model. Blocks via runBlocking for the model's
-     * deadline: call off the UI thread.
+     * Refusals (bad target, [enemy] at war with the player, text, data or budget) cost nothing and call no model. Blocks
+     * via runBlocking for the model's deadline: call off the UI thread.
      */
-    fun send(targetCode: String, text: String, turnEngine: TurnEngine, gameSeed: Long): DiplomacyOutcome {
+    fun send(targetCode: String, text: String, turnEngine: TurnEngine, gameSeed: Long, enemy: NationId?): DiplomacyOutcome {
         val rules = PlayerDiplomacyRules.CURRENT
             ?: return refused("외교 서한 데이터를 읽지 못했습니다: ${PlayerDiplomacyRules.loadFailure ?: "messages.json 없음"}")
         val player = turnEngine.playerNation
         val world = turnEngine.worldState
         val target = NationId.fromString(targetCode.trim())?.takeIf { it.isMajor && it != player }
             ?: return refused("서한은 주요국 정상에게만 보낼 수 있습니다: ${NationId.MAJOR_NATIONS.filter { it != player }.joinToString(", ") { it.name }}")
+        // No player-requested ceasefire exists, and a friendly action must not soften the war's own course.
+        if (target == enemy) return refused("${target.displayName}과(와)는 전쟁 중이라 서한을 보낼 수 없습니다. 전쟁은 휴전 협정으로만 끝납니다.")
         val leader = world.leaders[target] ?: return refused("${target.displayName}에는 서한을 받을 지도자가 없습니다.")
         val message = text.trim()
         if (message.isEmpty() || message.length > rules.maxChars) return refused("서한은 1~${rules.maxChars}자로 작성하십시오 (현재 ${message.length}자).")

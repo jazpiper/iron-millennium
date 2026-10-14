@@ -238,8 +238,10 @@ class NarrativeDesk(private val briefings: AiBriefingCoordinator) {
                 ?: decision?.let { PressTopic(TopicKind.DECISION, CastCoordinator.clip(it.title, 20), "${it.title}에서 '${it.choice}' 결정", it.choice, it.leaning) }
                 ?: record(ChronicleType.CAST, ChronicleType.CABINET)?.let { PressTopic(TopicKind.CAST, it.memo, it.body) }
         }
-        // The answer to the player's message always arrives, outside the world-AI letter cap.
-        val letters = letterFacts(result, worldBefore, worldAfter, player, warEnded) + listOfNotNull(reply?.takeIf { data.letters != null })
+        // The answer to the player's message arrives outside the world-AI letter cap, signed by whoever rules after the step
+        // (a handover or election may have seated a successor); dropped when the nation has no leader.
+        val answer = reply?.takeIf { data.letters != null }?.let { r -> worldAfter.leaders[r.nation]?.let { r.copy(sender = it) } }
+        val letters = letterFacts(result, worldBefore, worldAfter, player, warEnded) + listOfNotNull(answer)
         facts = DeskFacts(completedTurn + 1, topic, governmentLeaning, letters)
     }
 

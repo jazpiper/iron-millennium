@@ -736,7 +736,7 @@ class GameSessionController(
      */
     fun sendDiplomaticMessage(target: String, text: String): DiplomacyFeedbackState {
         if (!_sessionState.value.phase.acceptsTurns) return DiplomacyFeedbackState(false, "진행 중인 국정이 없어 서한을 보낼 수 없습니다.")
-        val outcome = diplomacy.send(target, text, turnEngine, gameSeed)
+        val outcome = diplomacy.send(target, text, turnEngine, gameSeed, activeWarTarget?.targetNationId?.let(NationId::fromString))
         outcome.exchange?.let { x ->
             val result = if (x.verdict.accepted) "수용" else "거부"
             val rival = castCoordinator.cast?.member(CastRole.RIVAL)?.nation == x.target
