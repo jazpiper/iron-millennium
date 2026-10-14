@@ -51,21 +51,26 @@ class EraChronicle {
      */
     fun rebuild(records: List<ChronicleRecord>, completed: Int, partial: Boolean, metrics: (EraDigest, Int) -> EraMetrics) {
         val sorted = records.sortedBy { it.seq }
+        // As live: the T120 handover and what follows it are written after chapter 1 closed, so they open chapter 2.
+        val handover = sorted.firstOrNull { it.turn == PERIOD_TURNS && it.type == ChronicleType.GOVERNMENT && it.memo.startsWith(HANDOVER_MEMO) }?.seq
+        fun turnOf(r: ChronicleRecord): Int = if (handover != null && r.turn == PERIOD_TURNS && r.seq >= handover) PERIOD_TURNS + 1 else r.turn
         val closed = mutableListOf<EraDigest>()
         var digest = EraDigest(1, 1, partial = partial)
         while (digest.fromTurn + PERIOD_TURNS - 1 <= completed) {
             val end = digest.fromTurn + PERIOD_TURNS - 1
-            val full = sorted.filter { it.turn in digest.fromTurn..end }.fold(digest, ::with)
+            val full = sorted.filter { turnOf(it) in digest.fromTurn..end }.fold(digest, ::with)
             closed += full.copy(metrics = metrics(full, end))
             digest = EraDigest(digest.chapter + 1, end + 1, partial = partial)
         }
-        val open = sorted.filter { it.turn >= digest.fromTurn }.fold(digest, ::with)
+        val open = sorted.filter { turnOf(it) >= digest.fromTurn }.fold(digest, ::with)
         state = EraState(open, closed.takeLast(NarrativePolicy.ERA_MAX_CHAPTERS))
     }
 
     companion object {
         /** One chapter per ten years. */
         const val PERIOD_TURNS: Int = TurnClock.CAMPAIGN_TURNS
+        /** Memo prefix of the T120 government handover record ("continue"). */
+        const val HANDOVER_MEMO = "정부 인계"
         private const val BODY_CHARS = 100
 
         private enum class Group(val cap: Int) { WAR(4), POLITICS(4), CRISIS(2), DIPLOMACY(2) }

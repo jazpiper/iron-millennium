@@ -311,7 +311,7 @@ class GameSessionController(
         // The handover is a government change: its record and new cabinet belong to the completed campaign (shown at T121).
         worldState.leaderTerms[turnEngine.playerNation]?.let { term ->
             val leader = term.name.substringBefore(" (")
-            castCoordinator.record(CAMPAIGN_TURNS, ChronicleType.GOVERNMENT, "정부 인계: $leader 집권", "정부 인계 $leader")
+            castCoordinator.record(CAMPAIGN_TURNS, ChronicleType.GOVERNMENT, "정부 인계: $leader 집권", "${EraChronicle.HANDOVER_MEMO} $leader")
             castCoordinator.replaceCabinet(CAMPAIGN_TURNS, gameSeed, Leaning.of(governmentIdeology), worldState.leaders.values.toSet())
         }
         _sessionState.value = _sessionState.value.copy(

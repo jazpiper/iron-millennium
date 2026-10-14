@@ -91,6 +91,15 @@ class NarrativeGenerator(private val scheduler: InferenceScheduler, val capacity
         return Narration.Fallback(template, reason)
     }
 
+    /** Forgets [key] once its caller has stored a text for it: the slot is freed and a job still running is cancelled. */
+    fun release(key: Key) {
+        val handle = synchronized(lock) {
+            slots.remove(key)
+            handles.remove(key)
+        }
+        handle?.cancel()
+    }
+
     fun isIdle(): Boolean = synchronized(lock) { slots.values.none { it.status == Status.SUBMITTED } }
 
     fun invalidate() {

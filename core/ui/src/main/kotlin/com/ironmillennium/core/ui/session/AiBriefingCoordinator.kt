@@ -130,19 +130,19 @@ class AiBriefingCoordinator(private val aiGameMaster: AiGameMaster, private val 
 
     /**
      * Stores every requested, still unstored item once: the validated model line if it arrived, else the template. From
-     * then on the stored text is final (never regenerated, also after a load).
+     * then on the stored text is final (never regenerated, also after a load); a job still running is cancelled, so it
+     * holds no generator slot or lane time in the next window (the T120 chapter at "continue").
      */
     fun settleNarration(items: List<NarrationItem>) {
         val added = mutableListOf<NarrativeEntry>()
         for (item in items) {
             val request = requested.remove(item.kind to item.key) ?: continue
+            val key = NarrativeGenerator.Key(request.turn, item.kind, item.key)
+            val generated = if (request.rejected) null else aiGameMaster.narrative.acquire(key, item.template) as? Narration.Generated
+            aiGameMaster.narrative.release(key)
             if (stored(item.kind, item.key) != null) continue
             if (request.rejected) narrative = narrative.recordMiss(item.kind)
-            val line = if (request.rejected) null else {
-                (aiGameMaster.narrative.acquire(NarrativeGenerator.Key(request.turn, item.kind, item.key), item.template) as? Narration.Generated)
-                    ?.let { aiGameMaster.validLine(it.text, item.maxChars, item.denied) }
-                    ?.takeIf { !item.noDigits || it.none(Char::isDigit) }
-            }
+            val line = generated?.let { aiGameMaster.validLine(it.text, item.maxChars, item.denied) }?.takeIf { !item.noDigits || it.none(Char::isDigit) }
             added += NarrativeEntry(item.turn, item.kind, item.key, line ?: item.template, if (line != null) NarrativeSource.AI else NarrativeSource.TEMPLATE)
         }
         if (added.isNotEmpty()) narrative = narrative.put(added)

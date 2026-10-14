@@ -5,8 +5,11 @@ import com.ironmillennium.core.ai.engine.LlmEngine
 import com.ironmillennium.core.ai.engine.LlmEvent
 import com.ironmillennium.core.ai.engine.LlmRequest
 import com.ironmillennium.core.ai.engine.MockLlmEngine
+import com.ironmillennium.core.ai.narrative.Narration
+import com.ironmillennium.core.ai.narrative.NarrativeGenerator
 import com.ironmillennium.core.ai.narrative.NarrativeKind
 import com.ironmillennium.core.ai.narrative.NarrativeSource
+import com.ironmillennium.core.ai.pregen.MissReason
 import com.ironmillennium.core.ai.service.AiGameMaster
 import com.ironmillennium.core.database.model.AiContentKind
 import com.ironmillennium.core.database.model.AiReportReason
@@ -196,6 +199,35 @@ class EraChronicleSessionTest {
         val fixed = c.eraChapters().single()
         assertTrue(fixed.paragraphs.all { it.text != null && !it.isAiGenerated }, fixed.toString())
         assertEquals(4, c.narrative.entries.count { it.kind == NarrativeKind.ERA && it.source == NarrativeSource.TEMPLATE })
+
+        // The settled jobs were cancelled: they hold none of T121's generator slots and never reach the lane after it.
+        for (p in 1..EraChapters.MODEL_PARAGRAPHS) {
+            val key = NarrativeGenerator.Key(TurnClock.CAMPAIGN_TURNS + 1, NarrativeKind.ERA, EraChapters.key(1, p))
+            assertEquals(MissReason.NOT_REQUESTED, (ai.narrative.acquire(key, "") as Narration.Fallback).reason)
+        }
+        assertTrue(ai.awaitIdle(10_000))
+        assertTrue(engine.eraPrompts.size <= 1, "only the paragraph already running at continue may have started: ${engine.eraPrompts.size}")
+        assertTrue(c.narrative.entries.none { it.kind == NarrativeKind.ERA && it.source == NarrativeSource.AI })
+    }
+
+    @Test
+    fun aRebuiltSaveFilesTheHandoverInChapterTwoAsTheLiveDigestDoes() {
+        val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
+        val a = sessions.controller(repo = repo, ai = offline())
+        a.startSession("KOR", gameSeed = 7L)
+        a.playTo(TurnClock.CAMPAIGN_TURNS + 3)
+        val live = a.eraState.open
+        assertTrue(live.facts.any { it.turn == TurnClock.CAMPAIGN_TURNS && it.type == ChronicleType.GOVERNMENT }, live.toString())
+        assertTrue(a.saveSession(2, "pre-n6"))
+        val full = requireNotNull(repo.loadSaveGame(2))
+        val extras = JSONObject(full.saveGame.sessionExtrasJson).apply { remove("era") }
+        repo.saveGame(full.saveGame.copy(sessionExtrasJson = extras.toString()), full.nations, full.cabinet, full.techProgress)
+
+        val b = sessions.controller(repo = repo, ai = offline())
+        assertTrue(b.loadSession(2))
+        val rebuilt = b.eraState.open
+        assertEquals(live.copy(partial = rebuilt.partial), rebuilt)
+        assertTrue(b.eraState.closed.single().facts.none { it.type == ChronicleType.GOVERNMENT && it.memo.startsWith(EraChronicle.HANDOVER_MEMO) })
     }
 
     @Test
