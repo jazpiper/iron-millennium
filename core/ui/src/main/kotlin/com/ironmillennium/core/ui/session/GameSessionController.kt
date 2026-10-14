@@ -750,6 +750,9 @@ class GameSessionController(
         return outcome.feedback
     }
 
+    /** Diplomacy messages inside the window (target nation = category), read by tests. */
+    internal val diplomacyUses get() = diplomacy.limiter.uses
+
     /** Selects active ministry tab in the Command Console (View 4). */
     fun selectMinistry(ministryKey: String) {
         val validKey = when (ministryKey.uppercase()) {

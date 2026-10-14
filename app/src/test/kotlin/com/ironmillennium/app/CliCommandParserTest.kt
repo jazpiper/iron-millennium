@@ -63,11 +63,13 @@ class CliCommandParserTest {
         assertEquals(CliCommand.Save("2 name"), parse("save 2 name"))
         assertEquals(CliCommand.Load("0"), parse("load 0"))
         assertEquals(CliCommand.Unknown("xyzzy"), parse("xyzzy"))
+        assertEquals(CliCommand.Diplomacy("USA", "양국 우호를 다집시다"), parse("diplo USA 양국 우호를 다집시다"))
+        assertEquals(CliCommand.Diplomacy("중국", "도발을 멈추라"), parse("외교 중국 도발을 멈추라"))
     }
 
     @Test
     fun missingArgumentsYieldUsage() {
-        for (input in listOf("min", "p", "c", "research", "crash", "save", "load", "opt", "auto 0", "auto x")) {
+        for (input in listOf("min", "p", "c", "research", "crash", "save", "load", "opt", "auto 0", "auto x", "diplo", "diplo USA")) {
             assertTrue(parse(input, pending = true) is CliCommand.Usage, "'$input' must yield usage")
         }
     }
