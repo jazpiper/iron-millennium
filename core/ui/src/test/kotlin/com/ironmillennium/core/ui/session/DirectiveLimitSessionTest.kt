@@ -45,8 +45,11 @@ class DirectiveLimitSessionTest {
 
     @Test
     fun `a second model directive in the same turn is refused without calling the model`() {
-        val c = controller().apply { startSession("KOR") }
+        val ai = AiGameMaster(mock)
+        val c = controller(ai).apply { startSession("KOR") }
         c.submitPlayerCommand(DIRECTIVE)
+        // Speculative narration (briefing, advisors) runs in the background and would bump the count.
+        assertTrue(ai.awaitIdle(5_000))
         val calls = mock.callCount.get()
         val stability = c.engine.state.stability
 
