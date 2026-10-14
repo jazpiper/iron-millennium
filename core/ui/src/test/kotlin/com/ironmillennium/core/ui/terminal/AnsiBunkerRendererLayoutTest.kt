@@ -5,6 +5,11 @@ import com.ironmillennium.core.engine.model.HistoryGrade
 import com.ironmillennium.core.engine.model.ScorecardResult
 import com.ironmillennium.core.engine.model.SimulationState
 import com.ironmillennium.core.ui.model.ActiveCovertOpItem
+import com.ironmillennium.core.ui.model.AdvisorLineState
+import com.ironmillennium.core.ui.model.LetterState
+import com.ironmillennium.core.ui.model.LettersState
+import com.ironmillennium.core.ui.model.PressArticleState
+import com.ironmillennium.core.ui.model.PressState
 import com.ironmillennium.core.ui.model.BriefingReportState
 import com.ironmillennium.core.ui.model.CovertOpsUiState
 import com.ironmillennium.core.ui.model.CrisisChoiceState
@@ -117,6 +122,23 @@ class AnsiBunkerRendererLayoutTest {
             "briefing-presenter" to renderer.renderBriefing(BriefingReportPresenter.present(sim, null)),
             "crisis" to renderer.renderCrisisModal(crisis),
             "crisis-standby" to renderer.renderCrisisModal(null),
+            "crisis-advisors" to renderer.renderCrisisModal(
+                crisis.copy(advisors = listOf(
+                    AdvisorLineState("국방 장관 표진우", "[선택지 A]", "지난번 제 조언을 따르지 않으셨지만, 다시 말씀드립니다. $longText", true),
+                    AdvisorLineState("외교 장관 하서림", "[선택지 B]", "조용히 말씀드리면, '대화'입니다.", false)
+                ))
+            ),
+            "press" to renderer.renderPress(
+                PressState("2000.07", "여론조사 지지율 54.2% (전월 대비 -1.3) · 안정도 61.0 · 성장률 3.1%", listOf(
+                    PressArticleState("보루신보", "강경", "[단독] 국방 장관 표진우, 정부 노선과 거리 두기 $longText", longText, true, true),
+                    PressArticleState("들불저널", "온건", "짧은 헤드라인", coloredText, false, false)
+                ))
+            ),
+            "press-off" to renderer.renderPress(PressState("2000.07", null, emptyList(), unavailable = "파일 없음 $longText")),
+            "letters" to renderer.renderLetters(
+                LettersState("2000.07", listOf(LetterState("중국 지도자 가상인물", "통고 서한", "표적 제재", longText, true)))
+            ),
+            "letters-empty" to renderer.renderLetters(LettersState("2000.07", emptyList())),
             "console" to renderer.renderCommandConsole(CommandConsolePresenter.present(sim)),
             "scorecard" to renderer.renderScorecard(scorecard, 120),
             "diplomacy-fallback" to renderer.renderDiplomacyMatrix(
