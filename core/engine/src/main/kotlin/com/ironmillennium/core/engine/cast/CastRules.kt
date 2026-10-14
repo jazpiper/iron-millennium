@@ -36,7 +36,10 @@ data class CastLoyaltyRule(
     val scandalOppositionInfluence: Double,
     val reporterOpinion: Double,
     val followRate: Double,
-    val governmentBias: Int
+    val governmentBias: Int,
+    /** Loyalty change of a minister whose crisis advice the player took / passed over (N4); 0 when the file has none. */
+    val adviceFollowed: Double = 0.0,
+    val adviceIgnored: Double = 0.0
 )
 
 data class CastThresholds(
@@ -146,7 +149,9 @@ data class CastRules(
                     scandalOppositionInfluence = l.getDouble("scandalOppositionInfluence"),
                     reporterOpinion = l.getDouble("reporterOpinion"),
                     followRate = l.getDouble("followRate"),
-                    governmentBias = l.getInt("governmentBias")
+                    governmentBias = l.getInt("governmentBias"),
+                    adviceFollowed = l.getDouble("adviceFollowed", 0.0),
+                    adviceIgnored = l.getDouble("adviceIgnored", 0.0)
                 ),
                 thresholds = CastThresholds(
                     unrest = t.getDouble("unrest"),

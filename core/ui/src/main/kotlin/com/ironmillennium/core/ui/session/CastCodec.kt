@@ -1,5 +1,6 @@
 package com.ironmillennium.core.ui.session
 
+import com.ironmillennium.core.engine.cast.AdviceRecord
 import com.ironmillennium.core.engine.cast.Cast
 import com.ironmillennium.core.engine.cast.CastEventKind
 import com.ironmillennium.core.engine.cast.CastMember
@@ -93,6 +94,7 @@ object CastCodec {
         .put("loyaltyAnchor", m.loyaltyAnchor)
         .put("influenceAnchor", m.influenceAnchor)
         .put("joined", m.joinedTurn)
+        .apply { m.lastAdvice?.let { put("advice", JSONObject().put("turn", it.turn).put("followed", it.followed)) } }
 
     private fun decodeMember(o: JSONObject?): CastMember? {
         o ?: return null
@@ -108,7 +110,10 @@ object CastCodec {
             influence = o.optDouble("influence"),
             loyaltyAnchor = o.optDouble("loyaltyAnchor"),
             influenceAnchor = o.optDouble("influenceAnchor"),
-            joinedTurn = o.optInt("joined", 1)
+            joinedTurn = o.optInt("joined", 1),
+            lastAdvice = o.optJSONObject("advice")?.let { a ->
+                if (a.has("turn") && a.has("followed")) AdviceRecord(a.getInt("turn"), a.getBoolean("followed")) else null
+            }
         ).takeIf { m -> listOf(m.loyalty, m.influence, m.loyaltyAnchor, m.influenceAnchor).none { it.isNaN() } }
     }
 }

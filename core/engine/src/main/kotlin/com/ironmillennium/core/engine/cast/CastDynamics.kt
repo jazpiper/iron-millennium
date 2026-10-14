@@ -23,7 +23,9 @@ data class CastTurnInput(
     val rivalRelation: Double = 0.0,
     val governmentLeaning: Leaning = Leaning.CENTRIST,
     /** Names a new member may not take (the ruling leaders). */
-    val reserved: Set<String> = emptySet()
+    val reserved: Set<String> = emptySet(),
+    /** Member id → whether the player took the choice that member advised on this turn's crisis (N4). */
+    val advice: Map<Int, Boolean> = emptyMap()
 )
 
 data class CastTurnResult(val cast: Cast, val events: List<CastEvent>)
@@ -169,6 +171,7 @@ object CastDynamics {
             }
             else -> {
                 loyalty += choiceDelta(m.leaning, input.choice, l) * if (domain) l.domainMultiplier else 1.0
+                input.advice[m.id]?.let { loyalty += if (it) l.adviceFollowed else l.adviceIgnored }
                 if (input.warStarted) loyalty += l.warStart[m.leaning] ?: 0.0
                 if (input.warEnded) loyalty += l.warEnd[m.leaning] ?: 0.0
                 loyalty += l.reversion * (m.loyaltyAnchor - loyalty)
@@ -185,7 +188,11 @@ object CastDynamics {
                 influence += l.reversion * (m.influenceAnchor - influence)
             }
         }
-        return m.copy(loyalty = round2(loyalty.coerceIn(0.0, 100.0)), influence = round2(influence.coerceIn(0.0, 100.0)))
+        return m.copy(
+            loyalty = round2(loyalty.coerceIn(0.0, 100.0)),
+            influence = round2(influence.coerceIn(0.0, 100.0)),
+            lastAdvice = input.advice[m.id]?.let { AdviceRecord(input.turn, it) } ?: m.lastAdvice
+        )
     }
 
     private fun choiceDelta(member: Leaning, choice: Leaning?, l: CastLoyaltyRule): Double = when {

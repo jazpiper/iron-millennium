@@ -96,7 +96,9 @@
     "scandalOppositionInfluence": 5.0,
     "reporterOpinion": 1.5,
     "followRate": 0.1,
-    "governmentBias": 2
+    "governmentBias": 2,
+    "adviceFollowed": 1.0,
+    "adviceIgnored": -1.5
   },
   "thresholds": {
     "unrest": 30.0,

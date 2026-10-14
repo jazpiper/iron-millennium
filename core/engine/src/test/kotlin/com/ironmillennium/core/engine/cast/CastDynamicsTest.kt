@@ -78,6 +78,27 @@ class CastDynamicsTest {
     }
 
     @Test
+    fun takenAdviceRaisesLoyaltyPassedOverAdviceLowersItAndBothAreRecorded() {
+        val base = draw(3L)
+        val taken = base.ministers.first().copy(role = CastRole.DEFENSE, leaning = Leaning.CENTRIST, loyalty = 60.0, loyaltyAnchor = 60.0)
+        val passed = taken.copy(id = 98, role = CastRole.FINANCE, name = "y")
+        val silent = taken.copy(id = 97, role = CastRole.INTEL, name = "z")
+        val cast = base.copy(members = listOf(taken, passed, silent))
+        val input = CastTurnInput(turn = 4, choice = Leaning.HAWKISH, advice = mapOf(taken.id to true, passed.id to false))
+        val after = CastDynamics.applyTurn(cast, input, 1L, rules).cast
+        fun expected(delta: Double) = (60.0 + delta).let { it + rules.loyalty.reversion * (60.0 - it) }
+        assertTrue(rules.loyalty.adviceFollowed > 0.0 && rules.loyalty.adviceIgnored < 0.0, "cast.json sets both advice deltas")
+        assertEquals(expected(rules.loyalty.adviceFollowed), after.member(CastRole.DEFENSE)!!.loyalty, 0.006)
+        assertEquals(expected(rules.loyalty.adviceIgnored), after.member(CastRole.FINANCE)!!.loyalty, 0.006)
+        assertEquals(60.0, after.member(CastRole.INTEL)!!.loyalty, 0.006, "a centrist without advice is untouched")
+        assertEquals(AdviceRecord(4, true), after.member(CastRole.DEFENSE)!!.lastAdvice)
+        assertEquals(AdviceRecord(4, false), after.member(CastRole.FINANCE)!!.lastAdvice)
+        assertNull(after.member(CastRole.INTEL)!!.lastAdvice)
+        val later = CastDynamics.applyTurn(after, CastTurnInput(turn = 5), 1L, rules).cast
+        assertEquals(AdviceRecord(4, false), later.member(CastRole.FINANCE)!!.lastAdvice, "the record outlives turns without advice")
+    }
+
+    @Test
     fun sameSeedGivesTheSameLoyaltyTrajectoryAndEvents() {
         fun run(seed: Long): List<Any> {
             var cast = draw(seed)

@@ -50,11 +50,16 @@ data class CastMember(
     val influence: Double,
     val loyaltyAnchor: Double,
     val influenceAnchor: Double,
-    val joinedTurn: Int
+    val joinedTurn: Int,
+    /** The member's latest crisis advice (N4 advisor debate) and whether the player took it; null before any. */
+    val lastAdvice: AdviceRecord? = null
 ) {
     /** The Korean half of [name], used in Korean text. */
     val displayName: String get() = name.substringBefore(" (").trim()
 }
+
+/** Advice given on [turn]'s crisis; [followed] = the player took the choice it pointed at. */
+data class AdviceRecord(val turn: Int, val followed: Boolean)
 
 data class FormerMember(val member: CastMember, val leftTurn: Int, val reason: CastEventKind)
 
