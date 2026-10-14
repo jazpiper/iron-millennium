@@ -31,7 +31,7 @@ val balanceOracle = tasks.register<Exec>("balanceOracle") {
     commandLine("python3", "scripts/verify_game_balance.py")
 }
 
-// Balance measurement (BALANCE_PLAN B0): ./gradlew :app:balanceReport [-Pbalance.nations=KOR,USA -Pbalance.seeds=1,7 -Pbalance.from=1 -Pbalance.to=120 -Pbalance.mode=auto|worstStability|spammer -Pbalance.difficulty=easy|normal|hard]
+// Balance measurement (BALANCE_PLAN B0): ./gradlew :app:balanceReport [-Pbalance.nations=KOR,USA -Pbalance.seeds=1,7 -Pbalance.from=1 -Pbalance.to=120 -Pbalance.mode=auto|worstStability|spammer|abuse -Pbalance.difficulty=easy|normal|hard]
 tasks.register<Test>("balanceReport") {
     group = "verification"
     description = "Runs the Python oracle, the long multi-nation @Tag(\"balance\") checks and the headless balance harness; writes the summary and per-run CSVs to app/build/balance."

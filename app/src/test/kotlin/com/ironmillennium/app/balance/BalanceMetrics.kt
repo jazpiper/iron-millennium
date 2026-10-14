@@ -367,7 +367,7 @@ object BalanceMetrics {
         val ended = ext.filter { it.collapseEndTurn != null }
         val endedText = "${ended.size} of ${ext.size}" + ended.joinToString("") { " ${it.nation}/${it.seed}@T${it.collapseEndTurn}" }
         val endedName = "Ext: runs ended by collapse (third collapse)"
-        out += if (mode == AutoPlayerMode.AUTO && difficulty != Difficulty.HARD) MetricResult(endedName, endedText, "0", ended.isEmpty())
+        out += if (mode.autoLike && difficulty != Difficulty.HARD) MetricResult(endedName, endedText, "0", ended.isEmpty())
         else MetricResult(endedName, endedText, "-", null, info = true)
         val crises = ext.filter { it.regimeCrisisTurns.isNotEmpty() }
         val crisisText = "${ext.sumOf { it.regimeCrisisTurns.size }} in ${ext.size} runs (1: ${crises.count { it.regimeCrisisTurns.size == 1 }}, " +
@@ -475,8 +475,14 @@ object BalanceMetrics {
         return out
     }
 
-    /** Spammer vs auto on the same nations and seeds: free-text directives must not re-pin stability (CMD track). */
-    fun evaluateSpammer(spam: List<RunResult>, auto: List<RunResult>): List<MetricResult> {
+    /**
+     * Spammer (or abuse, [label]) vs auto on the same nations and seeds: free-text directives and diplomacy messages must not
+     * re-pin stability (CMD track, NARRATIVE_PLAN §6).
+     */
+    fun evaluateSpammer(spam: List<RunResult>, auto: List<RunResult>, label: String = "Spammer"): List<MetricResult> =
+        spammerMetrics(spam, auto).map { it.copy(name = it.name.replaceFirst("Spammer", label)) }
+
+    private fun spammerMetrics(spam: List<RunResult>, auto: List<RunResult>): List<MetricResult> {
         val out = ArrayList<MetricResult>()
         val rows = spam.flatMap { it.rows }
         val autoRows = auto.flatMap { it.rows }
@@ -497,6 +503,13 @@ object BalanceMetrics {
             "Spammer: directives applied per turn (max / mean)", "$maxApplied / ${f1(rows.map { it.directivesApplied.toDouble() }.average())}",
             "<= ${DirectiveLimiter.PER_TURN}", maxApplied <= DirectiveLimiter.PER_TURN
         )
+        if (rows.any { it.diplomacyApplied > 0 }) {
+            val maxMessages = rows.maxOf { it.diplomacyApplied }
+            out += MetricResult(
+                "Spammer: diplomacy messages delivered per turn (max / mean)", "$maxMessages / ${f1(rows.map { it.diplomacyApplied.toDouble() }.average())}",
+                "<= ${DirectiveLimiter.PER_TURN}", maxMessages <= DirectiveLimiter.PER_TURN
+            )
+        }
         fun grades(runs: List<RunResult>) = listOf("S", "A", "B", "C", "D").joinToString(" / ") { g ->
             "$g ${f1(if (runs.isEmpty()) 0.0 else 100.0 * runs.count { it.grade == g } / runs.size)}%"
         }
@@ -507,17 +520,17 @@ object BalanceMetrics {
         return out
     }
 
-    fun renderSpammerMarkdown(metrics: List<MetricResult>): String {
+    fun renderSpammerMarkdown(metrics: List<MetricResult>, label: String = "Spammer"): String {
         val sb = StringBuilder()
         sb.appendLine()
-        sb.appendLine("## Spammer vs auto")
+        sb.appendLine("## $label vs auto")
         sb.appendLine()
         sb.appendLine("| Metric | Value | Target | Result |")
         sb.appendLine("|---|---|---|---|")
         for (m in metrics) sb.appendLine("| ${m.name} | ${m.value} | ${m.target} | ${if (m.info) "info" else m.pass?.let { if (it) "PASS" else "FAIL" } ?: "n/a"} |")
         val judged = metrics.filter { it.pass != null }
         sb.appendLine()
-        sb.appendLine("${judged.count { it.pass == true }} of ${judged.size} judged spammer metrics pass.")
+        sb.appendLine("${judged.count { it.pass == true }} of ${judged.size} judged ${label.lowercase()} metrics pass.")
         return sb.toString()
     }
 

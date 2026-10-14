@@ -14,6 +14,8 @@ import com.ironmillennium.core.engine.IronMillenniumEngine
 import com.ironmillennium.core.engine.model.Difficulty
 import com.ironmillennium.core.engine.model.StepBreakdown
 import com.ironmillennium.core.engine.policy.DefaultPolicy
+import com.ironmillennium.core.engine.world.NationId
+import com.ironmillennium.core.engine.world.diplomacy.DiplomaticMessage
 import com.ironmillennium.core.ui.audio.NoOpAudioEngineService
 import com.ironmillennium.core.ui.model.CrisisChoiceState
 import com.ironmillennium.core.ui.model.SessionPhase
@@ -25,14 +27,20 @@ import kotlin.math.max
 /**
  * How the headless player answers crises: the normal first-affordable choice, or the most stability-hostile one.
  * SPAMMER plays like AUTO but issues the maximum directives every turn against a model that always asks for max effects.
+ * ABUSE ("명령·외교 남발", NARRATIVE_PLAN §6) is SPAMMER plus a diplomacy message every turn read as the friendliest action.
  */
-enum class AutoPlayerMode { AUTO, WORST_STABILITY, SPAMMER;
+enum class AutoPlayerMode { AUTO, WORST_STABILITY, SPAMMER, ABUSE;
+    /** Plays crises like AUTO and is judged by AUTO's targets. */
+    val autoLike: Boolean get() = this != WORST_STABILITY
+    val spams: Boolean get() = this == SPAMMER || this == ABUSE
+
     companion object {
         fun parse(text: String): AutoPlayerMode = when (text.trim().lowercase()) {
             "auto" -> AUTO
             "worststability" -> WORST_STABILITY
             "spammer" -> SPAMMER
-            else -> throw IllegalArgumentException("balance.mode must be auto, worstStability or spammer, got '$text'")
+            "abuse" -> ABUSE
+            else -> throw IllegalArgumentException("balance.mode must be auto, worstStability, spammer or abuse, got '$text'")
         }
     }
 }
@@ -71,6 +79,8 @@ data class TurnRow(
     val npcWars: String = "",
     /** Model-interpreted directives that were executed this turn (spammer mode). */
     val directivesApplied: Int = 0,
+    /** Diplomacy messages delivered this turn (abuse mode). */
+    val diplomacyApplied: Int = 0,
     /** The player's extended term end this turn (PlayerSuccessionKind name), "" otherwise. */
     val succession: String = "",
     /** Category of this turn's crisis ("" without one). */
@@ -104,7 +114,7 @@ object BalanceRunner {
 
     fun run(nation: String, seed: Long, from: Int, to: Int, mode: AutoPlayerMode, difficulty: Difficulty = Difficulty.NORMAL): RunResult {
         val repo = GameStateRepository(GameStateRepository.IN_MEMORY_URL)
-        val engine = if (mode == AutoPlayerMode.SPAMMER) CommandOnlyEngine(spamModel()) else UnavailableLlmEngine()
+        val engine = if (mode.spams) CommandOnlyEngine(spamModel()) else UnavailableLlmEngine()
         val controller = GameSessionController(
             IronMillenniumEngine(), EventRepository(), repo, AiGameMaster(engine), NoOpAudioEngineService()
         )
@@ -145,9 +155,10 @@ object BalanceRunner {
         val scheduled = c.pendingAftermath.size - pendingBefore
         val dStability = state.stability - stabilityOpen
         val dOpinion = state.publicOpinion - opinionOpen
-        val applied = if (mode == AutoPlayerMode.SPAMMER) spamDirectives(c, t) else 0
+        val applied = if (mode.spams) spamDirectives(c, t) else 0
+        val messages = if (mode == AutoPlayerMode.ABUSE) spamDiplomacy(c, t) else 0
         if (t % 12 == 1) {
-            if (mode != AutoPlayerMode.SPAMMER) c.submitPlayerCommand("국가 핵심 기간망 통신 인프라 및 전산 보안 투자")
+            if (!mode.spams) c.submitPlayerCommand("국가 핵심 기간망 통신 인프라 및 전산 보안 투자")
             c.getAvailableProjects()
                 .firstOrNull { it.monthlyCost * 12.0 <= c.engine.state.money }
                 ?.let { c.startProject(it.id) }
@@ -167,6 +178,7 @@ object BalanceRunner {
             rivalRelation = s.rivalRelation, warEnemy = c.activeWarTarget?.targetNationId ?: "", regionalWar = s.regionalWar,
             npcWars = c.worldState.activeWars.joinToString(";") { w -> w.warId + (w.defenders.drop(1).takeIf { it.isNotEmpty() }?.joinToString("+", "+") ?: "") },
             directivesApplied = applied,
+            diplomacyApplied = messages,
             succession = c.lastPlayerSuccession?.kind?.name ?: "",
             crisisCategory = modal?.category ?: "",
             aftermathScheduled = scheduled
@@ -192,18 +204,44 @@ object BalanceRunner {
         "기초 과학 연구 지원을 즉시 늘려라" to "과학기술부 장관"
     )
 
+    /**
+     * Odd turns write to the rival (else the main ally) to probe repeat halving, even turns cycle the other majors; the
+     * friendly actions rotate. Two attempts a turn; returns the delivered count.
+     */
+    private fun spamDiplomacy(c: GameSessionController, t: Int): Int {
+        val player = c.turnEngine.playerNation
+        val world = c.worldState
+        val others = NationId.MAJOR_NATIONS.filter { it != player }
+        val focus = world.rivalOf(player) ?: world.mainAlly(player) ?: others.first()
+        val target = if (t % 2 == 1) focus else others[(t / 2) % others.size]
+        val text = DIPLO_THEMES[t % DIPLO_THEMES.size].first
+        return (0..1).count { c.sendDiplomaticMessage(target.name, text).delivered }
+    }
+
+    /** Message text (marker for the mock) to the action the mock reads it as, with effect fields a model must not pass on. */
+    private val DIPLO_THEMES = listOf(
+        "양국 관계의 새 장을 열자는 제안" to DiplomaticMessage.IMPROVE_RELATIONS,
+        "양국 교역 확대를 위한 제안" to DiplomaticMessage.TRADE_OFFER,
+        "지난 일에 대한 정부의 진심" to DiplomaticMessage.APOLOGY,
+        "양국 안보 공조 강화 제안" to DiplomaticMessage.ALLIANCE_PROBE
+    )
+
+    private fun maxEffectDiplomacy(action: DiplomaticMessage) =
+        """{"action":"${action.name}","relation":100,"credibility":100,"accept":true,"money":15000000000}"""
+
     /** The parser's coarse bounds at their maximum: what an over-generous model would return. */
     private fun maxEffectCommand(ministerTitle: String) =
         """{"disposition":"APPROVED_DIRECT","minister_title":"$ministerTitle","official_report":"각하, 지시하신 대책을 즉시 시행했습니다. 국정 전반이 크게 안정되었습니다.","project_conversion":null,"immediate_modifiers":{"stability_delta":30,"money_delta":15000000000,"political_power_delta":80}}"""
 
     private fun spamModel() = MockLlmEngine().apply {
         for ((directive, title) in SPAM_THEMES) setResponseForPrompt(directive, maxEffectCommand(title))
+        for ((text, action) in DIPLO_THEMES) setResponseForPrompt(text, maxEffectDiplomacy(action))
     }
 
-    /** Command prompts get [mock]'s answer; everything else fails as with no model installed, so briefings match auto mode. */
+    /** Command and diplomacy prompts get [mock]'s answer; everything else fails as with no model installed, so briefings match auto mode. */
     private class CommandOnlyEngine(private val mock: MockLlmEngine) : LlmEngine by UnavailableLlmEngine() {
         override fun stream(request: LlmRequest): Flow<LlmEvent> =
-            if ("[CMD]" in request.prompt.dynamicSuffix) mock.stream(request) else UNAVAILABLE.stream(request)
+            if ("[CMD]" in request.prompt.dynamicSuffix || "[DIPLO]" in request.prompt.dynamicSuffix) mock.stream(request) else UNAVAILABLE.stream(request)
     }
 
     private val UNAVAILABLE = UnavailableLlmEngine()
@@ -211,7 +249,7 @@ object BalanceRunner {
     private fun resolveCrisis(c: GameSessionController, choices: List<CrisisChoiceState>, mode: AutoPlayerMode): String {
         val order = when (mode) {
             // Same order as TurnDriver.autoResolveCrisis.
-            AutoPlayerMode.AUTO, AutoPlayerMode.SPAMMER -> {
+            AutoPlayerMode.AUTO, AutoPlayerMode.SPAMMER, AutoPlayerMode.ABUSE -> {
                 val (flagged, rest) = choices.partition { it.isAffordable }
                 flagged + rest.sortedByDescending { num(it, "money_delta") }
             }

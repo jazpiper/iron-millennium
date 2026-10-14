@@ -9,7 +9,7 @@ import java.io.File
 
 /**
  * Balance measurement, excluded from `test`; run with `./gradlew :app:balanceReport`.
- * Parameters: -Pbalance.nations=KOR,USA -Pbalance.seeds=1,7 -Pbalance.from=1 -Pbalance.to=120 -Pbalance.mode=auto|worstStability|spammer
+ * Parameters: -Pbalance.nations=KOR,USA -Pbalance.seeds=1,7 -Pbalance.from=1 -Pbalance.to=120 -Pbalance.mode=auto|worstStability|spammer|abuse
  * -Pbalance.difficulty=easy|normal|hard. balance.to up to 600 continues past the T120 scorecard and adds the extended section.
  */
 @Tag("balance")
@@ -48,12 +48,13 @@ class BalanceReportTest {
         else BalanceMetrics.renderMarkdown(config, campaign, BalanceMetrics.evaluate(campaign, config.mode, config.difficulty))
         val summary = campaignSummary + (if (config.to <= BalanceMetrics.CAMPAIGN_TURNS) "" else
             BalanceMetrics.renderExtendedMarkdown(runs, BalanceMetrics.evaluateExtended(runs, config.mode, config.difficulty))) +
-            if (config.mode != AutoPlayerMode.SPAMMER) "" else {
-                // The spammer is judged against the auto player on the same nations and seeds.
+            if (!config.mode.spams) "" else {
+                // The spammer (and the abuse player) is judged against the auto player on the same nations and seeds.
                 val auto = BalanceMetrics.campaignRuns(config.nations.flatMap { nation ->
-                    config.seeds.map { seed -> BalanceRunner.run(nation, seed, config.from, config.to, AutoPlayerMode.AUTO, config.difficulty) }
+                    config.seeds.map { seed -> BalanceRunner.run(nation, seed, config.from, minOf(config.to, BalanceMetrics.CAMPAIGN_TURNS), AutoPlayerMode.AUTO, config.difficulty) }
                 })
-                BalanceMetrics.renderSpammerMarkdown(BalanceMetrics.evaluateSpammer(campaign, auto))
+                val label = if (config.mode == AutoPlayerMode.ABUSE) "Abuse" else "Spammer"
+                BalanceMetrics.renderSpammerMarkdown(BalanceMetrics.evaluateSpammer(campaign, auto, label), label)
             }
         File(outDir, "summary.md").writeText(summary)
         File(outDir, "aftermath.md").writeText(aftermathSection(runs))
