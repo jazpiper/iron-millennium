@@ -71,7 +71,8 @@ class CastCoordinator {
         val r = rules ?: return emptyList()
         val result = CastDynamics.applyTurn(current, input, gameSeed, r)
         cast = result.cast
-        result.events.forEach { recordCastEvent(it, r) }
+        val returnees = result.events.filter { it.kind == CastEventKind.RETURN }.map { it.member.id }.toSet()
+        result.events.forEach { recordCastEvent(it, r, namesSuccessor = it.successor?.id !in returnees) }
         return result.events
     }
 
@@ -204,11 +205,12 @@ class CastCoordinator {
         return CastRosterState(members, lines)
     }
 
-    private fun recordCastEvent(e: CastEvent, r: CastRules) {
+    /** [namesSuccessor] is false when the successor's own RETURN record follows (no "후임 X" then "X 복귀"). */
+    private fun recordCastEvent(e: CastEvent, r: CastRules, namesSuccessor: Boolean) {
         val role = r.role(e.member.role)
         val rule = r.events[e.kind] ?: return
         val body = rule.notice.replace("{title}", role.title).replace("{name}", e.member.displayName) +
-            (e.successor?.takeIf { e.kind != CastEventKind.RETURN && it.id != e.member.id }?.let { " 후임 ${it.displayName}." } ?: "")
+            (e.successor?.takeIf { namesSuccessor && e.kind != CastEventKind.RETURN }?.let { " 후임 ${it.displayName}." } ?: "")
         val label = when (e.kind) {
             CastEventKind.RESIGNATION -> "사임"
             CastEventKind.DISMISSAL -> "경질"
