@@ -8,7 +8,8 @@ import json
 import os
 
 def get_act1_events():
-    base_file = "/home/ubuntu/iron-millennium/data/events/events_2000_2002.json"
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    base_file = os.path.join(repo_root, "data", "events", "events_2000_2002.json")
     with open(base_file, "r", encoding="utf-8") as f:
         events = json.load(f)
 

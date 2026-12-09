@@ -18,7 +18,7 @@ os.makedirs(SCREENS_DIR, exist_ok=True)
 os.makedirs(FALLBACK_DIR, exist_ok=True)
 
 # 1. Situation Room Screens from concept cover art
-COVER_SRC = "/home/ubuntu/.gemini/antigravity-cli/brain/da091cac-4d19-4f1a-83e5-845b0ce1ff48/iron_millennium_cover_1791468145875.jpg"
+COVER_SRC = os.environ.get("COVER_SRC", os.path.join(REPO_ROOT, "docs", "assets", "iron_millennium_cover.png"))
 
 if os.path.exists(COVER_SRC):
     # Cover screen (1280x720 WebP)
